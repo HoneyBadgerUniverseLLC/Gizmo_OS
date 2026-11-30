@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Tessera Grid is a Rust/egui cellular-automata project. We want it to be a welcoming place for everyone who wants to contribute, report issues, or just explore the code.
+Gizmo OS is a native 65C02 operating-environment project. We want it to be a welcoming place for everyone who wants to contribute, report issues, or just explore the code.
 
 ## Our Pledge
 
@@ -25,7 +25,7 @@ Contributors, maintainers, and participants pledge to make involvement in this p
 
 ## Enforcement
 
-Instances of unacceptable behaviour may be reported by opening a private issue or contacting the maintainer at [james@honey-badger.org](mailto:james@honey-badger.org). All reports will be reviewed promptly and handled with discretion.
+Instances of unacceptable behaviour may be reported by contacting the maintainer privately through the contact information on the Honey Badger Universe profile. All reports will be reviewed promptly and handled with discretion.
 
 Consequences range from a warning to a permanent ban, depending on severity and recurrence.
 
@@ -35,4 +35,4 @@ This Code of Conduct applies within all project spaces (GitHub, issue trackers, 
 
 ## Attribution
 
-This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org/), version 2.1, tailored for the Tessera Grid project.
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org/), version 2.1, tailored for the Gizmo OS project.
