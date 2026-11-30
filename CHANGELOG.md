@@ -28,3 +28,5 @@
 - Deterministic emulator checks: frame CRC comparison for the canvas switch and a non-silence WAV recording for the PSG tone.
 - Phase 07 native applications and SDK: sample C and 6502 assembly applications (apps/), a run command that execs another ROM, and an application model document (docs/APPLICATIONS.md).
 - Documented the RP6502 executable format, argv caveat and launcher/return-to-shell semantics; raised the RAM image budget to 28 KiB to cover the run command.
+- Phase 08 optional HB Link interoperability: an opt-in, read-only serial adapter (tools/gizmo_link.py) with identity-verified device selection, timeouts, a mock transport and refused write operations.
+- Transport unit tests in tests/link_test.py; wired into the host CI checks.

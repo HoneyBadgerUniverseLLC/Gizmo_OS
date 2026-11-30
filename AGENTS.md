@@ -21,6 +21,7 @@ Then run the checks in order:
     ctest --test-dir build/llvm-mos/release --output-on-failure   # emulator regression
     sh tests/budget.sh         # resource budget report and check
     python3 tests/hw_test.py   # hardware identity safeguard unit tests
+    python3 tests/link_test.py # transport adapter unit tests
 
 The native build runs the resource budget check as a POST_BUILD step and
 fails when the ROM or RAM footprint exceeds the documented baseline.

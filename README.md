@@ -30,7 +30,7 @@ Find and verify the physical Picocomputer without touching other devices:
     python3 tools/gizmo_hw.py verify
     python3 tools/gizmo_hw.py conflicts
 
-The tool matches the exact USB vendor ID, product ID and serial number, and refuses access on an ambiguous or missing match. See [hardware testing](docs/HARDWARE-TESTING.md) before running anything on the machine.
+The tool matches the exact USB vendor ID, product ID and serial number, and refuses access on an ambiguous or missing match. The optional read-only host companion is `python3 tools/gizmo_link.py` (`ports`, `verify`, `exec`, `diagnose`); write transfers are refused until separately approved. See [hardware testing](docs/HARDWARE-TESTING.md) before running anything on the machine.
 
 ## Design
 See [architecture](docs/ARCHITECTURE.md), [applications](docs/APPLICATIONS.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).

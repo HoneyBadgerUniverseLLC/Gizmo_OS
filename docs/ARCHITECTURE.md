@@ -5,7 +5,7 @@ Gizmo OS is a native 65C02 application environment. The stock RIA and VGA firmwa
 - Native core: bounded buffers, explicit resource budgets, no host assumptions.
 - RIA adapter: file, input, sound and system services, introduced incrementally.
 - VGA adapter: text first; graphics only after verified API and hardware tests.
-- Host tools: optional, independent; HB Link may gain an RP6502 adapter later.
+- Host tools: optional, independent; HB Link's RP6502 adapter is tools/gizmo_link.py, read-only first.
 - Storage: writes are limited to the safe file commands (mkdir, copy, rename, rm); copy and rename never overwrite, and rm asks before deleting. Formats documented and exportable.
 - Interface: Contemporary Classic where appropriate; readable text and keyboard-first navigation.
 
@@ -100,3 +100,13 @@ via `ria_execl` and the RIA replaces the running program. There is no
 multitasking or dynamic loading. See [docs/APPLICATIONS.md](APPLICATIONS.md)
 for the executable format, argv caveat, launcher/return-to-shell semantics
 and build recipe.
+
+## Host transport
+Gizmo Link ([tools/gizmo_link.py](../tools/gizmo_link.py)) is an optional,
+local-first, read-only serial companion. It verifies the device identity
+through the same exact VID/PID/serial gate as gizmo_hw.py, opens the serial
+port with a timeout, and sends read-only shell commands. Write operations
+are reserved and refuse with a clear message; physical transfers require
+separate maintainer approval. The transport is a small interface with a mock
+implementation so the command logic is tested without hardware
+(tests/link_test.py).

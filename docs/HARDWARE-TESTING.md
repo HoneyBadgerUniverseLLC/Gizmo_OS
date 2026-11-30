@@ -29,6 +29,8 @@ The PicoCalc serial adapter is `1A86:7523` and must not be touched.
   dedicated test directory, and back up anything that will be written.
 - Record emulator and physical results separately; emulator output is not
   hardware validation.
+- HB Link host transfers (tools/gizmo_link.py put/upload) are read-only
+  refused; enabling them requires separate maintainer approval.
 
 ## Running a build (after approval)
 1. Build and verify in the emulator first (`cmake --build --preset
