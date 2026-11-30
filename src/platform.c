@@ -1,4 +1,6 @@
 #include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -362,6 +364,85 @@ int platform_listdir(const char *path, gizmo_dirent_t *entries, int max)
     return count;
 }
 
+/* ------------------------------------------------------------------ */
+/* Audio and video demonstrations (RP6502 XREG programming model)      */
+/* ------------------------------------------------------------------ */
+
+/* The PSG channel block is eight channels of eight bytes, documented in
+ * the RP6502 SDK src/core/aud/psg.c.  Gizmo reserves a block in XRAM and
+ * writes the channel registers through the RIA XRAM port; the firmware
+ * routes writes inside the mapped block to the PSG engine. */
+#define GIZMO_PSG_XRAM 0xC000
+#define GIZMO_OPL_XRAM 0xC040
+
+struct gizmo_psg_channel {
+    uint16_t freq;        /* Hz x 3 */
+    uint8_t duty;         /* duty cycle, 0-255 */
+    uint8_t vol_attack;   /* high nibble volume, low nibble attack rate */
+    uint8_t vol_decay;    /* high nibble sustain, low nibble decay rate */
+    uint8_t wave_release; /* high nibble waveform, low nibble release rate */
+    uint8_t pan_gate;     /* bits 7-1 pan, bit 0 gate */
+    uint8_t unused;
+};
+
+/* Waveforms, from psg.c: 0 sine, 1 square, 2 sawtooth, 3 triangle,
+ * 4 noise. */
+#define GIZMO_PSG_WAVE_SQUARE 1
+
+static void xram_byte(unsigned addr, unsigned char val)
+{
+    while (RIA.busy & RIA_BUSY_BIT) {}
+    RIA.addr0 = addr;
+    RIA.rw0 = val;
+}
+
+static void xram_word(unsigned addr, unsigned val)
+{
+    while (RIA.busy & RIA_BUSY_BIT) {}
+    RIA.addr0 = addr;
+    RIA.step0 = 1;
+    RIA.rw0 = val & 0xFF;
+    RIA.rw0 = (val >> 8) & 0xFF;
+}
+
+void platform_beep(const char *arg)
+{
+    if (arg && strcmp(arg, "off") == 0) {
+        xreg(0, 1, 0, 0xFFFF);
+        puts("beep: off");
+        return;
+    }
+    xreg(0, 1, 0, GIZMO_PSG_XRAM);
+    xram_word(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, freq),
+              440 * 3);
+    xram_byte(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, duty), 128);
+    xram_byte(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, vol_attack),
+              (0 << 4) | 15);
+    xram_byte(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, vol_decay), 0);
+    xram_byte(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, wave_release),
+              (GIZMO_PSG_WAVE_SQUARE << 4) | 0);
+    xram_byte(GIZMO_PSG_XRAM + offsetof(struct gizmo_psg_channel, pan_gate),
+              0x01);
+    puts("beep: 440 Hz square (PSG channel 0)");
+}
+
+static const char *const video_canvas_names[] = {
+    "console", "320x240", "320x180", "640x480",
+    "640x360", "320x200", "640x400",
+};
+#define GIZMO_VIDEO_CANVASES \
+    (sizeof video_canvas_names / sizeof video_canvas_names[0])
+
+void platform_video(unsigned code)
+{
+    if (code >= GIZMO_VIDEO_CANVASES) {
+        printf("video: unknown canvas %u\n", code);
+        return;
+    }
+    xreg(1, 0, 0, code);
+    printf("video: canvas %s selected\n", video_canvas_names[code]);
+}
+
 #else /* GIZMO_NATIVE */
 
 void platform_info(void) { puts("Platform: host test (not RP6502)"); }
@@ -373,6 +454,18 @@ void platform_ls(const char *path) { (void)path; puts("ls: native target only");
 void platform_uptime(void) { puts("uptime: native target only"); }
 
 void platform_clear(void) { puts("clear: native target only"); }
+
+void platform_beep(const char *arg)
+{
+    (void)arg;
+    puts("beep: native target only");
+}
+
+void platform_video(unsigned code)
+{
+    (void)code;
+    puts("video: native target only");
+}
 
 void platform_stat(const char *path)
 {

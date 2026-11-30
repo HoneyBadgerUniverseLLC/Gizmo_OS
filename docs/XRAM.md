@@ -13,7 +13,9 @@ and no code reads or writes XRAM addresses beyond the current empty state.
 | 0x0000 - 0x3FFF | 16 KiB | General purpose / heap |
 | 0x4000 - 0x7FFF | 16 KiB | File and directory buffers |
 | 0x8000 - 0xBFFF | 16 KiB | Display / text buffers |
-| 0xC000 - 0xFFFF | 16 KiB | System / expansion |
+| 0xC000 - 0xC03F | 64 B | PSG channel block (8 channels x 8 bytes) |
+| 0xC040 - 0xC07F | 64 B | OPL2 FM register block (reserved, unused) |
+| 0xC080 - 0xFFFF | ~16 KiB | System / expansion |
 
 The on-device `xram` command prints this map read-only. Rules:
 

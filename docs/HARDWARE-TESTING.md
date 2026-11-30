@@ -58,6 +58,8 @@ Record each result separately from the emulator run:
       and `k` move the focus; digits and Enter select; `q` returns to the shell.
 - [ ] `browser` renders the file browser, `j`/`k` move the selection, Enter
       opens the focused file or directory, and `q` returns to the shell.
+- [ ] `video` selects the 320x240 canvas and `video 0` restores the console;
+      `beep` sounds an audible PSG tone and `beep off` silences it.
 
 ## Recording results
 Log the build commit, the verified device path and serial number, the test

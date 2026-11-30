@@ -31,6 +31,8 @@ static int cmd_mkdir(int argc, char *argv[]);
 static int cmd_copy(int argc, char *argv[]);
 static int cmd_rename(int argc, char *argv[]);
 static int cmd_rm(int argc, char *argv[]);
+static int cmd_beep(int argc, char *argv[]);
+static int cmd_video(int argc, char *argv[]);
 
 static const gizmo_cmd_t commands[] = {
     { "help",    cmd_help,    "Show commands" },
@@ -53,6 +55,8 @@ static const gizmo_cmd_t commands[] = {
     { "rm",      cmd_rm,      "Delete a file (asks first)" },
     { "menu",    gizmo_menu,  "Keyboard-first menu" },
     { "browser", gizmo_browser, "File browser" },
+    { "beep",    cmd_beep,    "PSG tone (off to stop)" },
+    { "video",   cmd_video,   "Select a VGA canvas" },
     { "exit",    cmd_exit,    "Return to system" },
 };
 
@@ -241,7 +245,9 @@ static int cmd_xram(int argc, char *argv[])
     puts("0x0000-0x3FFF  16 KiB  reserved: general / heap");
     puts("0x4000-0x7FFF  16 KiB  reserved: file buffers");
     puts("0x8000-0xBFFF  16 KiB  reserved: display / text");
-    puts("0xC000-0xFFFF  16 KiB  reserved: system / expansion");
+    puts("0xC000-0xC03F  64 B     PSG channel block (8 x 8 bytes)");
+    puts("0xC040-0xC07F  64 B     OPL2 FM block (reserved, unused)");
+    puts("0xC080-0xFFFF  ~16 KiB  reserved: system / expansion");
     return 1;
 }
 
@@ -301,5 +307,30 @@ static int cmd_rm(int argc, char *argv[])
     }
     if (confirm_delete("rm", argv[1]))
         platform_rm(argv[1]);
+    return 1;
+}
+
+static int cmd_beep(int argc, char *argv[])
+{
+    platform_beep(argc > 1 ? argv[1] : NULL);
+    return 1;
+}
+
+static int cmd_video(int argc, char *argv[])
+{
+    unsigned code = 1;
+    if (argc > 1) {
+        const char *s = argv[1];
+        code = 0;
+        while (*s >= '0' && *s <= '9') {
+            code = code * 10 + (unsigned)(*s - '0');
+            ++s;
+        }
+        if (*s != '\0') {
+            puts("video: usage: video [canvas]");
+            return 1;
+        }
+    }
+    platform_video(code);
     return 1;
 }

@@ -17,17 +17,17 @@ distribution figure only and is not the program's RAM consumption.
 The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
 recommends size optimization (its default MinSizeRel build type) for MOS
 targets; `-O3` inlines the stdio machinery into every call site and bloats
-the image. Measured Phase 05 baseline (Release, LLVM-MOS v23.4.0, see
+the image. Measured Phase 06 baseline (Release, LLVM-MOS v23.4.0, see
 tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 23372 B | reported only |
-| RAM image (text+rodata+data) | 22631 B | <= 24 KiB |
+| Packaged ROM (.rp6502) | 24588 B | reported only |
+| RAM image (text+rodata+data) | 23813 B | <= 24 KiB |
 | BSS (zero-init + noinit) | 1912 B | <= 2 KiB |
-| Zero page | 211 B | <= 224 B (hard limit) |
+| Zero page | 223 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 40047 B | >= 32 KiB |
+| Free RAM (heap + stack) | 38853 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -80,3 +80,16 @@ layer consumes escape sequences before a program reading raw stdin sees
 them, so navigation uses plain keys: `j`/`k` move the focus, Enter selects,
 digits select menu items, and `q` returns to the shell. The browser caps its
 listing to 20 entries and truncates long names for display.
+
+## Graphics and audio
+The RP6502 exposes video and audio through the XREG space. Device 1 is
+video: channel 0 index 0 selects a canvas (0 console, 1 320x240, 2 320x180,
+3 640x480, 4 640x360, 5 320x200, 6 640x400) and index 1 applies a mode
+program; the mode program is an eight-word scanline table with fill and
+sprite configurations pointing into XRAM, and is not yet used by Gizmo.
+Device 0 is the RIA's own: channel 1 index 0 maps the PSG block and index 1
+maps the OPL2 block; each PSG channel is eight bytes (frequency in Hz x 3,
+duty, attack volume/rate, decay, waveform/release, pan/gate). Writing inside
+a mapped PSG block routes to the PSG engine. Gizmo's `beep` drives one PSG
+channel and `video` selects a canvas and restores the console; both reserve
+their XRAM in docs/XRAM.md. FM (OPL2) is mapped but not yet played.

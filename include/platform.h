@@ -26,4 +26,8 @@ typedef struct {
 /* Fill entries with up to max entries from path; returns the count, or -1
  * on error. Names longer than the buffer are truncated. */
 int platform_listdir(const char *path, gizmo_dirent_t *entries, int max);
+
+/* Native demonstrations: a PSG tone and a VGA canvas switch. */
+void platform_beep(const char *arg);
+void platform_video(unsigned code);
 #endif

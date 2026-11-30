@@ -23,3 +23,6 @@
 - Phase 05 Contemporary Classic text interface: keyboard-first menu and file browser drawn with VT color and reverse-video sequences.
 - The console's readline layer consumes arrow escape sequences, so navigation uses j/k keys with enter to select and q to quit, documented in docs/ARCHITECTURE.md.
 - Scripted emulator navigation and 640x480 PNG screenshots in tests/native/interface_test.py, wired into ctest as gizmo.interface.
+- Phase 06 graphics and sound foundations: beep drives one PSG channel (440 Hz square) and video selects a VGA canvas and restores the console.
+- Studied the RP6502 XREG video/audio model and documented it in docs/ARCHITECTURE.md; explicit PSG and OPL2 XRAM reservations in docs/XRAM.md.
+- Deterministic emulator checks: frame CRC comparison for the canvas switch and a non-silence WAV recording for the PSG tone.

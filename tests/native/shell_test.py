@@ -215,6 +215,16 @@ def main():
         expect("browser lists entries", "fixture.txt" in proc.stdout)
         expect("browser shows the status bar", "enter open" in proc.stdout)
 
+        # PSG tone and VGA canvas selection.
+        proc = run(emu, args.rom, args.save_dir,
+                   "beep\nbeep off\nvideo\nvideo 0\nvideo 9\nexit\n", fixture)
+        expect("beep/video run exits cleanly", proc.returncode == 0)
+        expect("beep sounds", "PSG channel 0" in proc.stdout)
+        expect("beep stops", "beep: off" in proc.stdout)
+        expect("video selects canvas", "canvas 320x240" in proc.stdout)
+        expect("video restores console", "canvas console" in proc.stdout)
+        expect("video rejects unknown canvas", "unknown canvas 9" in proc.stdout)
+
     print("Native shell emulator test passed")
 
 
