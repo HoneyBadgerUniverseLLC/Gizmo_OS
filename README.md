@@ -3,12 +3,12 @@
 
 Experimental native 65C02 operating environment for the Rumbledethumps Picocomputer (RP6502). Initial milestone: a small shell running as an ordinary RP6502 program, not replacement RIA or VGA firmware.
 
-Status: 0.1.0-dev, scaffold; hardware execution not yet verified.
+Status: 0.1.0-dev, scaffold; macOS host smoke test and native cross-build passed; emulator and hardware execution not yet verified.
 
 ## Build
-Install CMake 3.28+, Python 3, and LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH.
+Install CMake 3.28+, Python 3, and LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.
 
-    cmake --preset llvm-mos/Release
+    cmake --preset llvm-mos/Release -DCMAKE_PREFIX_PATH="$HOME/.local/opt/llvm-mos-v23.4.0"
     cmake --build --preset llvm-mos/Release
     sh tests/smoke.sh
 

@@ -6,3 +6,5 @@ Thumbs.db
 /build/
 /.rp6502
 *.rp6502
+
+/tools/rp6502-*.zip
