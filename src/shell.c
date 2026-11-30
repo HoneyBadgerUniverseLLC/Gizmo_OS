@@ -3,45 +3,189 @@
 #include "shell.h"
 #include "platform.h"
 
+typedef int (*gizmo_cmd_fn)(int argc, char *argv[]);
+
+typedef struct {
+    const char *name;
+    gizmo_cmd_fn fn;
+    const char *help;
+} gizmo_cmd_t;
+
+static int cmd_exit(int argc, char *argv[]);
+static int cmd_help(int argc, char *argv[]);
+static int cmd_version(int argc, char *argv[]);
+static int cmd_about(int argc, char *argv[]);
+static int cmd_sysinfo(int argc, char *argv[]);
+static int cmd_pwd(int argc, char *argv[]);
+static int cmd_ls(int argc, char *argv[]);
+static int cmd_cd(int argc, char *argv[]);
+static int cmd_stat(int argc, char *argv[]);
+static int cmd_cat(int argc, char *argv[]);
+static int cmd_df(int argc, char *argv[]);
+
+static const gizmo_cmd_t commands[] = {
+    { "help",    cmd_help,    "Show commands" },
+    { "version", cmd_version, "Show version" },
+    { "about",   cmd_about,   "Project information" },
+    { "sysinfo", cmd_sysinfo, "CPU and memory information" },
+    { "pwd",     cmd_pwd,     "Current directory" },
+    { "ls",      cmd_ls,      "List directory (read only)" },
+    { "cd",      cmd_cd,      "Change directory" },
+    { "stat",    cmd_stat,    "File information" },
+    { "cat",     cmd_cat,     "View a file, bounded and sanitized" },
+    { "df",      cmd_df,      "Drive free space" },
+    { "exit",    cmd_exit,    "Return to system" },
+};
+
+#define GIZMO_NCOMMANDS (sizeof commands / sizeof commands[0])
+
+/* Split a line into argv tokens in place. Quotes group words and
+ * backslashes escape the next character, inside or outside quotes. Returns
+ * the argument count, 0 for an empty line, or -1 when the line has more
+ * tokens than `max`. */
+static int gizmo_tokenize(char *line, char *argv[], int max)
+{
+    int argc = 0;
+    char *src = line;
+    char *dst = line;
+
+    while (*src) {
+        while (*src == ' ' || *src == '\t') ++src;
+        if (!*src) break;
+        if (argc >= max) return -1;
+        argv[argc++] = dst;
+        while (*src && *src != ' ' && *src != '\t') {
+            if (*src == '"') {
+                ++src;
+                while (*src && *src != '"') {
+                    if (*src == '\\' && src[1] &&
+                        (src[1] == '"' || src[1] == '\\'))
+                        ++src;
+                    *dst++ = *src++;
+                }
+                if (*src == '"') ++src;
+            } else if (*src == '\\' && src[1]) {
+                ++src;
+                *dst++ = *src++;
+            } else {
+                *dst++ = *src++;
+            }
+        }
+        /* Advance src past the whitespace that ended the token before
+         * writing the terminator: dst may point at the same byte src just
+         * left. */
+        while (*src == ' ' || *src == '\t') ++src;
+        *dst++ = '\0';
+    }
+    return argc;
+}
+
 int gizmo_command(char *line)
 {
-    char *arg = NULL;
-    char *p;
+    char *argv[GIZMO_MAX_ARGS];
+    int argc = gizmo_tokenize(line, argv, GIZMO_MAX_ARGS);
+    size_t i;
 
-    while (*line == ' ' || *line == '\t') ++line;
-    if (*line == '\0') return 1;
-
-    p = line + strlen(line);
-    while (p > line && (p[-1] == ' ' || p[-1] == '\t')) *--p = '\0';
-
-    p = line;
-    while (*p && *p != ' ' && *p != '\t') ++p;
-    if (*p) {
-        *p = '\0';
-        arg = p + 1;
-        while (*arg == ' ' || *arg == '\t') ++arg;
+    if (argc == 0) return 1;
+    if (argc < 0) {
+        puts("Too many arguments.");
+        return 1;
     }
+    for (i = 0; i < GIZMO_NCOMMANDS; ++i) {
+        if (strcmp(argv[0], commands[i].name) == 0)
+            return commands[i].fn(argc, argv);
+    }
+    puts("Unknown command. Try help.");
+    return 1;
+}
 
-    if (strcmp(line, "exit") == 0) return 0;
-    if (strcmp(line, "help") == 0) {
-        puts("help     Show commands");
-        puts("version  Show version");
-        puts("about    Project information");
-        puts("sysinfo  CPU and memory information");
-        puts("pwd      Current directory");
-        puts("ls [path] List directory (read only)");
-        puts("exit     Return to system");
-    } else if (strcmp(line, "version") == 0)
-        puts("Gizmo OS 0.1.0-dev");
-    else if (strcmp(line, "about") == 0)
-        puts("Honey Badger Universe | native RP6502 shell");
-    else if (strcmp(line, "sysinfo") == 0)
-        platform_info();
-    else if (strcmp(line, "pwd") == 0)
-        platform_pwd();
-    else if (strcmp(line, "ls") == 0)
-        platform_ls(arg ? arg : ".");
-    else
-        puts("Unknown command. Try help.");
+static int cmd_exit(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    return 0;
+}
+
+static int cmd_help(int argc, char *argv[])
+{
+    size_t i;
+    (void)argc;
+    (void)argv;
+    for (i = 0; i < GIZMO_NCOMMANDS; ++i)
+        printf("%-8s %s\n", commands[i].name, commands[i].help);
+    return 1;
+}
+
+static int cmd_version(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    puts("Gizmo OS 0.1.0-dev");
+    return 1;
+}
+
+static int cmd_about(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    puts("Honey Badger Universe | native RP6502 shell");
+    return 1;
+}
+
+static int cmd_sysinfo(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    platform_info();
+    return 1;
+}
+
+static int cmd_pwd(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    platform_pwd();
+    return 1;
+}
+
+static int cmd_ls(int argc, char *argv[])
+{
+    platform_ls(argc > 1 ? argv[1] : ".");
+    return 1;
+}
+
+static int cmd_cd(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("cd: usage: cd <path>");
+        return 1;
+    }
+    platform_cd(argv[1]);
+    return 1;
+}
+
+static int cmd_stat(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("stat: usage: stat <path>");
+        return 1;
+    }
+    platform_stat(argv[1]);
+    return 1;
+}
+
+static int cmd_cat(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("cat: usage: cat <path>");
+        return 1;
+    }
+    platform_cat(argv[1]);
+    return 1;
+}
+
+static int cmd_df(int argc, char *argv[])
+{
+    platform_df(argc > 1 ? argv[1] : ".");
     return 1;
 }

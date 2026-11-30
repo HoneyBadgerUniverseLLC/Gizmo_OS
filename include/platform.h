@@ -3,4 +3,8 @@
 void platform_info(void);
 void platform_pwd(void);
 void platform_ls(const char *path);
+void platform_cd(const char *path);
+void platform_stat(const char *path);
+void platform_cat(const char *path);
+void platform_df(const char *path);
 #endif

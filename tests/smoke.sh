@@ -8,20 +8,40 @@ trap 'rm -rf "$tmp"' EXIT
 # A line longer than GIZMO_LINE_MAX-1 characters, to exercise overflow
 # detection and recovery.
 long=$(printf '%090d' 0)
+esc=$(printf '\033')
 
-{
-    printf 'help \r\n'
-    printf 'version\n'
-    printf 'about\r'
-    printf 'sysinfo\n'
-    printf 'pwd\n'
-    printf 'ls\n'
-    printf 'unknown\n'
-    printf '   \t \n'
-    printf '  help  \n'
-    printf '%s\n' "$long"
-    printf 'help'
-} | "$tmp/gizmo" > "$tmp/out"
+# Synthetic fixtures in the shell's working directory. Use octal \033 so the
+# script stays POSIX-portable (dash printf has no \x).
+printf 'synthetic test data\n' > "$tmp/fixture.txt"
+printf 'quoted path\n' > "$tmp/a b.txt"
+printf 'binary\033[31mred' > "$tmp/bin.dat"
+
+(
+    cd "$tmp"
+    {
+        printf 'help \r\n'
+        printf 'version\n'
+        printf 'about\r'
+        printf 'sysinfo\n'
+        printf 'pwd\n'
+        printf 'ls\n'
+        printf 'stat fixture.txt\n'
+        printf 'stat missing.txt\n'
+        printf 'cat fixture.txt\n'
+        printf 'cat "a b.txt"\n'
+        printf 'cat bin.dat\n'
+        printf 'cat missing.txt\n'
+        printf 'cd /no-such-gizmo-directory\n'
+        printf 'cd\n'
+        printf 'cat a b\n'
+        printf 'df\n'
+        printf 'unknown\n'
+        printf '   \t \n'
+        printf '  help  \n'
+        printf '%s\n' "$long"
+        printf 'help'
+    } | "$tmp/gizmo" > "$tmp/out"
+)
 
 grep -q 'Show commands' "$tmp/out"
 grep -q 'Gizmo OS 0.1.0-dev' "$tmp/out"
@@ -29,6 +49,20 @@ grep -q 'native RP6502 shell' "$tmp/out"
 grep -q 'Platform: host test' "$tmp/out"
 grep -q 'pwd: native target only' "$tmp/out"
 grep -q 'ls: native target only' "$tmp/out"
+grep -q '20 bytes  file' "$tmp/out"
+grep -q 'stat: missing.txt: not found' "$tmp/out"
+grep -Fq 'synthetic test data\x0A' "$tmp/out"
+grep -Fq 'quoted path\x0A' "$tmp/out"
+grep -Fq '\x1B[31mred' "$tmp/out"
+grep -q 'cat: missing.txt: not found' "$tmp/out"
+grep -q 'cd: /no-such-gizmo-directory: not found' "$tmp/out"
+grep -q 'cd: usage: cd <path>' "$tmp/out"
+grep -q 'cat: usage: cat <path>' "$tmp/out"
+grep -q 'KiB free of' "$tmp/out"
 [ "$(grep -c 'Unknown command' "$tmp/out")" -eq 1 ]
 [ "$(grep -c 'Command too long' "$tmp/out")" -eq 1 ]
+if grep -Fq "$esc" "$tmp/out"; then
+    echo 'Raw ESC byte reached the terminal' >&2
+    exit 1
+fi
 echo 'Host smoke test passed'

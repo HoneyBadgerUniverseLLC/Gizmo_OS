@@ -10,3 +10,7 @@
 - Native emulator regression test wired into ctest (tests/native/shell_test.py).
 - Hardware discovery and identity verification tool with safeguard unit tests (tools/gizmo_hw.py, tests/hw_test.py).
 - Upstream license audit in docs/PROVENANCE.md; hardware testing procedure in docs/HARDWARE-TESTING.md.
+- Phase 02 shell and read-only filesystem: small command registry, quoted-path and backslash tokenizer, argument validation, and the cd, stat, cat and df commands.
+- Bounded and sanitized file viewing: cat caps output at 4096 bytes and escapes control bytes, and ls sanitizes filenames, preventing terminal escape injection.
+- Native Release now builds with -Os (the LLVM-MOS SDK's recommended size optimization), cutting the RAM image from ~51 KiB to ~15 KiB.
+- Emulator regression coverage for empty directories, long and missing paths, binary files, truncation, quoted paths and drive prefixes.

@@ -14,16 +14,20 @@ The RP6502 links a 64 KiB RAM image into the address range $0200-$FF00; the
 soft stack starts at $FF00 and grows down. Packaged ROM size is a
 distribution figure only and is not the program's RAM consumption.
 
-Measured Phase 01 baseline (Release, LLVM-MOS v23.4.0, see tools/gizmo_size.py):
+The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
+recommends size optimization (its default MinSizeRel build type) for MOS
+targets; `-O3` inlines the stdio machinery into every call site and bloats
+the image. Measured Phase 02 baseline (Release, LLVM-MOS v23.4.0, see
+tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 52679 B | reported only |
-| RAM image (text+rodata+data) | 51316 B | <= 55 KiB |
-| BSS (zero-init + noinit) | 782 B | <= 2 KiB |
-| Zero page | 198 B | <= 224 B (hard limit) |
+| Packaged ROM (.rp6502) | 15674 B | reported only |
+| RAM image (text+rodata+data) | 15177 B | <= 24 KiB |
+| BSS (zero-init + noinit) | 1038 B | <= 2 KiB |
+| Zero page | 125 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 12486 B | >= 8 KiB |
+| Free RAM (heap + stack) | 48443 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -36,3 +40,19 @@ product ID 0x4001 and serial 278C67AA194403C6 — resolved at runtime by
 tools/gizmo_hw.py. The tool never auto-selects a serial port and refuses an
 ambiguous or missing match. The separate PicoCalc adapter (1A86:7523) is
 listed but never accessed.
+
+## Shell parser and command registry
+The shell keeps a small static command registry in src/shell.c: each entry
+binds a name to a handler and a one-line help string, so adding a command
+does not touch the dispatch loop. A two-pointer tokenizer splits the input
+in place, supporting double-quoted words and backslash escapes, and caps
+the argument count. The main loop in src/main.c owns bounded line input and
+passes the NUL-terminated line to the registry; it never interprets input
+itself.
+
+## Terminal safety
+File and directory contents are untrusted. Anything the shell prints from a
+path, a listing or a file is passed through the byte sanitizer in
+src/platform.c, which renders control bytes (including ESC) as \xNN. This
+prevents terminal escape injection from filenames or file contents while
+keeping printable ASCII readable.

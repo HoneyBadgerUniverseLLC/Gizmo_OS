@@ -11,7 +11,9 @@ Install CMake 3.28+, Python 3, and the LLVM-MOS SDK using the [official RP6502 i
     cmake --preset llvm-mos/Release -DCMAKE_PREFIX_PATH="$HOME/.local/opt/llvm-mos-v23.4.0"
     cmake --build --preset llvm-mos/Release
 
-The build also runs the resource budget check and reports the RAM footprint.
+The Release preset compiles with `-Os` (the LLVM-MOS SDK's recommended
+size optimization for MOS targets). The build also runs the resource budget
+check and reports the RAM footprint.
 
 ## Test
     sh tests/smoke.sh    # host regression test of the C core
@@ -36,7 +38,7 @@ See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [standards
 License: proposed GPL-3.0-only for original Gizmo OS code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
 
 ## Shell commands
-`help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `exit`.
-Directory listings are read-only and capped at 64 entries. The emulator exposes its host working directory through FS:, so use synthetic test directories for validation.
+`help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `cd [path]`, `stat <path>`, `cat <path>`, `df [path]`, `exit`.
+Paths may be quoted (`"a name.txt"`) and may carry an RP6502 drive prefix such as `FS:`. Directory listings are read-only and capped at 64 entries. `cat` prints at most 4096 bytes and escapes control characters, so file contents cannot inject terminal escapes. The emulator exposes its host working directory through FS:, so use synthetic test directories for validation.
 
 After building, run `sh tests/emulator.sh` for a native 6502 smoke test. Physical hardware validation remains pending.
