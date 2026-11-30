@@ -52,6 +52,7 @@ printf 'binary\033[31mred' > "$tmp/bin.dat"
         printf 'clear\n'
         printf 'beep\n'
         printf 'video\n'
+        printf 'run app.rp6502\n'
         printf 'date\n'
         printf 'xram\n'
         printf 'unknown\n'
@@ -91,6 +92,7 @@ grep -q 'uptime: native target only' "$tmp/out"
 grep -q 'clear: native target only' "$tmp/out"
 grep -q 'beep: native target only' "$tmp/out"
 grep -q 'video: native target only' "$tmp/out"
+grep -q 'run: native target only' "$tmp/out"
 grep -q 'XRAM allocation map' "$tmp/out"
 grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}' "$tmp/out"
 [ "$(grep -c 'Unknown command' "$tmp/out")" -eq 1 ]

@@ -26,3 +26,5 @@
 - Phase 06 graphics and sound foundations: beep drives one PSG channel (440 Hz square) and video selects a VGA canvas and restores the console.
 - Studied the RP6502 XREG video/audio model and documented it in docs/ARCHITECTURE.md; explicit PSG and OPL2 XRAM reservations in docs/XRAM.md.
 - Deterministic emulator checks: frame CRC comparison for the canvas switch and a non-silence WAV recording for the PSG tone.
+- Phase 07 native applications and SDK: sample C and 6502 assembly applications (apps/), a run command that execs another ROM, and an application model document (docs/APPLICATIONS.md).
+- Documented the RP6502 executable format, argv caveat and launcher/return-to-shell semantics; raised the RAM image budget to 28 KiB to cover the run command.

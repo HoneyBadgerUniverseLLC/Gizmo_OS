@@ -17,17 +17,17 @@ distribution figure only and is not the program's RAM consumption.
 The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
 recommends size optimization (its default MinSizeRel build type) for MOS
 targets; `-O3` inlines the stdio machinery into every call site and bloats
-the image. Measured Phase 06 baseline (Release, LLVM-MOS v23.4.0, see
+the image. Measured Phase 07 baseline (Release, LLVM-MOS v23.4.0, see
 tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 24588 B | reported only |
-| RAM image (text+rodata+data) | 23813 B | <= 24 KiB |
+| Packaged ROM (.rp6502) | 25943 B | reported only |
+| RAM image (text+rodata+data) | 25160 B | <= 28 KiB |
 | BSS (zero-init + noinit) | 1912 B | <= 2 KiB |
-| Zero page | 223 B | <= 224 B (hard limit) |
+| Zero page | 208 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 38853 B | >= 32 KiB |
+| Free RAM (heap + stack) | 37520 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -93,3 +93,10 @@ duty, attack volume/rate, decay, waveform/release, pan/gate). Writing inside
 a mapped PSG block routes to the PSG engine. Gizmo's `beep` drives one PSG
 channel and `video` selects a canvas and restores the console; both reserve
 their XRAM in docs/XRAM.md. FM (OPL2) is mapped but not yet played.
+
+## Applications
+Applications are ordinary RP6502 ROMs; the shell's `run` command execs one
+via `ria_execl` and the RIA replaces the running program. There is no
+multitasking or dynamic loading. See [docs/APPLICATIONS.md](APPLICATIONS.md)
+for the executable format, argv caveat, launcher/return-to-shell semantics
+and build recipe.

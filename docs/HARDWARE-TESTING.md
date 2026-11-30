@@ -60,6 +60,8 @@ Record each result separately from the emulator run:
       opens the focused file or directory, and `q` returns to the shell.
 - [ ] `video` selects the 320x240 canvas and `video 0` restores the console;
       `beep` sounds an audible PSG tone and `beep off` silences it.
+- [ ] `run` starts a sample application ROM; launching Gizmo OS as the
+      launcher returns to the shell after the application exits.
 
 ## Recording results
 Log the build commit, the verified device path and serial number, the test

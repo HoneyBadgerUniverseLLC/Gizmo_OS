@@ -30,3 +30,18 @@ rp6502_test(NAME gizmo.shell
 # Scripted interface navigation and screenshots in the RP6502 emulator.
 rp6502_test(NAME gizmo.interface
   COMMAND tests/native/interface_test.py $<TARGET_PROPERTY:gizmo,RP6502_ROM>)
+
+# Sample applications, built as ordinary RP6502 ROMs.
+add_executable(hello_c apps/hello.c)
+target_include_directories(hello_c PRIVATE include)
+rp6502_executable(hello_c DATA default RESET default)
+
+add_executable(hello_asm apps/hello_asm.s)
+rp6502_executable(hello_asm DATA default RESET default)
+
+# Application model test: boot each sample ROM and run one from the shell.
+rp6502_test(NAME gizmo.apps
+  COMMAND tests/native/apps_test.py
+          $<TARGET_PROPERTY:gizmo,RP6502_ROM>
+          $<TARGET_PROPERTY:hello_c,RP6502_ROM>
+          $<TARGET_PROPERTY:hello_asm,RP6502_ROM>)

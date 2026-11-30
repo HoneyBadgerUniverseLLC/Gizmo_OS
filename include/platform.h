@@ -30,4 +30,7 @@ int platform_listdir(const char *path, gizmo_dirent_t *entries, int max);
 /* Native demonstrations: a PSG tone and a VGA canvas switch. */
 void platform_beep(const char *arg);
 void platform_video(unsigned code);
+/* Replace the running program with another RP6502 ROM. Returns 0 when the
+ * exec is queued (the shell should then exit), -1 on failure. */
+int platform_run(const char *path);
 #endif

@@ -443,6 +443,18 @@ void platform_video(unsigned code)
     printf("video: canvas %s selected\n", video_canvas_names[code]);
 }
 
+int platform_run(const char *path)
+{
+    /* ria_execl queues the program load; it only returns on failure (the
+     * RIA starts the new program when this one stops). On success the
+     * caller exits the shell. */
+    if (ria_execl(path, NULL) < 0) {
+        printf("run: %s: %s\n", path, gizmo_errno_name(errno));
+        return -1;
+    }
+    return 0;
+}
+
 #else /* GIZMO_NATIVE */
 
 void platform_info(void) { puts("Platform: host test (not RP6502)"); }
@@ -465,6 +477,13 @@ void platform_video(unsigned code)
 {
     (void)code;
     puts("video: native target only");
+}
+
+int platform_run(const char *path)
+{
+    (void)path;
+    puts("run: native target only");
+    return -1;
 }
 
 void platform_stat(const char *path)

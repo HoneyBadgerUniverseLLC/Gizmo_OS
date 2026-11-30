@@ -33,6 +33,7 @@ static int cmd_rename(int argc, char *argv[]);
 static int cmd_rm(int argc, char *argv[]);
 static int cmd_beep(int argc, char *argv[]);
 static int cmd_video(int argc, char *argv[]);
+static int cmd_run(int argc, char *argv[]);
 
 static const gizmo_cmd_t commands[] = {
     { "help",    cmd_help,    "Show commands" },
@@ -57,6 +58,7 @@ static const gizmo_cmd_t commands[] = {
     { "browser", gizmo_browser, "File browser" },
     { "beep",    cmd_beep,    "PSG tone (off to stop)" },
     { "video",   cmd_video,   "Select a VGA canvas" },
+    { "run",     cmd_run,     "Run another RP6502 program" },
     { "exit",    cmd_exit,    "Return to system" },
 };
 
@@ -333,4 +335,15 @@ static int cmd_video(int argc, char *argv[])
     }
     platform_video(code);
     return 1;
+}
+
+static int cmd_run(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("run: usage: run <path>");
+        return 1;
+    }
+    /* On success the exec is queued: exit the shell so the RIA starts the
+     * new program. On failure, stay in the shell. */
+    return platform_run(argv[1]) < 0 ? 1 : 0;
 }

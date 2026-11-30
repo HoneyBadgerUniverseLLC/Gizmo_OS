@@ -33,12 +33,12 @@ Find and verify the physical Picocomputer without touching other devices:
 The tool matches the exact USB vendor ID, product ID and serial number, and refuses access on an ambiguous or missing match. See [hardware testing](docs/HARDWARE-TESTING.md) before running anything on the machine.
 
 ## Design
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).
+See [architecture](docs/ARCHITECTURE.md), [applications](docs/APPLICATIONS.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).
 
 License: proposed GPL-3.0-only for original Gizmo OS code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
 
 ## Shell commands
-`help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `cd [path]`, `stat <path>`, `cat <path>`, `df [path]`, `uptime`, `clear`, `date`, `xram`, `mkdir <path>`, `copy <src> <dst>`, `rename <src> <dst>`, `rm <path>`, `menu`, `browser`, `beep [off]`, `video [canvas]`, `exit`.
+`help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `cd [path]`, `stat <path>`, `cat <path>`, `df [path]`, `uptime`, `clear`, `date`, `xram`, `mkdir <path>`, `copy <src> <dst>`, `rename <src> <dst>`, `rm <path>`, `menu`, `browser`, `beep [off]`, `video [canvas]`, `run <path>`, `exit`.
 Paths may be quoted (`"a name.txt"`) and may carry an RP6502 drive prefix such as `FS:`. Directory listings are read-only and capped at 64 entries. `cat` prints at most 4096 bytes and escapes control characters, so file contents cannot inject terminal escapes. `sysinfo` labels observed readings separately from platform specifications. `copy` and `rename` never overwrite an existing destination, and `rm` asks for confirmation before deleting. `menu` and `browser` open a keyboard-first Contemporary Classic interface; `j`/`k` move the focus, Enter selects, and `q` returns to the shell. The emulator exposes its host working directory through FS:, so use synthetic test directories for validation.
 
 After building, run `sh tests/emulator.sh` for a native 6502 smoke test. Physical hardware validation remains pending.
