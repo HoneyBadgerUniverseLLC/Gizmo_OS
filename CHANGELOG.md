@@ -31,3 +31,4 @@
 - Phase 08 optional HB Link interoperability: an opt-in, read-only serial adapter (tools/gizmo_link.py) with identity-verified device selection, timeouts, a mock transport and refused write operations.
 - Transport unit tests in tests/link_test.py; wired into the host CI checks.
 - Phase 09 qualification: clean rebuild from an empty tree with no warnings, full test matrix pass, and an evidence-backed checklist in docs/QUALIFICATION.md with unresolved items marked.
+- Applications now receive argc/argv by overriding __argv_mem; the sample C application demonstrates it and the emulator test checks argv[0].

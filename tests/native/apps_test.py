@@ -39,10 +39,12 @@ def main():
     finally:
         emu.close()
 
-    # Boot the C application directly.
+    # Boot the C application directly and check argv[0] is passed.
     emu = rp6502.Emu(hello_c)
     try:
         emu.cmd('wait stdout "Hello from a Gizmo application"')
+        emu.cmd('wait stdout "argc=1"')
+        emu.cmd('wait stdout "argv[0]="')
     finally:
         emu.close()
 

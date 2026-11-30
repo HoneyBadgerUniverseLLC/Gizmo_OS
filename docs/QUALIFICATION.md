@@ -58,8 +58,9 @@ requires network once; downloaded tooling is retained locally.
 
 ## Failure modes and limitations
 
-- `main(int argc, char *argv[])` observes `argc == 0` in the emulator; do
-  not rely on argv until verified on hardware.
+- `main(int argc, char *argv[])` receives argv only when the application
+  overrides `__argv_mem`; the default crt0 leaves `argc` at 0 (documented in
+  APPLICATIONS.md).
 - The console's readline layer consumes arrow escape sequences, so the
   interface navigates with `j`/`k`.
 - `rename` is non-atomic when it must remove an existing name; Gizmo refuses

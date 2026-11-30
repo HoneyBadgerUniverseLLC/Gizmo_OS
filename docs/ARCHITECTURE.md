@@ -99,7 +99,7 @@ Applications are ordinary RP6502 ROMs; the shell's `run` command execs one
 via `ria_execl` and the RIA replaces the running program. There is no
 multitasking or dynamic loading. See [docs/APPLICATIONS.md](APPLICATIONS.md)
 for the executable format, argv caveat, launcher/return-to-shell semantics
-and build recipe.
+and build recipe. Applications receive argv when they provide `__argv_mem`.
 
 ## Host transport
 Gizmo Link ([tools/gizmo_link.py](../tools/gizmo_link.py)) is an optional,

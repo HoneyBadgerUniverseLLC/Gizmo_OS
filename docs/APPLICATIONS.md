@@ -15,9 +15,10 @@ packages it. The load address is fixed at `0x0200`; programs share the same
 The crt0 provides `_start`, which initializes the stack, zero page and BSS,
 then calls `main`. The RIA passes argv through its argument buffer; a
 program launched by the launcher receives `argv[0]` as its own path.
-In the current emulator configuration, `main(int argc, char *argv[])`
-observes `argc == 0` when booted directly or exec'd from the shell, so
-applications must not rely on argv until this is verified on hardware.
+The crt0 fills `main(int argc, char *argv[])` only when the application
+provides storage by overriding `__argv_mem(size_t size)`; with the default
+NULL implementation, `argc` stays 0. See [hello.c](../apps/hello.c) for the
+override.
 
 ## Launching and return-to-shell
 The shell's `run <path>` command calls `ria_execl(path, NULL)`, which queues
