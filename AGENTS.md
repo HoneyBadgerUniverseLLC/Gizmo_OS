@@ -17,3 +17,7 @@ Add the exact local build, test, and formatting commands once the project stack 
 - Never commit private device identifiers, local paths, personal data or secrets.
 - Keep host tools optional and document storage formats.
 - Do not claim build or test support until source and reproducible commands are available.
+
+## HBSS security engineering
+
+Follow [HBSS.md](HBSS.md) and the linked portfolio standard. Apply controls proportionately, record evidence and preserve existing stronger requirements.
