@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #include "platform.h"
 
@@ -9,6 +10,7 @@
 #ifdef GIZMO_NATIVE
 #include <rp6502.h>
 #else
+#include <dirent.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #endif
@@ -265,7 +267,7 @@ void platform_pwd(void)
 
 void platform_ls(const char *path)
 {
-    static f_stat_t entry;
+    f_stat_t entry;
     unsigned count = 0;
     int fd = f_opendir(path);
     if (fd < 0) {
@@ -334,6 +336,32 @@ int platform_path_exists(const char *path)
     return f_stat(path, &st) == 0;
 }
 
+int platform_listdir(const char *path, gizmo_dirent_t *entries, int max)
+{
+    f_stat_t entry;
+    int fd = f_opendir(path);
+    int count = 0;
+    if (fd < 0)
+        return -1;
+    while (count < max) {
+        size_t n = 0;
+        if (f_readdir(&entry, fd) < 0)
+            break;
+        if (!entry.fname[0])
+            break;
+        while (n + 1 < sizeof entries[count].name && entry.fname[n]) {
+            entries[count].name[n] = entry.fname[n];
+            ++n;
+        }
+        entries[count].name[n] = '\0';
+        entries[count].size = entry.fsize;
+        entries[count].isdir = (entry.fattrib & GIZMO_FATTRIB_DIR) != 0;
+        ++count;
+    }
+    f_closedir(fd);
+    return count;
+}
+
 #else /* GIZMO_NATIVE */
 
 void platform_info(void) { puts("Platform: host test (not RP6502)"); }
@@ -383,6 +411,29 @@ int platform_path_exists(const char *path)
 {
     struct stat st;
     return stat(path, &st) == 0;
+}
+
+int platform_listdir(const char *path, gizmo_dirent_t *entries, int max)
+{
+    DIR *dir = opendir(path);
+    struct dirent *de;
+    int count = 0;
+    if (!dir)
+        return -1;
+    while (count < max && (de = readdir(dir)) != NULL) {
+        size_t n = 0;
+        const char *s = de->d_name;
+        while (n + 1 < sizeof entries[count].name && s[n]) {
+            entries[count].name[n] = s[n];
+            ++n;
+        }
+        entries[count].name[n] = '\0';
+        entries[count].size = 0;
+        entries[count].isdir = (de->d_type == DT_DIR);
+        ++count;
+    }
+    closedir(dir);
+    return count;
 }
 
 #endif /* GIZMO_NATIVE */

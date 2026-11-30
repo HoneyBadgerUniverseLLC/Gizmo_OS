@@ -2,6 +2,7 @@
 #include <string.h>
 #include "shell.h"
 #include "platform.h"
+#include "ui.h"
 
 typedef int (*gizmo_cmd_fn)(int argc, char *argv[]);
 
@@ -50,6 +51,8 @@ static const gizmo_cmd_t commands[] = {
     { "copy",    cmd_copy,    "Copy a file (no overwrite)" },
     { "rename",  cmd_rename,  "Rename a file (no overwrite)" },
     { "rm",      cmd_rm,      "Delete a file (asks first)" },
+    { "menu",    gizmo_menu,  "Keyboard-first menu" },
+    { "browser", gizmo_browser, "File browser" },
     { "exit",    cmd_exit,    "Return to system" },
 };
 

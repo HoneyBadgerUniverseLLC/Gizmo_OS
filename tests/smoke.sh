@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -Iinclude src/main.c src/shell.c src/platform.c -o "$tmp/gizmo"
+"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -Iinclude src/main.c src/shell.c src/platform.c src/ui.c -o "$tmp/gizmo"
 
 # A line longer than GIZMO_LINE_MAX-1 characters, to exercise overflow
 # detection and recovery.
@@ -95,4 +95,15 @@ if grep -Fq "$esc" "$tmp/out"; then
     echo 'Raw ESC byte reached the terminal' >&2
     exit 1
 fi
+
+# The interactive interface renders on the host console and returns on q.
+(
+    cd "$tmp"
+    printf 'menu\nq\nexit\n' | "$tmp/gizmo" > "$tmp/menu.out"
+    printf 'browser\nq\nexit\n' | "$tmp/gizmo" > "$tmp/browser.out"
+)
+grep -q 'Contemporary Classic' "$tmp/menu.out"
+grep -q 'enter select' "$tmp/menu.out"
+grep -q 'Gizmo OS - Files' "$tmp/browser.out"
+grep -q 'fixture.txt' "$tmp/browser.out"
 echo 'Host smoke test passed'

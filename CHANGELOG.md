@@ -20,3 +20,6 @@
 - Phase 04 safe file management: mkdir, copy, rename and confirmation-gated rm.
 - copy never overwrites (O_EXCL / FatFs FA_CREATE_NEW); rename refuses an existing destination; partial copies are removed on error.
 - Documented file-management atomicity limitations in docs/ARCHITECTURE.md; emulator and host regression coverage for success, collision, failure and cancellation.
+- Phase 05 Contemporary Classic text interface: keyboard-first menu and file browser drawn with VT color and reverse-video sequences.
+- The console's readline layer consumes arrow escape sequences, so navigation uses j/k keys with enter to select and q to quit, documented in docs/ARCHITECTURE.md.
+- Scripted emulator navigation and 640x480 PNG screenshots in tests/native/interface_test.py, wired into ctest as gizmo.interface.

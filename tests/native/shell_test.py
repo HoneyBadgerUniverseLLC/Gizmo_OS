@@ -200,6 +200,21 @@ def main():
         expect("clear emits the VT100 sequence",
                "\x1b[2J\x1b[H" in proc.stdout)
 
+        # The menu renders, j navigates, enter selects, and q returns.
+        proc = run(emu, args.rom, args.save_dir, "menu\nj\nxq\nexit\n", fixture)
+        expect("menu run exits cleanly", proc.returncode == 0)
+        expect("menu draws the title", "Contemporary Classic" in proc.stdout)
+        expect("menu j key moves focus", "\x1b[7mList files" in proc.stdout)
+        expect("menu enter runs the list action",
+               "fixture.txt" in proc.stdout)
+
+        # The file browser renders and quits.
+        proc = run(emu, args.rom, args.save_dir, "browser\nq\nexit\n", fixture)
+        expect("browser run exits cleanly", proc.returncode == 0)
+        expect("browser draws the header", "Gizmo OS - Files" in proc.stdout)
+        expect("browser lists entries", "fixture.txt" in proc.stdout)
+        expect("browser shows the status bar", "enter open" in proc.stdout)
+
     print("Native shell emulator test passed")
 
 

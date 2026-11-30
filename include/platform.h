@@ -15,4 +15,15 @@ void platform_copy(const char *src, const char *dst);
 void platform_rename(const char *src, const char *dst);
 void platform_rm(const char *path);
 int platform_path_exists(const char *path);
+
+/* A bounded directory entry for the interactive browser. */
+typedef struct {
+    char name[40];
+    unsigned long size;
+    unsigned char isdir;
+} gizmo_dirent_t;
+
+/* Fill entries with up to max entries from path; returns the count, or -1
+ * on error. Names longer than the buffer are truncated. */
+int platform_listdir(const char *path, gizmo_dirent_t *entries, int max);
 #endif

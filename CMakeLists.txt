@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
 project(Gizmo VERSION 0.1.0 LANGUAGES C CXX ASM)
-add_executable(gizmo src/main.c src/shell.c src/platform.c)
+add_executable(gizmo src/main.c src/shell.c src/platform.c src/ui.c)
 target_compile_definitions(gizmo PRIVATE GIZMO_NATIVE=1)
 target_include_directories(gizmo PRIVATE include)
 rp6502_align(gizmo "XRAM_.*")
@@ -26,3 +26,7 @@ add_custom_command(TARGET gizmo POST_BUILD
 # Run with `ctest --test-dir build/llvm-mos/release`.
 rp6502_test(NAME gizmo.shell
   COMMAND tests/native/shell_test.py $<TARGET_PROPERTY:gizmo,RP6502_ROM>)
+
+# Scripted interface navigation and screenshots in the RP6502 emulator.
+rp6502_test(NAME gizmo.interface
+  COMMAND tests/native/interface_test.py $<TARGET_PROPERTY:gizmo,RP6502_ROM>)

@@ -54,6 +54,10 @@ Record each result separately from the emulator run:
 - [ ] `mkdir`, `copy` and `rename` succeed on a fresh fixture, refuse to
       overwrite an existing destination, and report collisions; `rm` cancels
       on a non-confirming answer and deletes on `y`.
+- [ ] `menu` renders the Contemporary Classic menu and its status bar; `j`
+      and `k` move the focus; digits and Enter select; `q` returns to the shell.
+- [ ] `browser` renders the file browser, `j`/`k` move the selection, Enter
+      opens the focused file or directory, and `q` returns to the shell.
 
 ## Recording results
 Log the build commit, the verified device path and serial number, the test

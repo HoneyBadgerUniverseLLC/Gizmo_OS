@@ -17,17 +17,17 @@ distribution figure only and is not the program's RAM consumption.
 The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
 recommends size optimization (its default MinSizeRel build type) for MOS
 targets; `-O3` inlines the stdio machinery into every call site and bloats
-the image. Measured Phase 04 baseline (Release, LLVM-MOS v23.4.0, see
+the image. Measured Phase 05 baseline (Release, LLVM-MOS v23.4.0, see
 tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 20070 B | reported only |
-| RAM image (text+rodata+data) | 19415 B | <= 24 KiB |
-| BSS (zero-init + noinit) | 1294 B | <= 2 KiB |
-| Zero page | 191 B | <= 224 B (hard limit) |
+| Packaged ROM (.rp6502) | 23372 B | reported only |
+| RAM image (text+rodata+data) | 22631 B | <= 24 KiB |
+| BSS (zero-init + noinit) | 1912 B | <= 2 KiB |
+| Zero page | 211 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 43901 B | >= 32 KiB |
+| Free RAM (heap + stack) | 40047 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -71,3 +71,12 @@ FA_CREATE_NEW), so it never overwrites. `rename` refuses a destination
 that already exists. Neither check is a lock, and the underlying RIA
 rename is not atomic when it must remove an existing name, so overwrite
 races remain possible; the shell avoids the overwriting path by default.
+
+## Text interface
+The `menu` and `browser` commands draw a Contemporary Classic interface on
+the console with VT cursor, color and reverse-video sequences, using muted
+light colors and ASCII-only text for code page 437. The console's readline
+layer consumes escape sequences before a program reading raw stdin sees
+them, so navigation uses plain keys: `j`/`k` move the focus, Enter selects,
+digits select menu items, and `q` returns to the shell. The browser caps its
+listing to 20 entries and truncates long names for display.
