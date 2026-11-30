@@ -1,5 +1,11 @@
 #ifndef GIZMO_SHELL_H
 #define GIZMO_SHELL_H
-/* Returns 0 to exit; 1 to continue. Does not mutate input. */
-int gizmo_command(const char *line);
+
+/* Maximum command line length, including the NUL terminator. */
+#define GIZMO_LINE_MAX 80
+
+/* Returns 0 to exit; 1 to continue. Tokenizes the command in place, so the
+ * caller must not rely on the buffer's contents afterwards. */
+int gizmo_command(char *line);
+
 #endif

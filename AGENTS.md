@@ -8,7 +8,22 @@
 
 ## Build and test
 
-Add the exact local build, test, and formatting commands once the project stack is selected.
+The stack is CMake 3.28+, Python 3, and the LLVM-MOS SDK (RP6502 target).
+Configure and build with:
+
+    cmake --preset llvm-mos/Release -DCMAKE_PREFIX_PATH="$HOME/.local/opt/llvm-mos-v23.4.0"
+    cmake --build --preset llvm-mos/Release
+
+Then run the checks in order:
+
+    sh tests/smoke.sh          # host regression test of the C core
+    sh tests/emulator.sh       # native shell smoke test in the emulator
+    ctest --test-dir build/llvm-mos/release --output-on-failure   # emulator regression
+    sh tests/budget.sh         # resource budget report and check
+    python3 tests/hw_test.py   # hardware identity safeguard unit tests
+
+The native build runs the resource budget check as a POST_BUILD step and
+fails when the ROM or RAM footprint exceeds the documented baseline.
 
 ## Gizmo OS-specific standards
 - Use native C and LLVM-MOS; prefer portable C99 for host-testable core.

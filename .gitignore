@@ -7,4 +7,7 @@ Thumbs.db
 /.rp6502
 *.rp6502
 
+__pycache__/
+*.pyc
+
 /tools/rp6502-*.zip

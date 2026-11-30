@@ -5,3 +5,8 @@
 - Minimal native shell, host smoke test, architecture and phased roadmap.
 - Added platform adapter, live CPU clock and runtime diagnostics, current directory and bounded read-only directory listing.
 - Verified native shell and filesystem commands in RP6502 emulator 0.44 using synthetic files.
+- Phase 01 baseline hardening: robust command parsing (leading/trailing and tab whitespace, blank lines), LF/CR/CRLF and EOF input handling, oversized-input recovery, and storage error reporting.
+- Resource budget check in the native build and tests/budget.sh, reporting packaged ROM size separately from RAM footprint (tools/gizmo_size.py).
+- Native emulator regression test wired into ctest (tests/native/shell_test.py).
+- Hardware discovery and identity verification tool with safeguard unit tests (tools/gizmo_hw.py, tests/hw_test.py).
+- Upstream license audit in docs/PROVENANCE.md; hardware testing procedure in docs/HARDWARE-TESTING.md.

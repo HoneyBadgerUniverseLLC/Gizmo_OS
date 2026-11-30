@@ -1,0 +1,43 @@
+# Hardware testing procedure
+
+Physical validation runs only on the Picocomputer named Gizmo. The separate
+PicoCalc is never accessed. Nothing in this phase modifies either Pico's
+firmware.
+
+## Identity
+Gizmo is identified by exact USB descriptors, resolved at runtime:
+
+- Product: `RP6502 Console`
+- Vendor ID: `0x2E8A`
+- Product ID: `0x4001`
+- Serial number: `278C67AA194403C6`
+
+The PicoCalc serial adapter is `1A86:7523` and must not be touched.
+
+## Before touching hardware
+1. Confirm the machine is Gizmo and not the PicoCalc:
+   `python3 tools/gizmo_hw.py discover` then `python3 tools/gizmo_hw.py verify`.
+2. Confirm no other process holds the serial port:
+   `python3 tools/gizmo_hw.py conflicts`.
+3. Obtain maintainer approval for the specific build and test plan. No build
+   is flashed or run on hardware without it.
+
+## Safety rules
+- Never auto-select a serial port; always go through identity verification.
+- Never open, read or write any device other than the verified Gizmo path.
+- Never overwrite existing user files: run against synthetic fixtures or a
+  dedicated test directory, and back up anything that will be written.
+- Record emulator and physical results separately; emulator output is not
+  hardware validation.
+
+## Running a build (after approval)
+1. Build and verify in the emulator first (`cmake --build --preset
+   llvm-mos/Release` and `ctest --test-dir build/llvm-mos/release`).
+2. Transfer `build/llvm-mos/release/gizmo/gizmo.rp6502` to the verified
+   device per the official RP6502 instructions, using a fresh directory for
+   any test files.
+3. Capture the serial output and compare against the emulator transcript.
+
+## Recording results
+Log the build commit, the verified device path and serial number, the test
+inputs, the observed output, and any differences from the emulator run.

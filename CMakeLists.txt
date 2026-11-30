@@ -6,3 +6,23 @@ target_compile_definitions(gizmo PRIVATE GIZMO_NATIVE=1)
 target_include_directories(gizmo PRIVATE include)
 rp6502_align(gizmo "XRAM_.*")
 rp6502_executable(gizmo DATA default RESET default)
+
+# The resource budget check runs as part of the build and fails it when the
+# packaged ROM or RP6502 memory footprint exceeds the documented baseline.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+get_filename_component(GIZMO_LLVM_BIN "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(GIZMO_LLVM_SIZE llvm-size HINTS "${GIZMO_LLVM_BIN}" NO_DEFAULT_PATH)
+add_custom_command(TARGET gizmo POST_BUILD
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/gizmo_size.py"
+          "$<TARGET_FILE_DIR:gizmo>/gizmo.elf"
+          "$<TARGET_FILE_DIR:gizmo>/gizmo.rp6502"
+          --llvm-size "${GIZMO_LLVM_SIZE}"
+          --check
+  COMMENT "Checking Gizmo resource budget"
+  VERBATIM)
+
+# Single local validation task: drive the shell in the RP6502 emulator.
+# Run with `ctest --test-dir build/llvm-mos/release`.
+rp6502_test(NAME gizmo.shell
+  COMMAND tests/native/shell_test.py $<TARGET_PROPERTY:gizmo,RP6502_ROM>)

@@ -30,6 +30,33 @@
       "dependsOn": "Gizmo: native configure",
       "group": "build",
       "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: emulator test",
+      "type": "shell",
+      "command": "ctest --test-dir build/llvm-mos/release --output-on-failure",
+      "dependsOn": "Gizmo: native build",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: resource budget",
+      "type": "shell",
+      "command": "sh tests/budget.sh",
+      "dependsOn": "Gizmo: native build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: hardware discover",
+      "type": "shell",
+      "command": "python3 tools/gizmo_hw.py discover",
+      "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: hardware verify",
+      "type": "shell",
+      "command": "python3 tools/gizmo_hw.py verify",
+      "problemMatcher": []
     }
   ]
 }

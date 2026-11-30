@@ -3,16 +3,32 @@
 
 Experimental native 65C02 operating environment for the Rumbledethumps Picocomputer (RP6502). Initial milestone: a small shell running as an ordinary RP6502 program, not replacement RIA or VGA firmware.
 
-Status: 0.1.0-dev, scaffold; macOS host smoke test and native cross-build passed; emulator smoke test passed; hardware execution not yet verified.
+Status: 0.1.0-dev. Host regression tests, native cross-build, emulator regression tests and a resource budget check all pass. Hardware discovery and identity verification are implemented and tested; physical execution awaits maintainer approval.
 
 ## Build
-Install CMake 3.28+, Python 3, and LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.
+Install CMake 3.28+, Python 3, and the LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.
 
     cmake --preset llvm-mos/Release -DCMAKE_PREFIX_PATH="$HOME/.local/opt/llvm-mos-v23.4.0"
     cmake --build --preset llvm-mos/Release
-    sh tests/smoke.sh
+
+The build also runs the resource budget check and reports the RAM footprint.
+
+## Test
+    sh tests/smoke.sh    # host regression test of the C core
+    ctest --test-dir build/llvm-mos/release --output-on-failure   # emulator regression
+    sh tests/budget.sh   # resource budget report and check
+    python3 tests/hw_test.py   # hardware identity safeguards
 
 The host smoke test does not establish 6502 compatibility. No automatic deployment, telemetry, AI or network dependency at runtime. SDK bootstrap requires network access; downloaded tooling is retained locally.
+
+## Hardware
+Find and verify the physical Picocomputer without touching other devices:
+
+    python3 tools/gizmo_hw.py discover
+    python3 tools/gizmo_hw.py verify
+    python3 tools/gizmo_hw.py conflicts
+
+The tool matches the exact USB vendor ID, product ID and serial number, and refuses access on an ambiguous or missing match. See [hardware testing](docs/HARDWARE-TESTING.md) before running anything on the machine.
 
 ## Design
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).

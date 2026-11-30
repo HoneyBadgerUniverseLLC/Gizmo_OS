@@ -3,10 +3,25 @@
 #include "shell.h"
 #include "platform.h"
 
-int gizmo_command(const char *line)
+int gizmo_command(char *line)
 {
-    const char *arg;
+    char *arg = NULL;
+    char *p;
+
     while (*line == ' ' || *line == '\t') ++line;
+    if (*line == '\0') return 1;
+
+    p = line + strlen(line);
+    while (p > line && (p[-1] == ' ' || p[-1] == '\t')) *--p = '\0';
+
+    p = line;
+    while (*p && *p != ' ' && *p != '\t') ++p;
+    if (*p) {
+        *p = '\0';
+        arg = p + 1;
+        while (*arg == ' ' || *arg == '\t') ++arg;
+    }
+
     if (strcmp(line, "exit") == 0) return 0;
     if (strcmp(line, "help") == 0) {
         puts("help     Show commands");
@@ -25,12 +40,8 @@ int gizmo_command(const char *line)
     else if (strcmp(line, "pwd") == 0)
         platform_pwd();
     else if (strcmp(line, "ls") == 0)
-        platform_ls(".");
-    else if (strncmp(line, "ls ", 3) == 0) {
-        arg = line + 3;
-        while (*arg == ' ') ++arg;
-        platform_ls(*arg ? arg : ".");
-    } else if (*line != '\0')
+        platform_ls(arg ? arg : ".");
+    else
         puts("Unknown command. Try help.");
     return 1;
 }

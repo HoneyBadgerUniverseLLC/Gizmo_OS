@@ -5,6 +5,12 @@
 #ifdef GIZMO_NATIVE
 #include <rp6502.h>
 
+/* f_stat_t.fattrib directory bit, documented by the RP6502 SDK in
+ * src/osal/dir.h as "RDO 0x01 HID 0x02 SYS 0x04 DIR 0x10 ARC 0x20". */
+#define GIZMO_FATTRIB_DIR 0x10
+/* Upper bound on entries printed by one listing, to keep the output bounded. */
+#define GIZMO_LS_MAX_ENTRIES 64
+
 void platform_info(void)
 {
     long clock = ria_attr_get(RIA_ATTR_PHI2_KHZ);
@@ -34,17 +40,19 @@ void platform_ls(const char *path)
         printf("ls: error %d\n", errno);
         return;
     }
-    while (count < 64) {
+    while (count < GIZMO_LS_MAX_ENTRIES) {
         if (f_readdir(&entry, fd) < 0) {
             printf("ls: read error %d\n", errno);
             break;
         }
         if (!entry.fname[0]) break;
-        if (entry.fattrib & 0x10) printf("[DIR] %s\n", entry.fname);
-        else printf("%lu  %s\n", entry.fsize, entry.fname);
+        if (entry.fattrib & GIZMO_FATTRIB_DIR)
+            printf("[DIR] %s\n", entry.fname);
+        else
+            printf("%lu  %s\n", entry.fsize, entry.fname);
         ++count;
     }
-    if (count == 64) puts("Listing capped at 64 entries.");
+    if (count == GIZMO_LS_MAX_ENTRIES) puts("Listing capped at 64 entries.");
     if (f_closedir(fd) < 0) printf("ls: close error %d\n", errno);
 }
 #else
