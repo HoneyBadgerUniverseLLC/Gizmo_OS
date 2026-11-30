@@ -33,7 +33,7 @@ Find and verify the physical Picocomputer without touching other devices:
 The tool matches the exact USB vendor ID, product ID and serial number, and refuses access on an ambiguous or missing match. The optional read-only host companion is `python3 tools/gizmo_link.py` (`ports`, `verify`, `exec`, `diagnose`); write transfers are refused until separately approved. See [hardware testing](docs/HARDWARE-TESTING.md) before running anything on the machine.
 
 ## Design
-See [architecture](docs/ARCHITECTURE.md), [applications](docs/APPLICATIONS.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).
+See [architecture](docs/ARCHITECTURE.md), [applications](docs/APPLICATIONS.md), [qualification](docs/QUALIFICATION.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).
 
 License: proposed GPL-3.0-only for original Gizmo OS code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
 
