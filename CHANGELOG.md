@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Established the public repository foundation and project documentation.
+- Release qualification remains pending.
 - Initial HB template and RP6502 SDK foundation.
 - Minimal native shell, host smoke test, architecture and phased roadmap.
 - Added platform adapter, live CPU clock and runtime diagnostics, current directory and bounded read-only directory listing.

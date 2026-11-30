@@ -26,6 +26,14 @@ Then run the checks in order:
 The native build runs the resource budget check as a POST_BUILD step and
 fails when the ROM or RAM footprint exceeds the documented baseline.
 
+## Gizmo OS engineering rules
+- Build for native 65C02 with documented RP6502 interfaces; maintain independent architecture.
+- Use bounded buffers and measured memory budgets; distinguish emulator and hardware evidence.
+- Keep stock peripheral firmware intact. Require exact hardware identity and explicit approval before device execution or persistent changes.
+- Never commit private device identifiers, local paths, personal data or secrets.
+- Keep host tools optional and document storage formats.
+- Do not claim build or test support until source and reproducible commands are available.
+
 ## Gizmo OS-specific standards
 - Use native C and LLVM-MOS; prefer portable C99 for host-testable core.
 - Keep buffers bounded; check I/O results and 65C02 memory usage.
@@ -33,6 +41,10 @@ fails when the ROM or RAM footprint exceeds the documented baseline.
 - Run `sh tests/smoke.sh`, `cmake --preset llvm-mos/Release`, and `cmake --build --preset llvm-mos/Release`.
 - Record emulator and physical hardware verification separately.
 - Preserve stock RIA/VGA compatibility and optional HB integrations.
+
+## HBSS security engineering
+
+Follow [HBSS.md](HBSS.md) and the linked portfolio standard. Apply controls proportionately, record evidence and preserve existing stronger requirements.
 
 ## Physical development hardware
 The maintainer's physical Picocomputer RP6502, nicknamed Gizmo, is normally powered on and attached to this Mac via native USB serial. It was verified responding at the `]` console prompt on `/dev/cu.usbmodem113201` (RP6502 Console, USB VID:PID 2E8A:4001). Rediscover the device before connecting; device paths can change. A separate PicoCalc may also be attached: never confuse the two. Use the official RP6502 host tools and inspect their supported commands before use. Coordinate exclusive serial access, and do not interrupt an active program. Physical execution of Gizmo OS requires maintainer approval; never flash either Pico, overwrite storage, or change persistent configuration without separate explicit authorization. Prefer emulator qualification first and record physical test results separately.

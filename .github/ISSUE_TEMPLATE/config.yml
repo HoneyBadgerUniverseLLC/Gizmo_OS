@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Picocomputer platform documentation
+    url: https://picocomputer.github.io/
+    about: Official hardware and SDK reference.
