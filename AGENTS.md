@@ -17,3 +17,6 @@ Add the exact local build, test, and formatting commands once the project stack 
 - Run `sh tests/smoke.sh`, `cmake --preset llvm-mos/Release`, and `cmake --build --preset llvm-mos/Release`.
 - Record emulator and physical hardware verification separately.
 - Preserve stock RIA/VGA compatibility and optional HB integrations.
+
+## Physical development hardware
+The maintainer's physical Picocomputer RP6502, nicknamed Gizmo, is normally powered on and attached to this Mac via native USB serial. It was verified responding at the `]` console prompt on `/dev/cu.usbmodem113201` (RP6502 Console, USB VID:PID 2E8A:4001). Rediscover the device before connecting; device paths can change. A separate PicoCalc may also be attached: never confuse the two. Use the official RP6502 host tools and inspect their supported commands before use. Coordinate exclusive serial access, and do not interrupt an active program. Physical execution of Gizmo OS requires maintainer approval; never flash either Pico, overwrite storage, or change persistent configuration without separate explicit authorization. Prefer emulator qualification first and record physical test results separately.
