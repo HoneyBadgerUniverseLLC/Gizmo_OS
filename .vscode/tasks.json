@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Gizmo: host smoke test",
+      "type": "shell",
+      "command": "sh tests/smoke.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: native configure",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--preset",
+        "llvm-mos/Release",
+        "-DCMAKE_PREFIX_PATH=${env:HOME}/.local/opt/llvm-mos-v23.4.0"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Gizmo: native build",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "llvm-mos/Release"
+      ],
+      "dependsOn": "Gizmo: native configure",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

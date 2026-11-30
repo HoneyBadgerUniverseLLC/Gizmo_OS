@@ -1,0 +1,7 @@
+{
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "cmake.configureOnOpen": false,
+  "cmake.configureSettings": {
+    "CMAKE_PREFIX_PATH": "${env:HOME}/.local/opt/llvm-mos-v23.4.0"
+  }
+}

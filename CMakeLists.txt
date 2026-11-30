@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.28)
+include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
+project(Gizmo VERSION 0.1.0 LANGUAGES C CXX ASM)
+add_executable(gizmo src/main.c src/shell.c)
+target_include_directories(gizmo PRIVATE include)
+rp6502_align(gizmo "XRAM_.*")
+rp6502_executable(gizmo DATA default RESET default)
