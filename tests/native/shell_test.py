@@ -11,6 +11,7 @@ rp6502_test() harness.
 
 import argparse
 import os
+import re
 import subprocess
 import tempfile
 
@@ -40,6 +41,9 @@ COMPREHENSIVE = (
     "cat \"space name.txt\"\n"
     "df\n"
     "df FS:\n"
+    "uptime\n"
+    "date\n"
+    "xram\n"
     "cat a b\n"
     "unknown\n"
     "   \t \n"
@@ -140,6 +144,17 @@ def main():
         expect("binary control bytes are escaped", "\\x01\\x1B[31mred\\x00end" in out)
         expect("raw ESC byte is never emitted", "\x1b[" not in out)
 
+        # sysinfo distinguishes observed readings from specifications.
+        expect("sysinfo reports code page", "Code page:" in out)
+        expect("sysinfo reports terminal size", "Terminal:" in out)
+        expect("sysinfo labels the memory spec", "64 KiB XRAM (specified)" in out)
+
+        # uptime, date and the XRAM allocation map.
+        expect("uptime reports runtime", "uptime:" in out)
+        expect("date prints an ISO-style timestamp",
+               re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", out) is not None)
+        expect("xram prints the allocation map", "XRAM allocation map" in out)
+
         # Argument validation and input edge cases.
         expect("too many arguments rejected", "cat: usage: cat <path>" in out)
         expect("single unknown-command message",
@@ -151,6 +166,12 @@ def main():
         expect("EOF run exits cleanly", proc.returncode == 0)
         expect("EOF run ran the final line",
                "Gizmo OS 0.1.0-dev" in proc.stdout)
+
+        # clear emits the documented VT100 clear-and-home sequence.
+        proc = run(emu, args.rom, args.save_dir, "clear\nexit\n", fixture)
+        expect("clear run exits cleanly", proc.returncode == 0)
+        expect("clear emits the VT100 sequence",
+               "\x1b[2J\x1b[H" in proc.stdout)
 
     print("Native shell emulator test passed")
 

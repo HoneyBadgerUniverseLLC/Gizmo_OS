@@ -7,4 +7,7 @@ void platform_cd(const char *path);
 void platform_stat(const char *path);
 void platform_cat(const char *path);
 void platform_df(const char *path);
+void platform_uptime(void);
+void platform_clear(void);
+void platform_date(void);
 #endif

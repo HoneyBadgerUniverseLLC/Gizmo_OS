@@ -17,17 +17,17 @@ distribution figure only and is not the program's RAM consumption.
 The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
 recommends size optimization (its default MinSizeRel build type) for MOS
 targets; `-O3` inlines the stdio machinery into every call site and bloats
-the image. Measured Phase 02 baseline (Release, LLVM-MOS v23.4.0, see
+the image. Measured Phase 03 baseline (Release, LLVM-MOS v23.4.0, see
 tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 15674 B | reported only |
-| RAM image (text+rodata+data) | 15177 B | <= 24 KiB |
+| Packaged ROM (.rp6502) | 17375 B | reported only |
+| RAM image (text+rodata+data) | 16810 B | <= 24 KiB |
 | BSS (zero-init + noinit) | 1038 B | <= 2 KiB |
-| Zero page | 125 B | <= 224 B (hard limit) |
+| Zero page | 167 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 48443 B | >= 32 KiB |
+| Free RAM (heap + stack) | 46786 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -56,3 +56,9 @@ path, a listing or a file is passed through the byte sanitizer in
 src/platform.c, which renders control bytes (including ESC) as \xNN. This
 prevents terminal escape injection from filenames or file contents while
 keeping printable ASCII readable.
+
+## XRAM
+XRAM is 64 KiB of extended RAM banked through the RIA XREG window. It is
+not used yet; see [docs/XRAM.md](XRAM.md) for the proposed allocation map.
+No code writes arbitrary XRAM addresses; regions are claimed by explicit,
+documented name only.

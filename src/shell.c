@@ -22,6 +22,10 @@ static int cmd_cd(int argc, char *argv[]);
 static int cmd_stat(int argc, char *argv[]);
 static int cmd_cat(int argc, char *argv[]);
 static int cmd_df(int argc, char *argv[]);
+static int cmd_uptime(int argc, char *argv[]);
+static int cmd_clear(int argc, char *argv[]);
+static int cmd_date(int argc, char *argv[]);
+static int cmd_xram(int argc, char *argv[]);
 
 static const gizmo_cmd_t commands[] = {
     { "help",    cmd_help,    "Show commands" },
@@ -34,6 +38,10 @@ static const gizmo_cmd_t commands[] = {
     { "stat",    cmd_stat,    "File information" },
     { "cat",     cmd_cat,     "View a file, bounded and sanitized" },
     { "df",      cmd_df,      "Drive free space" },
+    { "uptime",  cmd_uptime,  "Program runtime" },
+    { "clear",   cmd_clear,   "Clear the console" },
+    { "date",    cmd_date,    "Read-only date and time" },
+    { "xram",    cmd_xram,    "XRAM allocation map" },
     { "exit",    cmd_exit,    "Return to system" },
 };
 
@@ -187,5 +195,41 @@ static int cmd_cat(int argc, char *argv[])
 static int cmd_df(int argc, char *argv[])
 {
     platform_df(argc > 1 ? argv[1] : ".");
+    return 1;
+}
+
+static int cmd_uptime(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    platform_uptime();
+    return 1;
+}
+
+static int cmd_clear(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    platform_clear();
+    return 1;
+}
+
+static int cmd_date(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    platform_date();
+    return 1;
+}
+
+static int cmd_xram(int argc, char *argv[])
+{
+    (void)argc;
+    (void)argv;
+    puts("XRAM allocation map (proposed; nothing allocated yet)");
+    puts("0x0000-0x3FFF  16 KiB  reserved: general / heap");
+    puts("0x4000-0x7FFF  16 KiB  reserved: file buffers");
+    puts("0x8000-0xBFFF  16 KiB  reserved: display / text");
+    puts("0xC000-0xFFFF  16 KiB  reserved: system / expansion");
     return 1;
 }

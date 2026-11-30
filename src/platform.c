@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdio.h>
+#include <time.h>
 #include "platform.h"
 
 #include <fcntl.h>
@@ -112,6 +113,25 @@ void platform_cat(const char *path)
         printf("cat: output truncated at %d bytes\n", GIZMO_CAT_MAX_BYTES);
 }
 
+/* Read-only wall-clock date and time, portable between the host and the
+ * RP6502 (the platform libc maps time()/localtime() onto the RIA). */
+void platform_date(void)
+{
+    time_t now = time(NULL);
+    struct tm *tm = localtime(&now);
+    if (!tm) {
+        puts("date: unavailable");
+        return;
+    }
+    printf("%04u-%02u-%02u %02u:%02u:%02u\n",
+           (unsigned)(tm->tm_year + 1900),
+           (unsigned)(tm->tm_mon + 1),
+           (unsigned)tm->tm_mday,
+           (unsigned)tm->tm_hour,
+           (unsigned)tm->tm_min,
+           (unsigned)tm->tm_sec);
+}
+
 #ifdef GIZMO_NATIVE
 
 static void gizmo_puts_visible(const char *s)
@@ -124,12 +144,44 @@ void platform_info(void)
 {
     long clock = ria_attr_get(RIA_ATTR_PHI2_KHZ);
     long uptime = ria_attr_get(RIA_ATTR_CLK_RUN_S);
+    long code_page = ria_attr_get(RIA_ATTR_CODE_PAGE);
+    long width = ria_attr_get(RIA_ATTR_RLN_WIDTH);
+    long height = ria_attr_get(RIA_ATTR_RLN_HEIGHT);
+    long caps = ria_attr_get(RIA_ATTR_RLN_CAPS);
+
     puts("Platform: RP6502 / 65C02");
-    puts("Memory: 64 KiB address space + 64 KiB XRAM");
-    if (clock >= 0) printf("CPU clock: %ld kHz\n", clock);
+    if (clock >= 0) printf("CPU clock: %ld kHz (observed)\n", clock);
     else puts("CPU clock: unavailable");
-    if (uptime >= 0) printf("Program runtime: %ld seconds\n", uptime);
+    if (uptime >= 0) printf("Program runtime: %ld seconds (observed)\n", uptime);
     else puts("Program runtime: unavailable");
+    if (code_page >= 0) printf("Code page: %ld (observed)\n", code_page);
+    else puts("Code page: unavailable");
+    if (width >= 0 && height >= 0)
+        printf("Terminal: %ld x %ld (observed)\n", width, height);
+    else puts("Terminal: unavailable");
+    if (caps >= 0) printf("Caps lock: %s (observed)\n", caps ? "on" : "off");
+    puts("Memory: 64 KiB address space + 64 KiB XRAM (specified)");
+}
+
+void platform_uptime(void)
+{
+    long ms = ria_attr_get(RIA_ATTR_CLK_RUN_MS);
+    long s = ria_attr_get(RIA_ATTR_CLK_RUN_S);
+    if (s < 0) {
+        puts("uptime: unavailable");
+        return;
+    }
+    if (ms >= 0)
+        printf("uptime: %ld seconds (%ld ms)\n", s, ms);
+    else
+        printf("uptime: %ld seconds\n", s);
+}
+
+void platform_clear(void)
+{
+    /* VT100 clear-screen and home, interpreted by the RP6502 console. */
+    fputs("\x1B[2J\x1B[H", stdout);
+    fflush(stdout);
 }
 
 void platform_pwd(void)
@@ -204,6 +256,10 @@ void platform_info(void) { puts("Platform: host test (not RP6502)"); }
 void platform_pwd(void) { puts("pwd: native target only"); }
 
 void platform_ls(const char *path) { (void)path; puts("ls: native target only"); }
+
+void platform_uptime(void) { puts("uptime: native target only"); }
+
+void platform_clear(void) { puts("clear: native target only"); }
 
 void platform_stat(const char *path)
 {

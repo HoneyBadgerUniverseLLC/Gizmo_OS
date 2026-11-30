@@ -35,6 +35,10 @@ printf 'binary\033[31mred' > "$tmp/bin.dat"
         printf 'cd\n'
         printf 'cat a b\n'
         printf 'df\n'
+        printf 'uptime\n'
+        printf 'clear\n'
+        printf 'date\n'
+        printf 'xram\n'
         printf 'unknown\n'
         printf '   \t \n'
         printf '  help  \n'
@@ -59,6 +63,10 @@ grep -q 'cd: /no-such-gizmo-directory: not found' "$tmp/out"
 grep -q 'cd: usage: cd <path>' "$tmp/out"
 grep -q 'cat: usage: cat <path>' "$tmp/out"
 grep -q 'KiB free of' "$tmp/out"
+grep -q 'uptime: native target only' "$tmp/out"
+grep -q 'clear: native target only' "$tmp/out"
+grep -q 'XRAM allocation map' "$tmp/out"
+grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}' "$tmp/out"
 [ "$(grep -c 'Unknown command' "$tmp/out")" -eq 1 ]
 [ "$(grep -c 'Command too long' "$tmp/out")" -eq 1 ]
 if grep -Fq "$esc" "$tmp/out"; then

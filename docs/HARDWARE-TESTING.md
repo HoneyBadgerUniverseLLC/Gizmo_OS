@@ -38,6 +38,20 @@ The PicoCalc serial adapter is `1A86:7523` and must not be touched.
    any test files.
 3. Capture the serial output and compare against the emulator transcript.
 
+## Physical qualification checklist
+Record each result separately from the emulator run:
+
+- [ ] `help` lists every command in the registry.
+- [ ] `sysinfo` reports the CPU clock, code page, terminal size and caps
+      state as observed, and the memory layout as a specification.
+- [ ] `uptime` reports a plausible program runtime in seconds.
+- [ ] `date` reports the current date and time in ISO-like order.
+- [ ] `pwd`, `ls`, `stat` and `df` behave as in the emulator on the same
+      synthetic fixtures.
+- [ ] `cat` shows file contents with control bytes escaped, and truncates
+      oversized files at 4096 bytes.
+- [ ] `clear` clears the console and returns the prompt to the top.
+
 ## Recording results
 Log the build commit, the verified device path and serial number, the test
 inputs, the observed output, and any differences from the emulator run.

@@ -14,3 +14,6 @@
 - Bounded and sanitized file viewing: cat caps output at 4096 bytes and escapes control bytes, and ls sanitizes filenames, preventing terminal escape injection.
 - Native Release now builds with -Os (the LLVM-MOS SDK's recommended size optimization), cutting the RAM image from ~51 KiB to ~15 KiB.
 - Emulator regression coverage for empty directories, long and missing paths, binary files, truncation, quoted paths and drive prefixes.
+- Phase 03 system utilities: extended sysinfo with observed code page, terminal size and caps state, clearly separated from platform specifications.
+- Added uptime, clear (VT100 clear-and-home), read-only date/time and an xram command printing the proposed XRAM allocation map (docs/XRAM.md).
+- Physical qualification checklist in docs/HARDWARE-TESTING.md covering the new commands.
