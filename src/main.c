@@ -5,7 +5,7 @@
 int main(void)
 {
     char line[80];
-    puts("Gizmo | Mellivora family | development shell");
+    puts("Gizmo OS | Mellivora family | development shell");
     for (;;) {
         size_t n;
         int c;

@@ -17,7 +17,7 @@ int gizmo_command(const char *line)
         puts("ls [path] List directory (read only)");
         puts("exit     Return to system");
     } else if (strcmp(line, "version") == 0)
-        puts("Gizmo 0.1.0-dev");
+        puts("Gizmo OS 0.1.0-dev");
     else if (strcmp(line, "about") == 0)
         puts("Honey Badger Universe | native RP6502 shell");
     else if (strcmp(line, "sysinfo") == 0)

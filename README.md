@@ -1,4 +1,4 @@
-# Gizmo
+# Gizmo OS
 **Honey Badger Universe · Mellivora family**
 
 Experimental native 65C02 operating environment for the Rumbledethumps Picocomputer (RP6502). Initial milestone: a small shell running as an ordinary RP6502 program, not replacement RIA or VGA firmware.
@@ -17,7 +17,7 @@ The host smoke test does not establish 6502 compatibility. No automatic deployme
 ## Design
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [standards](AGENTS.md) and [release checklist](docs/RELEASING.md).
 
-License: proposed GPL-3.0-only for original Gizmo code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
+License: proposed GPL-3.0-only for original Gizmo OS code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
 
 ## Shell commands
 `help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `exit`.

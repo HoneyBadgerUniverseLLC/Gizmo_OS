@@ -10,7 +10,7 @@
 
 Add the exact local build, test, and formatting commands once the project stack is selected.
 
-## Gizmo-specific standards
+## Gizmo OS-specific standards
 - Use native C and LLVM-MOS; prefer portable C99 for host-testable core.
 - Keep buffers bounded; check I/O results and 65C02 memory usage.
 - Use documented RP6502 APIs; never flash firmware or deploy to hardware without explicit approval.

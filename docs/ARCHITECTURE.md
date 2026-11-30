@@ -1,5 +1,5 @@
 # Architecture
-Gizmo is a native 65C02 application environment. The stock RIA and VGA firmware remain untouched. Use documented RP6502 APIs rather than inventing hardware registers. Keep the shell, platform adapters and applications separate as they grow.
+Gizmo OS is a native 65C02 application environment. The stock RIA and VGA firmware remain untouched. Use documented RP6502 APIs rather than inventing hardware registers. Keep the shell, platform adapters and applications separate as they grow.
 
 ## Boundaries
 - Native core: bounded buffers, explicit resource budgets, no host assumptions.
