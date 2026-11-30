@@ -132,6 +132,77 @@ void platform_date(void)
            (unsigned)tm->tm_sec);
 }
 
+/* Copy src to dst without overwriting: the destination is created with
+ * O_EXCL, which the RP6502 open maps to FatFs FA_CREATE_NEW. Short writes
+ * are retried, and a partial destination is removed on failure. */
+void platform_copy(const char *src, const char *dst)
+{
+    static char buf[256];
+    int in, out;
+    int n;
+    int failed = 0;
+
+    in = open(src, O_RDONLY);
+    if (in < 0) {
+        printf("copy: %s: %s\n", src, gizmo_errno_name(errno));
+        return;
+    }
+    out = open(dst, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (out < 0) {
+        printf("copy: %s: %s\n", dst, gizmo_errno_name(errno));
+        close(in);
+        return;
+    }
+    while (!failed && (n = read(in, buf, sizeof buf)) > 0) {
+        int off = 0;
+        while (off < n) {
+            int w = write(out, buf + off, n - off);
+            if (w <= 0) {
+                failed = 1;
+                break;
+            }
+            off += w;
+        }
+    }
+    if (n < 0)
+        failed = 1;
+    if (close(out) < 0 && !failed)
+        failed = 1;
+    close(in);
+    if (failed) {
+        printf("copy: %s -> %s: %s\n", src, dst, gizmo_errno_name(errno));
+        unlink(dst);
+    } else {
+        printf("copy: %s -> %s: copied\n", src, dst);
+    }
+}
+
+/* Rename without overwriting by default. The underlying RIA rename follows
+ * rename(2) and is not atomic when it has to remove an existing name, so
+ * Gizmo refuses that case up front. The existence check is a best-effort
+ * guard, not a lock. */
+void platform_rename(const char *src, const char *dst)
+{
+    if (platform_path_exists(dst)) {
+        printf("rename: %s: already exists\n", dst);
+        return;
+    }
+    if (rename(src, dst) < 0)
+        printf("rename: %s -> %s: %s\n", src, dst, gizmo_errno_name(errno));
+    else
+        printf("rename: %s -> %s: renamed\n", src, dst);
+}
+
+/* Delete a file or empty directory. The caller has already asked for
+ * confirmation. */
+void platform_rm(const char *path)
+{
+    if (unlink(path) < 0)
+        printf("rm: %s: %s\n", path, gizmo_errno_name(errno));
+    else
+        printf("rm: %s deleted\n", path);
+}
+
 #ifdef GIZMO_NATIVE
 
 static void gizmo_puts_visible(const char *s)
@@ -249,6 +320,20 @@ void platform_df(const char *path)
            free_sectors / 2, total_sectors / 2, free_sectors, total_sectors);
 }
 
+void platform_mkdir(const char *path)
+{
+    if (f_mkdir(path) < 0)
+        printf("mkdir: %s: %s\n", path, gizmo_errno_name(errno));
+    else
+        printf("mkdir: %s created\n", path);
+}
+
+int platform_path_exists(const char *path)
+{
+    f_stat_t st;
+    return f_stat(path, &st) == 0;
+}
+
 #else /* GIZMO_NATIVE */
 
 void platform_info(void) { puts("Platform: host test (not RP6502)"); }
@@ -284,6 +369,20 @@ void platform_df(const char *path)
     total = (unsigned long long)vfs.f_frsize * vfs.f_blocks;
     free_bytes = (unsigned long long)vfs.f_frsize * vfs.f_bavail;
     printf("%llu KiB free of %llu KiB\n", free_bytes / 1024, total / 1024);
+}
+
+void platform_mkdir(const char *path)
+{
+    if (mkdir(path, 0755) < 0)
+        printf("mkdir: %s: %s\n", path, gizmo_errno_name(errno));
+    else
+        printf("mkdir: %s created\n", path);
+}
+
+int platform_path_exists(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0;
 }
 
 #endif /* GIZMO_NATIVE */

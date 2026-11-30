@@ -10,4 +10,9 @@ void platform_df(const char *path);
 void platform_uptime(void);
 void platform_clear(void);
 void platform_date(void);
+void platform_mkdir(const char *path);
+void platform_copy(const char *src, const char *dst);
+void platform_rename(const char *src, const char *dst);
+void platform_rm(const char *path);
+int platform_path_exists(const char *path);
 #endif

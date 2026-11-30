@@ -17,3 +17,6 @@
 - Phase 03 system utilities: extended sysinfo with observed code page, terminal size and caps state, clearly separated from platform specifications.
 - Added uptime, clear (VT100 clear-and-home), read-only date/time and an xram command printing the proposed XRAM allocation map (docs/XRAM.md).
 - Physical qualification checklist in docs/HARDWARE-TESTING.md covering the new commands.
+- Phase 04 safe file management: mkdir, copy, rename and confirmation-gated rm.
+- copy never overwrites (O_EXCL / FatFs FA_CREATE_NEW); rename refuses an existing destination; partial copies are removed on error.
+- Documented file-management atomicity limitations in docs/ARCHITECTURE.md; emulator and host regression coverage for success, collision, failure and cancellation.

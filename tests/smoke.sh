@@ -35,6 +35,19 @@ printf 'binary\033[31mred' > "$tmp/bin.dat"
         printf 'cd\n'
         printf 'cat a b\n'
         printf 'df\n'
+        printf 'mkdir newdir\n'
+        printf 'mkdir newdir\n'
+        printf 'copy fixture.txt copy.txt\n'
+        printf 'copy fixture.txt copy.txt\n'
+        printf 'cat copy.txt\n'
+        printf 'rename copy.txt renamed.txt\n'
+        printf 'rename renamed.txt fixture.txt\n'
+        printf 'rm missing.txt\n'
+        printf 'y\n'
+        printf 'rm renamed.txt\n'
+        printf 'n\n'
+        printf 'rm renamed.txt\n'
+        printf 'y\n'
         printf 'uptime\n'
         printf 'clear\n'
         printf 'date\n'
@@ -63,6 +76,15 @@ grep -q 'cd: /no-such-gizmo-directory: not found' "$tmp/out"
 grep -q 'cd: usage: cd <path>' "$tmp/out"
 grep -q 'cat: usage: cat <path>' "$tmp/out"
 grep -q 'KiB free of' "$tmp/out"
+grep -q 'mkdir: newdir created' "$tmp/out"
+grep -q 'mkdir: newdir: already exists' "$tmp/out"
+grep -q 'copy: fixture.txt -> copy.txt: copied' "$tmp/out"
+grep -q 'copy: copy.txt: already exists' "$tmp/out"
+grep -q 'rename: copy.txt -> renamed.txt: renamed' "$tmp/out"
+grep -q 'rename: fixture.txt: already exists' "$tmp/out"
+grep -q 'rm: missing.txt: not found' "$tmp/out"
+grep -q 'cancelled' "$tmp/out"
+grep -q 'rm: renamed.txt deleted' "$tmp/out"
 grep -q 'uptime: native target only' "$tmp/out"
 grep -q 'clear: native target only' "$tmp/out"
 grep -q 'XRAM allocation map' "$tmp/out"

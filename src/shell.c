@@ -26,6 +26,10 @@ static int cmd_uptime(int argc, char *argv[]);
 static int cmd_clear(int argc, char *argv[]);
 static int cmd_date(int argc, char *argv[]);
 static int cmd_xram(int argc, char *argv[]);
+static int cmd_mkdir(int argc, char *argv[]);
+static int cmd_copy(int argc, char *argv[]);
+static int cmd_rename(int argc, char *argv[]);
+static int cmd_rm(int argc, char *argv[]);
 
 static const gizmo_cmd_t commands[] = {
     { "help",    cmd_help,    "Show commands" },
@@ -42,6 +46,10 @@ static const gizmo_cmd_t commands[] = {
     { "clear",   cmd_clear,   "Clear the console" },
     { "date",    cmd_date,    "Read-only date and time" },
     { "xram",    cmd_xram,    "XRAM allocation map" },
+    { "mkdir",   cmd_mkdir,   "Create a directory" },
+    { "copy",    cmd_copy,    "Copy a file (no overwrite)" },
+    { "rename",  cmd_rename,  "Rename a file (no overwrite)" },
+    { "rm",      cmd_rm,      "Delete a file (asks first)" },
     { "exit",    cmd_exit,    "Return to system" },
 };
 
@@ -231,5 +239,64 @@ static int cmd_xram(int argc, char *argv[])
     puts("0x4000-0x7FFF  16 KiB  reserved: file buffers");
     puts("0x8000-0xBFFF  16 KiB  reserved: display / text");
     puts("0xC000-0xFFFF  16 KiB  reserved: system / expansion");
+    return 1;
+}
+
+/* Ask for confirmation before a destructive command. Only an explicit
+ * y/Y answer proceeds; anything else, including EOF, cancels. */
+static int confirm_delete(const char *kind, const char *path)
+{
+    int c;
+    int yes;
+
+    printf("%s: delete %s? (y/N) ", kind, path);
+    fflush(stdout);
+    c = getchar();
+    yes = (c == 'y' || c == 'Y');
+    while (c != '\n' && c != EOF)
+        c = getchar();
+    if (!yes && c != EOF)
+        puts("cancelled");
+    return yes;
+}
+
+static int cmd_mkdir(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("mkdir: usage: mkdir <path>");
+        return 1;
+    }
+    platform_mkdir(argv[1]);
+    return 1;
+}
+
+static int cmd_copy(int argc, char *argv[])
+{
+    if (argc != 3) {
+        puts("copy: usage: copy <src> <dst>");
+        return 1;
+    }
+    platform_copy(argv[1], argv[2]);
+    return 1;
+}
+
+static int cmd_rename(int argc, char *argv[])
+{
+    if (argc != 3) {
+        puts("rename: usage: rename <src> <dst>");
+        return 1;
+    }
+    platform_rename(argv[1], argv[2]);
+    return 1;
+}
+
+static int cmd_rm(int argc, char *argv[])
+{
+    if (argc != 2) {
+        puts("rm: usage: rm <path>");
+        return 1;
+    }
+    if (confirm_delete("rm", argv[1]))
+        platform_rm(argv[1]);
     return 1;
 }

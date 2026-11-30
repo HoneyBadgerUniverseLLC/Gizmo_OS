@@ -6,7 +6,7 @@ reports the executable packaging size separately from the actual RP6502
 memory consumption.  With --check it exits non-zero when a documented budget
 is exceeded, so the CMake build can fail on regressions.
 
-Budgets are the Phase 03 baseline plus headroom; see docs/ARCHITECTURE.md.
+Budgets are the Phase 04 baseline plus headroom; see docs/ARCHITECTURE.md.
 """
 
 import argparse
@@ -22,7 +22,7 @@ RAM_ORIGIN = 0x0200
 STACK_BOTTOM = 0xFF00
 STACK_RESERVE = 0x400  # llvm-mos default __stack_reserve_size
 
-# Documented Phase 03 budgets (Release built with -Os, per the LLVM-MOS SDK
+# Documented Phase 04 budgets (Release built with -Os, per the LLVM-MOS SDK
 # recommendation of size optimization for MOS targets).
 BUDGETS = {
     "image": 24 * 1024,   # text + rodata + data (loaded bytes)

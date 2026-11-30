@@ -51,6 +51,9 @@ Record each result separately from the emulator run:
 - [ ] `cat` shows file contents with control bytes escaped, and truncates
       oversized files at 4096 bytes.
 - [ ] `clear` clears the console and returns the prompt to the top.
+- [ ] `mkdir`, `copy` and `rename` succeed on a fresh fixture, refuse to
+      overwrite an existing destination, and report collisions; `rm` cancels
+      on a non-confirming answer and deletes on `y`.
 
 ## Recording results
 Log the build commit, the verified device path and serial number, the test

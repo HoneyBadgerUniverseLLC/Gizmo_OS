@@ -6,7 +6,7 @@ Gizmo OS is a native 65C02 application environment. The stock RIA and VGA firmwa
 - RIA adapter: file, input, sound and system services, introduced incrementally.
 - VGA adapter: text first; graphics only after verified API and hardware tests.
 - Host tools: optional, independent; HB Link may gain an RP6502 adapter later.
-- Storage: no writes in initial shell; future formats documented and exportable.
+- Storage: writes are limited to the safe file commands (mkdir, copy, rename, rm); copy and rename never overwrite, and rm asks before deleting. Formats documented and exportable.
 - Interface: Contemporary Classic where appropriate; readable text and keyboard-first navigation.
 
 ## Resource budget
@@ -17,17 +17,17 @@ distribution figure only and is not the program's RAM consumption.
 The Release preset compiles with `-Os`. The LLVM-MOS SDK documentation
 recommends size optimization (its default MinSizeRel build type) for MOS
 targets; `-O3` inlines the stdio machinery into every call site and bloats
-the image. Measured Phase 03 baseline (Release, LLVM-MOS v23.4.0, see
+the image. Measured Phase 04 baseline (Release, LLVM-MOS v23.4.0, see
 tools/gizmo_size.py):
 
 | Resource | Baseline | Budget |
 | --- | --- | --- |
-| Packaged ROM (.rp6502) | 17375 B | reported only |
-| RAM image (text+rodata+data) | 16810 B | <= 24 KiB |
-| BSS (zero-init + noinit) | 1038 B | <= 2 KiB |
-| Zero page | 167 B | <= 224 B (hard limit) |
+| Packaged ROM (.rp6502) | 20070 B | reported only |
+| RAM image (text+rodata+data) | 19415 B | <= 24 KiB |
+| BSS (zero-init + noinit) | 1294 B | <= 2 KiB |
+| Zero page | 191 B | <= 224 B (hard limit) |
 | Stack reserve | 1024 B | fixed by linker |
-| Free RAM (heap + stack) | 46786 B | >= 32 KiB |
+| Free RAM (heap + stack) | 43901 B | >= 32 KiB |
 | XRAM | 0 B | unused so far |
 
 The budget check fails the native build when the RAM image, BSS or zero
@@ -62,3 +62,12 @@ XRAM is 64 KiB of extended RAM banked through the RIA XREG window. It is
 not used yet; see [docs/XRAM.md](XRAM.md) for the proposed allocation map.
 No code writes arbitrary XRAM addresses; regions are claimed by explicit,
 documented name only.
+
+## File management safety
+Write commands are explicit and bounded: `mkdir` creates a directory,
+`copy` duplicates a file, `rename` moves it and `rm` deletes it after a
+y/N confirmation. `copy` opens its destination with O_EXCL (FatFs
+FA_CREATE_NEW), so it never overwrites. `rename` refuses a destination
+that already exists. Neither check is a lock, and the underlying RIA
+rename is not atomic when it must remove an existing name, so overwrite
+races remain possible; the shell avoids the overwriting path by default.

@@ -41,6 +41,19 @@ COMPREHENSIVE = (
     "cat \"space name.txt\"\n"
     "df\n"
     "df FS:\n"
+    "mkdir emudir\n"
+    "mkdir emudir\n"
+    "copy fixture.txt copy.txt\n"
+    "copy fixture.txt copy.txt\n"
+    "cat copy.txt\n"
+    "rename copy.txt renamed.txt\n"
+    "rename renamed.txt fixture.txt\n"
+    "rm missing.txt\n"
+    "y\n"
+    "rm renamed.txt\n"
+    "n\n"
+    "rm renamed.txt\n"
+    "y\n"
     "uptime\n"
     "date\n"
     "xram\n"
@@ -134,6 +147,20 @@ def main():
                "cat: missing.txt: not found" in out)
         expect("cat reads quoted path", "quoted path\\x0A" in out)
         expect("df reports free space", "KiB free of" in out)
+
+        # Safe file management: mkdir, copy, rename and confirmed rm.
+        expect("mkdir creates a directory", "mkdir: emudir created" in out)
+        expect("mkdir reports collision", "mkdir: emudir: already exists" in out)
+        expect("copy copies without overwrite",
+               "copy: fixture.txt -> copy.txt: copied" in out)
+        expect("copy refuses overwrite", "copy: copy.txt: already exists" in out)
+        expect("rename renames without overwrite",
+               "rename: copy.txt -> renamed.txt: renamed" in out)
+        expect("rename refuses overwrite",
+               "rename: fixture.txt: already exists" in out)
+        expect("rm reports missing file", "rm: missing.txt: not found" in out)
+        expect("rm cancels on non-confirmation", "cancelled" in out)
+        expect("rm deletes after confirmation", "rm: renamed.txt deleted" in out)
 
         # Bounded viewing truncates oversized files.
         expect("cat truncates oversized file",
