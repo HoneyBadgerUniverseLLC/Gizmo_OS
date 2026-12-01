@@ -1,5 +1,5 @@
 # Architecture
-Gizmo OS is an independent native 65C02 application environment, not a port of Mellivora OS or Mellivora OS PicoCalc. The stock RIA and VGA firmware remain untouched. Use documented RP6502 APIs rather than inventing hardware registers. Keep the shell, platform adapters and applications separate as they grow.
+Gizmo OS is an independent native 65C02 application environment, not a port of Mellivora OS or Pico/OS. The stock RIA and VGA firmware remain untouched. Use documented RP6502 APIs rather than inventing hardware registers. Keep the shell, platform adapters and applications separate as they grow.
 
 ## Boundaries
 - Native core: bounded buffers, explicit resource budgets, no host assumptions.
