@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="title desc">
-<title id="title">Gizmo OS — Honey Badger Universe</title>
+<title id="title">Gizmo OS — Honey Badger Universe LLC</title>
 <desc id="desc">Contemporary Classic project banner with stylized 65C02 chip.</desc>
 <rect width="960" height="220" rx="12" fill="#eeeee4"/>
 <rect x="16" y="16" width="928" height="188" rx="7" fill="#f8f7ef" stroke="#839087"/>
@@ -10,5 +10,5 @@
 <text x="220" y="85" font-family="system-ui,sans-serif" font-size="46" font-weight="700" fill="#293d35">Gizmo OS</text>
 <text x="222" y="122" font-family="system-ui,sans-serif" font-size="21" fill="#465950">A native operating environment for Picocomputer 6502</text>
 <path d="M222 142h660" stroke="#a2ada0"/>
-<text x="222" y="170" font-family="system-ui,sans-serif" font-size="15" letter-spacing="2" fill="#465950">HONEY BADGER UNIVERSE</text>
+<text x="222" y="170" font-family="system-ui,sans-serif" font-size="15" letter-spacing="2" fill="#465950">HONEY BADGER UNIVERSE LLC</text>
 </svg>

@@ -1,11 +1,11 @@
-<p align="center"><img src="hb-classic-banner.svg" alt="Gizmo OS — Honey Badger Universe" width="960"></p>
+<p align="center"><img src="hb-classic-banner.svg" alt="Gizmo OS — Honey Badger Universe LLC" width="960"></p>
 
 # Gizmo OS
 
 *Honey Badger Universe LLC*
-**Honey Badger Universe · independent operating environment**
+**Honey Badger Universe LLC · independent operating environment**
 
-A practical native 65C02 operating environment for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/), a homebrew computer pairing a physical 65C02 with dedicated microcontroller-based peripheral and video services. Gizmo OS is an independent Honey Badger Universe project, not a port of Mellivora OS or Pico/OS, and it runs as an ordinary RP6502 program — it is not replacement RIA or VGA firmware.
+A practical native 65C02 operating environment for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/), a homebrew computer pairing a physical 65C02 with dedicated microcontroller-based peripheral and video services. Gizmo OS is an independent Honey Badger Universe LLC project, not a port of Mellivora OS or Pico/OS, and it runs as an ordinary RP6502 program — it is not replacement RIA or VGA firmware.
 
 Status: 0.1.0-dev. Host regression tests, native cross-build, emulator regression tests and a resource budget check all pass. Hardware discovery and identity verification are implemented and tested; physical execution awaits maintainer approval.
 
@@ -63,9 +63,9 @@ Paths may be quoted (`"a name.txt"`) and may carry an RP6502 drive prefix such a
 
 After building, run `sh tests/emulator.sh` for a native 6502 smoke test. Physical hardware validation remains pending.
 
-## Honey Badger Universe
+## Honey Badger Universe LLC
 
-Independent projects, shared engineering standards, optional interoperability. See the [Honey Badger Universe portfolio](https://github.com/James-HoneyBadger).
+Independent projects, shared engineering standards, optional interoperability. See the [Honey Badger Universe LLC portfolio](https://github.com/James-HoneyBadger).
 
 Gizmo OS is an independent community project and is not affiliated with the Picocomputer creators.
 

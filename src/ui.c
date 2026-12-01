@@ -85,7 +85,7 @@ static int menu_run(int focus)
         platform_ls(".");
         break;
     case 2:
-        puts("Honey Badger Universe | native RP6502 shell");
+        puts("Honey Badger Universe LLC | native RP6502 shell");
         puts("Gizmo OS 0.1.0-dev");
         break;
     default:

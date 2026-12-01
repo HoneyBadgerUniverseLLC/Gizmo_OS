@@ -153,7 +153,7 @@ static int cmd_about(int argc, char *argv[])
 {
     (void)argc;
     (void)argv;
-    puts("Honey Badger Universe | native RP6502 shell");
+    puts("Honey Badger Universe LLC | native RP6502 shell");
     return 1;
 }
 

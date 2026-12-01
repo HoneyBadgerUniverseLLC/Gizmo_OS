@@ -5,7 +5,7 @@ int main(void)
 {
     char line[GIZMO_LINE_MAX];
 
-    puts("Gizmo OS | Honey Badger Universe | development shell");
+    puts("Gizmo OS | Honey Badger Universe LLC | development shell");
     for (;;) {
         size_t n = 0;
         int overflow = 0;

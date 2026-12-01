@@ -1,6 +1,6 @@
 # Community conduct
 
-This project adopts the [Honey Badger Universe Community Conduct Standard (HBCS) 1.0](https://github.com/James-HoneyBadger/James-HoneyBadger/blob/main/CODE_OF_CONDUCT.md). The portfolio standard applies to all participants and maintainers. Existing project-specific protections and reporting options below remain applicable; stronger protections take precedence. Where reporting procedures conflict, use the portfolio reporting route. No independent appeal panel or fixed response deadline is guaranteed.
+This project adopts the [Honey Badger Universe LLC Community Conduct Standard (HBCS) 1.0](https://github.com/James-HoneyBadger/James-HoneyBadger/blob/main/CODE_OF_CONDUCT.md). The portfolio standard applies to all participants and maintainers. Existing project-specific protections and reporting options below remain applicable; stronger protections take precedence. Where reporting procedures conflict, use the portfolio reporting route. No independent appeal panel or fixed response deadline is guaranteed.
 
 ## Existing project-specific policy
 
@@ -31,7 +31,7 @@ Contributors, maintainers, and participants pledge to make involvement in this p
 
 ## Enforcement
 
-Instances of unacceptable behaviour may be reported by contacting the maintainer privately through the contact information on the Honey Badger Universe profile. All reports will be reviewed promptly and handled with discretion.
+Instances of unacceptable behaviour may be reported by contacting the maintainer privately through the contact information on the Honey Badger Universe LLC profile. All reports will be reviewed promptly and handled with discretion.
 
 Consequences range from a warning to a permanent ban, depending on severity and recurrence.
 
