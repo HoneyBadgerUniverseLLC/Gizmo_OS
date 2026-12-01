@@ -1,6 +1,8 @@
 <p align="center"><img src="hb-classic-banner.svg" alt="Gizmo OS — Honey Badger Universe" width="960"></p>
 
 # Gizmo OS
+
+*Honey Badger Universe LLC*
 **Honey Badger Universe · independent operating environment**
 
 A practical native 65C02 operating environment for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/), a homebrew computer pairing a physical 65C02 with dedicated microcontroller-based peripheral and video services. Gizmo OS is an independent Honey Badger Universe project, not a port of Mellivora OS or Pico/OS, and it runs as an ordinary RP6502 program — it is not replacement RIA or VGA firmware.
