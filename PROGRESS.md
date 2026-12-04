@@ -54,6 +54,17 @@ touched.
   FIFO bounds, memory load/release ordering, verify rejects mismatch);
   `sh firmware/build.sh rp2350` and `rp2040` both build clean.
 
+## 2026-12-04 full-system kickoff — increment 3: native console round trip
+
+- Extended [kernel/src/reset.s](kernel/src/reset.s) from a banner-only loop
+  to a poll loop that reads RX and echoes each byte back on TX with CR-to-CRLF
+  translation, proving both directions of the console ABI through the RIA
+  window.
+- [tests/busmodel/boot_test.py](tests/busmodel/boot_test.py) now feeds
+  `hello\r` after the banner and asserts the kernel echoes `hello\r\n`.
+- Evidence: `sh tests/busmodel.sh` -> kernel build OK, 4/4 RIA model tests
+  PASS, boot + echo round trip PASS.
+
 Next increment: implement safe RIA start-up (outputs high impedance, RESB
 held low, PHI2 management, memory load + verify) and an independent VGA
 start-up, each host-tested before any physical use. Confirm RIA/VGA board
