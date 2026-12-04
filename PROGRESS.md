@@ -131,6 +131,23 @@ touched.
 - Evidence: `sh tests/busmodel.sh` -> banner + echo round trip PASS and
   `BRK GET_VERSION` returns `X:A = 0x0100`; all other suites still pass.
 
+## 2026-12-04 full-system kickoff — increment 8: interprocessor protocol
+
+- Added the RIA<->VGA protocol core [firmware/common/ipc.c](firmware/common/ipc.c):
+  framed messages (sync, version, type, length, checksum), a resynchronizing
+  stream decoder, and a version-negotiation handshake with timeout and
+  ACK/NAK. Bounded at 64-byte payloads. Hardware independent, compiled into
+  both firmware variants.
+- Host-tested in [tests/ipc_test.c](tests/ipc_test.c) / [tests/ipc.sh](tests/ipc.sh):
+  round trip, oversize rejection, checksum corruption detection, stream
+  resync after garbage, both-sides handshake, version-mismatch NAK, timeout.
+- Evidence: `sh tests/ipc.sh` -> 7/7 PASS; RIA and VGA firmware build clean on
+  `pico2_w`/`pico2` and `pico` with ipc.c compiled in.
+
+Next increment: independent VGA start-up (test pattern then text console),
+then wire the protocol to the UART/PIX transports. Confirm RIA/VGA board
+revision (photos or stock banner) before flashing any image.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.
