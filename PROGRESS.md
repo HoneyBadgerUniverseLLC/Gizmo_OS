@@ -144,9 +144,19 @@ touched.
 - Evidence: `sh tests/ipc.sh` -> 7/7 PASS; RIA and VGA firmware build clean on
   `pico2_w`/`pico2` and `pico` with ipc.c compiled in.
 
-Next increment: independent VGA start-up (test pattern then text console),
-then wire the protocol to the UART/PIX transports. Confirm RIA/VGA board
-revision (photos or stock banner) before flashing any image.
+## 2026-12-04 full-system kickoff — increment 9: VGA text console buffer
+
+- Added the hardware-independent VGA text console [firmware/common/vgatext.c](firmware/common/vgatext.c):
+  a fixed 80x30 character-cell buffer with cursor, CR/LF, backspace, line
+  wrap and scrolling, compiled into the VGA firmware.
+- Host-tested in [tests/vgatext_test.c](tests/vgatext_test.c) / [tests/vgatext.sh](tests/vgatext.sh):
+  clear/write, CR/LF, line wrap, scrolling, backspace.
+- Evidence: `sh tests/vgatext.sh` -> 5/5 PASS; VGA firmware builds clean on
+  `pico2` and `pico` with vgatext.c compiled in.
+
+Next increment: VGA scanvideo renderer (test pattern then text) and wire the
+protocol to the UART/PIX transports. Confirm RIA/VGA board revision (photos
+or stock banner) before flashing any image.
 
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board

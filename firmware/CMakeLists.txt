@@ -43,6 +43,9 @@ pico_sdk_init()
 add_executable(gizmo_${GIZMO_ROLE} ${GIZMO_ROLE}/main.c)
 target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE common)
 target_sources(gizmo_${GIZMO_ROLE} PRIVATE common/ipc.c)
+if(GIZMO_ROLE STREQUAL "vga")
+  target_sources(gizmo_${GIZMO_ROLE} PRIVATE common/vgatext.c)
+endif()
 if(GIZMO_ROLE STREQUAL "ria")
   target_sources(gizmo_${GIZMO_ROLE} PRIVATE
     common/ria_core.c
