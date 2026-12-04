@@ -97,6 +97,23 @@ touched.
 - Evidence: `sh tests/bus_decode.sh` -> PASS; RIA firmware builds clean on
   `pico2_w` with the write-capture PIO and decode layer included.
 
+## 2026-12-04 full-system kickoff — increment 6: boot orchestrator
+
+- Added the hardware-independent boot sequence [firmware/common/boot.c](firmware/common/boot.c):
+  high impedance + RESB low, wait for board verification, write the kernel
+  image and verify each byte by read-back, record memory loaded, program the
+  reset vector, release reset, run. Single-step per main-loop pass so USB and
+  console stay responsive.
+- Added `ria_core_memory_loaded()` to [firmware/common/ria_core.c](firmware/common/ria_core.c)
+  so the chunked boot loader can commit its verified load to the core's
+  startup gate.
+- Host-tested in [tests/boot_test.c](tests/boot_test.c) / [tests/boot.sh](tests/boot.sh):
+  happy path, waits-for-verification, and verify-failure-stops-boot (CPU never
+  starts on bad memory).
+- Evidence: `sh tests/boot.sh` -> 3/3 PASS; `sh tests/ria_core.sh` -> still
+  8/8 PASS; RIA firmware builds clean on `pico2_w` and `pico` with boot.c
+  compiled in.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.

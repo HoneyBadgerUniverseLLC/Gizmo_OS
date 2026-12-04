@@ -46,6 +46,7 @@ if(GIZMO_ROLE STREQUAL "ria")
   target_sources(gizmo_${GIZMO_ROLE} PRIVATE
     common/ria_core.c
     common/ria_console.c
+    common/boot.c
     ria/phi2.c
     ria/bus.c
     ria/bus_decode.c)

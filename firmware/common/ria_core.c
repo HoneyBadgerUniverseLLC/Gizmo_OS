@@ -157,6 +157,11 @@ bool ria_core_set_reset_vector(ria_core_t *core, uint16_t vector)
     return true;
 }
 
+void ria_core_memory_loaded(ria_core_t *core)
+{
+    core->memory_loaded = true;
+}
+
 bool ria_core_load_memory(ria_core_t *core, const uint8_t *image, size_t len,
                           uint16_t base, ria_core_bus_write write_cb,
                           ria_core_bus_read read_cb, void *ctx)

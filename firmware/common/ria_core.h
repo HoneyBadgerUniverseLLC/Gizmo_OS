@@ -81,6 +81,10 @@ bool ria_core_rx_push(ria_core_t *core, uint8_t byte);
 /* Program the reset vector. Only valid while reset is held. */
 bool ria_core_set_reset_vector(ria_core_t *core, uint16_t vector);
 
+/* Record that memory has been loaded and verified by the caller, so
+ * ria_core_release_reset will permit startup. */
+void ria_core_memory_loaded(ria_core_t *core);
+
 /* Load memory while reset is held. Writes the image through the caller's
  * bus write callback and verifies through the read callback; returns false
  * on any mismatch. The bus must be ready and reset must be held. */
