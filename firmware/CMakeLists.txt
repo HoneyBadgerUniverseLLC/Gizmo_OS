@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.21)
+
+# GizmoOS independent Pico firmware.
+#
+# Bench-only today: the images prove the dual-core toolchain, USB stdio and
+# UF2 packaging for a board revision. They do not drive the 65C02 bus, VGA,
+# storage, audio or any external GPIO, and must never be flashed as an OS.
+#
+# One role is built per configure invocation. Board selection is per-role:
+#   GIZMO_ROLE=ria  GIZMO_MCU=rp2350 -> PICO_BOARD=pico2_w (default)
+#   GIZMO_ROLE=vga  GIZMO_MCU=rp2350 -> PICO_BOARD=pico2
+#   GIZMO_ROLE=*    GIZMO_MCU=rp2040 -> PICO_BOARD=pico
+# An explicit -DPICO_BOARD=... always wins. Build with firmware/build.sh.
+
+set(GIZMO_ROLE "ria" CACHE STRING "Firmware role to build: ria or vga")
+set(GIZMO_MCU "rp2350" CACHE STRING "MCU generation: rp2350 or rp2040")
+set_property(CACHE GIZMO_ROLE PROPERTY STRINGS ria vga)
+set_property(CACHE GIZMO_MCU PROPERTY STRINGS rp2350 rp2040)
+
+if(NOT GIZMO_ROLE STREQUAL "ria" AND NOT GIZMO_ROLE STREQUAL "vga")
+  message(FATAL_ERROR "GIZMO_ROLE must be 'ria' or 'vga'")
+endif()
+if(NOT GIZMO_MCU STREQUAL "rp2350" AND NOT GIZMO_MCU STREQUAL "rp2040")
+  message(FATAL_ERROR "GIZMO_MCU must be 'rp2350' or 'rp2040'")
+endif()
+
+# Resolve the board before pico_sdk_import, which otherwise defaults to pico.
+if(NOT DEFINED PICO_BOARD)
+  if(GIZMO_MCU STREQUAL "rp2040")
+    set(PICO_BOARD "pico" CACHE STRING "Pico board" FORCE)
+  elseif(GIZMO_ROLE STREQUAL "ria")
+    set(PICO_BOARD "pico2_w" CACHE STRING "Pico board" FORCE)
+  else()
+    set(PICO_BOARD "pico2" CACHE STRING "Pico board" FORCE)
+  endif()
+endif()
+
+include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+
+project(gizmo_firmware_${GIZMO_ROLE} C CXX ASM)
+pico_sdk_init()
+
+add_executable(gizmo_${GIZMO_ROLE} ${GIZMO_ROLE}/main.c)
+target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE common)
+target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE pico_stdlib pico_multicore)
+pico_enable_stdio_usb(gizmo_${GIZMO_ROLE} 1)
+pico_enable_stdio_uart(gizmo_${GIZMO_ROLE} 0)
+pico_add_extra_outputs(gizmo_${GIZMO_ROLE})

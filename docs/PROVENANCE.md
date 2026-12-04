@@ -5,6 +5,21 @@
 - LLVM-MOS SDK target version: v23.4.0
 Upstream tools retain upstream licensing. Review before publication.
 
+## Hardware reference (2026-12-04)
+
+GizmoOS implements against the physical Picocomputer 6502. The electrical
+and functional reference is Rumbledethumps' public RP6502 project, pinned to
+commit `f33e5f9db8ead0920f86a4be01ab00c0e2a91a42` (main, 2026-12-02, release
+v0.45 line). It is used for pin maps, timing and interface semantics only;
+no RP6502 source is copied into GizmoOS. The pin map and register window are
+recorded in [HARDWARE.md](HARDWARE.md).
+
+The physical board's RIA/VGA MCU models are not yet confirmed. The official
+v0.45 firmware is RP2350-only and the recorded baseline observes connected
+Wi-Fi, so GizmoOS builds firmware for both RP2040 (`pico`) and RP2350
+(`pico2_w` RIA / `pico2` VGA) revisions and flashes neither until the board
+is confirmed and recovery is verified.
+
 ## Upstream license audit (Phase 01)
 Audited without changing the project license, which remains proposed
 GPL-3.0-only for original Gizmo OS code pending maintainer confirmation.

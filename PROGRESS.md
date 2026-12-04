@@ -1,0 +1,31 @@
+# Gizmo OS development handoff
+2026-12-02: Existing macOS workspace has uncommitted shell/platform/architecture changes; nested TesseraGridPico checkout is separate and must not be included in Gizmo commits. Historical qualification reports host/native/emulator success, but latest dirty worktree has not been revalidated. Physical execution remains unverified in the current qualification record. Start with docs/ai-prompts/00-KICKOFF.md. Hardware execution and publication require explicit approval.
+
+## 2026-12-04 full-system kickoff — increment 0 evidence
+
+Authoritative mandate: docs/ai-prompts/FULL-SYSTEM-KICKOFF.md. Working branch
+`development/full-system`. No physical flashing performed; no stock firmware
+touched.
+
+- Hardware identity re-verified (read-only `ioreg`): `RP6502 Console`,
+  VID `0x2E8A`, PID `0x4001`, serial `278C67AA194403C6`, `bcdDevice 0x0100`,
+  vendor string `Raspberry Pi`, on `/dev/cu.usbmodem113201`, port free.
+- Recorded the RP6502 electrical reference in [docs/HARDWARE.md](docs/HARDWARE.md)
+  from the public RP6502 repo pinned at `f33e5f9db8ead0920f86a4be01ab00c0e2a91a42`
+  (v0.45 line): RIA/VGA pin maps, register window `$FFE0-$FFFF`, memory-loading
+  and reset/timing notes. RIA/VGA MCU models are flagged as unconfirmed.
+- Made firmware buildable per board revision: [firmware/CMakeLists.txt](firmware/CMakeLists.txt)
+  takes `GIZMO_ROLE` and `GIZMO_MCU`; [firmware/build.sh](firmware/build.sh)
+  builds both roles. Verified with the Arm GNU 14.3 toolchain and Pico SDK 2.3.1:
+  - `sh firmware/build.sh rp2350` -> RIA `pico2_w`, VGA `pico2`; PASS
+  - `sh firmware/build.sh rp2040` -> RIA/VGA `pico`; PASS
+  - `picotool info` confirms each RP2350 UF2 is `rp2350-arm-s`, image type
+    ARM Secure, board as configured. UF2s are bench-only diagnostics, not
+    bootable OS images.
+- Bench firmware scope unchanged: dual-core FIFO exchange over USB stdio only.
+  No 65C02 bus, VGA, storage, audio or GPIO is driven.
+
+Next increment: implement safe RIA start-up (outputs high impedance, RESB
+held low, PHI2 management, memory load + verify) and an independent VGA
+start-up, each host-tested before any physical use. Confirm RIA/VGA board
+revision (photos or stock banner) before flashing any image.
