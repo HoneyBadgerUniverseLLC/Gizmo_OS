@@ -19,18 +19,18 @@ See [PROVENANCE.md](PROVENANCE.md) for license and source records.
 | USB serial | `278C67AA194403C6` | `ioreg` 2026-12-04 | yes |
 | USB `bcdDevice` | `0x0100` | `ioreg` 2026-12-04 | yes |
 | USB vendor string | `Raspberry Pi` | `ioreg` 2026-12-04 | yes |
-| RIA MCU model | Pico 2 W (RP2350, Wi-Fi) | observed Wi-Fi baseline; official v0.45 firmware is RP2350-only | **confirm before flashing** |
-| VGA MCU model | Pico 2 (RP2350, no Wi-Fi) | official v0.45 firmware: "The VGA is always a plain Pico 2" | **confirm before flashing** |
+| RIA MCU model | **Pico 2 W (RP2350)** | stock monitor `STATUS`: `RIA Version 0.32 W`; v0.32 build accepts only `pico2_w`/`pico2` | **confirmed** |
+| VGA MCU model | **Pico 2 (RP2350)** | stock monitor `STATUS`: `VGA Version 0.32` (no W); v0.32 build accepts `pico2` | **confirmed** |
 | 65C02 | WDC W65C02S, PHI2 8 MHz | observed baseline 2026-12-04 | yes |
 | Main RAM | 64 KiB SRAM at `$0000-$FEFF` | official `core/wdc/sram.h` | reference |
 | XRAM | 64 KiB extended RAM, banked through RIA | official `core/sys/xram.h` | reference |
 
-The RIA/VGA MCU models are the single most safety-critical unknown. The
-official v0.45 firmware is RP2350-only and the recorded baseline observes
-connected Wi-Fi, which requires a Pico W-family RIA. GizmoOS therefore
-builds firmware for both the RP2040 (`pico`) and RP2350 (`pico2`/`pico2_w`)
-board variants and **flashes neither until the board revision is confirmed**
-by board photos or a captured stock banner.
+The RIA/VGA MCU models are now confirmed by the stock console monitor's
+`STATUS` command (read-only UART query on 2026-12-04), cross-checked against
+the official v0.32 build configuration, which accepts only `pico2_w`/`pico2`
+for the RIA and `pico2` for the VGA. The `W` suffix marks the Wi-Fi RIA
+variant. GizmoOS therefore builds and would flash the **RP2350** variants
+(`pico2_w` RIA, `pico2` VGA).
 
 ## System topology
 

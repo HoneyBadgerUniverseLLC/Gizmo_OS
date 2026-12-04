@@ -171,6 +171,25 @@ the RIA action loop, and the VGA scanvideo renderer. These are bus-timing
 bound: compile-verifiable here, timing-verifiable only on hardware. Confirm
 RIA/VGA board revision (photos or stock banner) before flashing any image.
 
+## 2026-12-04 full-system kickoff — increment 11: board revision confirmed
+
+- Queried the stock console monitor read-only (UART break + `help` + `status`;
+  no flashing, no writes). `STATUS` reports `RIA Version 0.32 W` and
+  `VGA Version 0.32`, with Wi-Fi connected and 4.0 GB MSC0.
+- Cross-checked against the official v0.32 build config: the RIA accepts only
+  `pico2_w`/`pico2` and the VGA accepts `pico2`. The `W` suffix marks the
+  Wi-Fi RIA. Therefore the board is **Pico 2 W (RP2350) RIA + Pico 2 (RP2350)
+  VGA**, confirming the RP2350 build variant (`firmware/build.sh rp2350`).
+- Updated [docs/HARDWARE.md](docs/HARDWARE.md) status from "confirm before
+  flashing" to confirmed. The physical blocker for choosing the right UF2 is
+  resolved; no image has been flashed.
+
+Next: build the real RIA read-serve/direction machines and action loop, and
+the VGA scanvideo renderer, then a first electrically-safe, recovery-capable
+boot image. The bench diagnostic is electrically safe but would replace the
+stock monitor (whose `FLASH` command is the recovery path) without yet
+providing a working OS, so it is held back until the boot path exists.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.
