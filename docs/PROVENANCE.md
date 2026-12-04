@@ -20,6 +20,19 @@ Wi-Fi, so GizmoOS builds firmware for both RP2040 (`pico`) and RP2350
 (`pico2_w` RIA / `pico2` VGA) revisions and flashes neither until the board
 is confirmed and recovery is verified.
 
+## PIO bus program derivation
+
+[firmware/ria/bus.pio](../firmware/ria/bus.pio) implements the electrical
+interface the 65C02 bus requires — data-bus direction gating, read serving
+and write capture. The pin assignments, phase relationships and the
+direction-gate structure (release while parked, drive only during a window
+read while PHI2 is high) are derived from Rumbledethumps' RP6502 host PIO
+programs (`src/host/pico/ria/*.pio`, BSD-3-Clause, (c) 2026 Rumbledethumps,
+pinned at `f33e5f9db8ead0920f86a4be01ab00c0e2a91a42`). The register-window
+logic, poll-served read path and all surrounding firmware are independent
+GizmoOS work. This derivation is recorded so the applicable BSD-3-Clause
+notice travels with the file.
+
 ## Upstream license audit (Phase 01)
 Audited without changing the project license, which remains proposed
 GPL-3.0-only for original Gizmo OS code pending maintainer confirmation.

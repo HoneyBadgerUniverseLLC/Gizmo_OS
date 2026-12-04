@@ -190,6 +190,26 @@ boot image. The bench diagnostic is electrically safe but would replace the
 stock monitor (whose `FLASH` command is the recovery path) without yet
 providing a working OS, so it is held back until the boot path exists.
 
+## 2026-12-04 full-system kickoff — increment 12: RIA read-serve and direction machines
+
+- Extended [firmware/ria/bus.pio](firmware/ria/bus.pio) with the data-bus
+  direction gate (`ria_bus_dir`, release-while-parked, drive only on a window
+  read during PHI2) and the poll-served read machine (`ria_read_serve`,
+  captures A0-A4, hands the address to the core, drives D0-D7 with the
+  returned register byte). The write-capture machine remains.
+- Added their bring-up and a poll loop in [firmware/ria/bus.c](firmware/ria/bus.c)
+  (`ria_bus_dir_init`, `ria_bus_read_serve_init`, `ria_bus_read_poll`), wired
+  to `ria_core_reg_read()`. The poll-serve design is intentional for a slow
+  first boot and can be replaced by DMA chaining later.
+- Recorded the electrical derivation from the BSD-3-Clause RP6502 host PIO
+  programs in [docs/PROVENANCE.md](docs/PROVENANCE.md).
+- Evidence: `pico_generate_pio_header` assembles the new programs; RIA
+  firmware builds clean on `pico2_w` and `pico` with them included. Timing
+  validation is hardware-bound and not yet performed.
+
+Next: RIA memory-load action loop and a first recovery-capable boot image;
+then VGA scanvideo. These remain hardware-timing-bound.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.

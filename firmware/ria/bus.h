@@ -36,4 +36,11 @@ bool ria_bus_reset_held(void);
 void ria_bus_write_capture_init(void);
 bool ria_bus_poll_write(uint32_t *pins);
 
+/* Start the data-direction gate and the poll-served read machine. The read
+ * machine hands each captured register address to the core, which answers
+ * through ria_core_reg_read() and returns the byte. */
+void ria_bus_dir_init(void);
+void ria_bus_read_serve_init(void);
+bool ria_bus_read_poll(uint8_t (*reg_read)(void *ctx, uint8_t reg), void *ctx);
+
 #endif /* GIZMO_RIA_BUS_H */
