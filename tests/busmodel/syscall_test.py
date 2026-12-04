@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Test the native kernel's BRK system-call dispatcher.
+
+Loads the kernel image (so the irq_brk handler and the RIA-provided IRQ
+vector are present), then replaces the reset vector with a tiny hand-assembled
+65C02 test program that calls GET_VERSION (syscall 0x01) and records whether
+the dispatcher returned X:A = 0x0100.
+
+The test program (assembled by hand, loaded at $0400):
+    sei / cld / ldx #$ff / txs
+    lda #$01   ; GET_VERSION
+    brk
+    cpx #$01
+    bne fail
+    cmp #$00
+    bne fail
+    lda #$aa
+    sta $0300  ; marker: success
+    jmp self
+fail:
+    lda #$55
+    sta $0300  ; marker: failure
+    jmp self
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from cpu6502 import Cpu
+from machine import Machine
+
+PROGRAM = bytes.fromhex(
+    "78 d8 a2 ff 9a a9 01 00 e0 01 d0 0c c9 00 d0 08 "
+    "a9 aa 8d 00 03 4c 15 04 a9 55 8d 00 03 4c 1d 04"
+)
+PROGRAM_BASE = 0x0400
+MARKER = 0x0300
+MAX_STEPS = 100_000
+
+
+def main():
+    kernel_bin = os.path.abspath(os.path.join(
+        os.path.dirname(__file__), "..", "..", "build", "kernel", "gizmo-kernel.bin"
+    ))
+    if not os.path.exists(kernel_bin):
+        sys.exit(f"missing {kernel_bin}; run `sh kernel/build.sh` first")
+
+    image = open(kernel_bin, "rb").read()
+    machine = Machine()
+    machine.load_image(image)
+    # Point reset at the test program instead of the kernel entry point.
+    machine.ria.set_reset_vector(PROGRAM_BASE)
+    machine.sram[PROGRAM_BASE:PROGRAM_BASE + len(PROGRAM)] = PROGRAM
+
+    cpu = Cpu(machine.read, machine.write)
+    cpu.reset()
+    assert cpu.pc == PROGRAM_BASE, f"cpu reset to 0x{cpu.pc:04X}"
+
+    for _ in range(MAX_STEPS):
+        cpu.step()
+        if machine.sram[MARKER] != 0:
+            break
+    else:
+        sys.exit("test program did not reach the marker within step limit")
+
+    marker = machine.sram[MARKER]
+    assert marker == 0xAA, (
+        f"GET_VERSION returned wrong value (marker 0x{marker:02X}); "
+        f"cpu.pc=0x{cpu.pc:04X}"
+    )
+
+    print("PASS: BRK GET_VERSION returned X:A = 0x0100 (version 1.0)")
+    print(f"      marker at $0300 = 0x{marker:02X} (0xAA success)")
+    print(f"      cpu.pc = 0x{cpu.pc:04X}")
+
+
+if __name__ == "__main__":
+    main()

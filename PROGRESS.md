@@ -114,6 +114,23 @@ touched.
   8/8 PASS; RIA firmware builds clean on `pico2_w` and `pico` with boot.c
   compiled in.
 
+## 2026-12-04 full-system kickoff — increment 7: native system-call ABI
+
+- Replaced the kernel's direct register polling with a versioned BRK
+  dispatcher in [kernel/src/reset.s](kernel/src/reset.s): `BRK` with the call
+  number in A, args in X/Y, results in A (and X for 16-bit). It distinguishes
+  BRK from hardware IRQ by the B flag in the stacked processor status.
+- ABI v1 calls: `GET_VERSION` (0x01 -> X:A=0x0100), `PUTCHAR` (0x02),
+  `GETCHAR` (0x03), unknown -> 0xFF. The echo loop now runs entirely through
+  `GETCHAR`/`PUTCHAR`.
+- Fixed the CPU model to encode `BRK` as LLVM-MOS does (one byte, no
+  signature) and to restore P exactly on `RTI`. Added
+  [tests/busmodel/syscall_test.py](tests/busmodel/syscall_test.py), a
+  hand-assembled 65C02 program that calls `GET_VERSION` and records success
+  or failure in a marker byte.
+- Evidence: `sh tests/busmodel.sh` -> banner + echo round trip PASS and
+  `BRK GET_VERSION` returns `X:A = 0x0100`; all other suites still pass.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.

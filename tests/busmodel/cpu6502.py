@@ -304,7 +304,7 @@ class Cpu:
             hi = self._pop()
             self.pc = ((lo | (hi << 8)) + 1) & 0xFFFF
         elif op == 0x40:  # RTI
-            self.p = (self._pop() & ~Cpu.BRK) | Cpu.BRK
+            self.p = self._pop()
             lo = self._pop()
             hi = self._pop()
             self.pc = lo | (hi << 8)
@@ -312,9 +312,17 @@ class Cpu:
         # Misc
         elif op == 0xEA:  # NOP
             pass
-        elif op == 0x00:  # BRK
-            self.pc = (self.pc + 1) & 0xFFFF
-            self._halted = True
+        elif op == 0x00:  # BRK: software interrupt via the IRQ vector
+            # LLVM-MOS encodes brk as a single byte with no signature byte,
+            # so the return address is the current PC.
+            ret = self.pc
+            self._push(ret >> 8)
+            self._push(ret & 0xFF)
+            self._push(self.p | Cpu.BRK)
+            self.p |= Cpu.IRQ
+            lo = self.read(0xFFFE)
+            hi = self.read(0xFFFF)
+            self.pc = lo | (hi << 8)
         else:
             raise NotImplementedError(f"opcode 0x{op:02X} at 0x{self.pc - 1:04X}")
 
