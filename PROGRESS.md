@@ -62,8 +62,13 @@ touched.
   window.
 - [tests/busmodel/boot_test.py](tests/busmodel/boot_test.py) now feeds
   `hello\r` after the banner and asserts the kernel echoes `hello\r\n`.
+- Added the RIA console task [firmware/common/ria_console.c](firmware/common/ria_console.c)
+  (hardware-independent TX-drain / RX-fill bridge), host-tested in
+  [tests/ria_console_test.c](tests/ria_console_test.c) and compiled into the
+  RIA firmware.
 - Evidence: `sh tests/busmodel.sh` -> kernel build OK, 4/4 RIA model tests
-  PASS, boot + echo round trip PASS.
+  PASS, boot + echo round trip PASS; `sh tests/ria_core.sh` -> 8/8 PASS;
+  `sh firmware/build.sh rp2350` builds clean with the console task included.
 
 Next increment: implement safe RIA start-up (outputs high impedance, RESB
 held low, PHI2 management, memory load + verify) and an independent VGA
