@@ -1,0 +1,35 @@
+/* GizmoOS RIA bus: safe startup, reset and clock management.
+ *
+ * Every bus line starts high impedance and RESB is held low. The PHI2 clock
+ * is started only after the board configuration is verified, and RESB is
+ * released only after memory is loaded and the reset vector is set. The
+ * read/write PIO machines that serve the register window are the next
+ * increment; this layer is the electrically safe base they build on.
+ */
+#ifndef GIZMO_RIA_BUS_H
+#define GIZMO_RIA_BUS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define CPU_RESB_PIN 26
+#define CPU_IRQB_PIN 22
+#define CPU_PHI2_PIN 21
+#define RIA_CS_PIN 6
+#define RIA_RWB_PIN 7
+#define RIA_DATA_PIN_BASE 8
+#define RIA_ADDR_PIN_BASE 16
+
+/* Enter the safe state: RESB low, every other bus line high impedance. */
+void ria_bus_safe_start(void);
+
+/* Start the free-running PHI2 clock at the default rate. Called only after
+ * the board configuration is verified. */
+void ria_bus_start_phi2(uint32_t sys_khz);
+
+/* RESB control. assert = hold the 65C02 in reset (safe default). */
+void ria_bus_assert_reset(void);
+void ria_bus_release_reset(void);
+bool ria_bus_reset_held(void);
+
+#endif /* GIZMO_RIA_BUS_H */

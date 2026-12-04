@@ -1,0 +1,13 @@
+; GizmoOS independent RIA PHI2 clock.
+;
+; Free-running 65C02 clock. Two instructions each hold their phase for
+; 16 PIO cycles (1 + 15 delay), so one period is 32 PIO cycles. The PIO
+; clock divider below runs the state machine at the system clock, and the
+; 6502-to-RP2350 ratio is 1:32, so a divider of 1.0 yields 8 MHz from
+; 256 MHz. Different PHI2 rates change the divider, not this program.
+
+.program phi2
+.wrap_target
+    set pins, 1 [15]   ; PHI2 high for 16 cycles
+    set pins, 0 [15]   ; PHI2 low for 16 cycles
+.wrap

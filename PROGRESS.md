@@ -70,7 +70,20 @@ touched.
   PASS, boot + echo round trip PASS; `sh tests/ria_core.sh` -> 8/8 PASS;
   `sh firmware/build.sh rp2350` builds clean with the console task included.
 
-Next increment: implement safe RIA start-up (outputs high impedance, RESB
-held low, PHI2 management, memory load + verify) and an independent VGA
-start-up, each host-tested before any physical use. Confirm RIA/VGA board
-revision (photos or stock banner) before flashing any image.
+## 2026-12-04 full-system kickoff — increment 4: PHI2 and safe bus startup
+
+- Added the free-running PHI2 clock PIO program [firmware/ria/phi2.pio](firmware/ria/phi2.pio)
+  (16 high + 16 low PIO cycles, 1:32 6502-to-RP2350 ratio) and the
+  hardware-independent divider math [firmware/ria/phi2.c](firmware/ria/phi2.c),
+  host-tested in [tests/phi2_test.c](tests/phi2_test.c).
+- Added [firmware/ria/bus.c](firmware/ria/bus.c): safe startup keeps RESB low
+  and every other bus line high impedance, starts PHI2 only after the board
+  is verified, and gates RESB release. The read/write PIO machines are the
+  next increment.
+- Evidence: `sh tests/phi2.sh` -> PASS; `pico_generate_pio_header` assembles
+  phi2.pio; RIA firmware builds clean on `pico2_w` and `pico` with the bus
+  layer and PIO program included.
+
+Next increment: RIA read/write PIO machines serving the register window and
+the memory-load action loop; then independent VGA start-up. Confirm RIA/VGA
+board revision (photos or stock banner) before flashing any image.

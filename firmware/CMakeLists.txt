@@ -43,7 +43,14 @@ pico_sdk_init()
 add_executable(gizmo_${GIZMO_ROLE} ${GIZMO_ROLE}/main.c)
 target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE common)
 if(GIZMO_ROLE STREQUAL "ria")
-  target_sources(gizmo_${GIZMO_ROLE} PRIVATE common/ria_core.c common/ria_console.c)
+  target_sources(gizmo_${GIZMO_ROLE} PRIVATE
+    common/ria_core.c
+    common/ria_console.c
+    ria/phi2.c
+    ria/bus.c)
+  target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE ria)
+  pico_generate_pio_header(gizmo_${GIZMO_ROLE} ${CMAKE_CURRENT_LIST_DIR}/ria/phi2.pio)
+  target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE hardware_pio hardware_clocks)
 endif()
 target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE pico_stdlib pico_multicore)
 pico_enable_stdio_usb(gizmo_${GIZMO_ROLE} 1)
