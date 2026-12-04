@@ -3,23 +3,28 @@
 
 Loads the kernel image (so the irq_brk handler and the RIA-provided IRQ
 vector are present), then replaces the reset vector with a tiny hand-assembled
-65C02 test program that calls GET_VERSION (syscall 0x01) and records whether
-the dispatcher returned X:A = 0x0100.
+65C02 test program that exercises the whole ABI v1 surface:
 
-The test program (assembled by hand, loaded at $0400):
     sei / cld / ldx #$ff / txs
-    lda #$01   ; GET_VERSION
+    lda #$01    ; GET_VERSION -> expect X:A = 0x0100
     brk
     cpx #$01
     bne fail
     cmp #$00
     bne fail
-    lda #$aa
-    sta $0300  ; marker: success
+    ldx #'Z'    ; PUTCHAR -> expect 'Z' on the console
+    lda #$02
+    brk
+    lda #$7F    ; unknown call -> expect A = 0xFF
+    brk
+    cmp #$FF
+    bne fail
+    lda #$AA
+    sta $0300   ; marker: success
     jmp self
 fail:
     lda #$55
-    sta $0300  ; marker: failure
+    sta $0300   ; marker: failure
     jmp self
 """
 
@@ -32,8 +37,9 @@ from cpu6502 import Cpu
 from machine import Machine
 
 PROGRAM = bytes.fromhex(
-    "78 d8 a2 ff 9a a9 01 00 e0 01 d0 0c c9 00 d0 08 "
-    "a9 aa 8d 00 03 4c 15 04 a9 55 8d 00 03 4c 1d 04"
+    "78 d8 a2 ff 9a a9 01 00 e0 01 d0 18 c9 00 d0 14 "
+    "a2 5a a9 02 00 a9 7f 00 c9 ff d0 08 a9 aa 8d 00 03 "
+    "4c 21 04 a9 55 8d 00 03 4c 29 04"
 )
 PROGRAM_BASE = 0x0400
 MARKER = 0x0300
@@ -50,7 +56,6 @@ def main():
     image = open(kernel_bin, "rb").read()
     machine = Machine()
     machine.load_image(image)
-    # Point reset at the test program instead of the kernel entry point.
     machine.ria.set_reset_vector(PROGRAM_BASE)
     machine.sram[PROGRAM_BASE:PROGRAM_BASE + len(PROGRAM)] = PROGRAM
 
@@ -67,13 +72,17 @@ def main():
 
     marker = machine.sram[MARKER]
     assert marker == 0xAA, (
-        f"GET_VERSION returned wrong value (marker 0x{marker:02X}); "
-        f"cpu.pc=0x{cpu.pc:04X}"
+        f"ABI surface failed (marker 0x{marker:02X}); cpu.pc=0x{cpu.pc:04X}"
+    )
+    assert b"Z" in machine.ria.tx, (
+        f"PUTCHAR did not emit 'Z': {machine.ria.tx!r}"
     )
 
-    print("PASS: BRK GET_VERSION returned X:A = 0x0100 (version 1.0)")
+    print("PASS: ABI v1 surface exercised")
+    print("      GET_VERSION -> X:A = 0x0100")
+    print("      PUTCHAR     -> 'Z' on console")
+    print("      unknown     -> A = 0xFF")
     print(f"      marker at $0300 = 0x{marker:02X} (0xAA success)")
-    print(f"      cpu.pc = 0x{cpu.pc:04X}")
 
 
 if __name__ == "__main__":

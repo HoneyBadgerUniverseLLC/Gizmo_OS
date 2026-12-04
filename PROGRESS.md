@@ -126,10 +126,11 @@ touched.
 - Fixed the CPU model to encode `BRK` as LLVM-MOS does (one byte, no
   signature) and to restore P exactly on `RTI`. Added
   [tests/busmodel/syscall_test.py](tests/busmodel/syscall_test.py), a
-  hand-assembled 65C02 program that calls `GET_VERSION` and records success
-  or failure in a marker byte.
-- Evidence: `sh tests/busmodel.sh` -> banner + echo round trip PASS and
-  `BRK GET_VERSION` returns `X:A = 0x0100`; all other suites still pass.
+  hand-assembled 65C02 program that exercises the whole ABI v1 surface —
+  `GET_VERSION` (X:A=0x0100), `PUTCHAR` (`'Z'` on the console) and an
+  unknown call (`A=0xFF`) — and records success or failure in a marker byte.
+- Evidence: `sh tests/busmodel.sh` -> banner + echo round trip PASS and the
+  full ABI surface test PASS; all other suites still pass.
 
 ## 2026-12-04 full-system kickoff — increment 8: interprocessor protocol
 
