@@ -32,3 +32,7 @@ The next increments replace the bench bring-up with real, electrically safe
 start-up: outputs high impedance until board configuration is verified, RESB
 held low, PHI2 managed, memory loaded and verified, and only then reset
 released. Each increment is built and host-tested before any physical use.
+
+The hardware-independent half of the RIA lives in [common/ria_core.c](common/ria_core.c)
+and is host-tested unchanged with `sh tests/ria_core.sh`. The PIO/DMA bus
+layer will call into it on the real board.

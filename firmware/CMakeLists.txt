@@ -40,7 +40,7 @@ include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 project(gizmo_firmware_${GIZMO_ROLE} C CXX ASM)
 pico_sdk_init()
 
-add_executable(gizmo_${GIZMO_ROLE} ${GIZMO_ROLE}/main.c)
+add_executable(gizmo_${GIZMO_ROLE} ${GIZMO_ROLE}/main.c common/ria_core.c)
 target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE common)
 target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE pico_stdlib pico_multicore)
 pico_enable_stdio_usb(gizmo_${GIZMO_ROLE} 1)

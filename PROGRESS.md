@@ -40,6 +40,20 @@ touched.
 - Evidence: `sh tests/busmodel.sh` -> kernel build OK, 4/4 RIA model tests
   PASS, boot test PASS (`GizmoOS native kernel\r\n`, idle at $0216).
 
+## 2026-12-04 full-system kickoff — increment 2: RIA firmware core
+
+- Added the hardware-independent RIA core [firmware/common/ria_core.h](firmware/common/ria_core.h)
+  and [firmware/common/ria_core.c](firmware/common/ria_core.c): the register
+  window the 65C02 sees at $FFE0-$FFFF, bounded TX/RX FIFOs, RW0/RW1 XRAM
+  windows, XSTACK, IRQ latch, and the safe-startup state machine (high
+  impedance -> bus ready -> memory load + verify -> vector -> release reset).
+- The same core now compiles into all four firmware variants (RIA/VGA on
+  `pico2_w`, `pico2`, `pico`) and is host-tested unchanged via
+  [tests/ria_core_test.c](tests/ria_core_test.c) / [tests/ria_core.sh](tests/ria_core.sh).
+- Evidence: `sh tests/ria_core.sh` -> 5/5 PASS (safe state, register window,
+  FIFO bounds, memory load/release ordering, verify rejects mismatch);
+  `sh firmware/build.sh rp2350` and `rp2040` both build clean.
+
 Next increment: implement safe RIA start-up (outputs high impedance, RESB
 held low, PHI2 management, memory load + verify) and an independent VGA
 start-up, each host-tested before any physical use. Confirm RIA/VGA board
