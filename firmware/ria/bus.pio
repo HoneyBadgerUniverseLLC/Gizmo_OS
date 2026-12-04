@@ -1,0 +1,16 @@
+; GizmoOS RIA bus PIO programs.
+;
+; The machines capture or drive a 32-bit pin word with GPIO n in bit n; the
+; pure C layer (bus_decode.c) unpacks CS/RWB/D0-D7/A0-A4. PHI2 is generated
+; by the separate free-running phi2.pio state machine.
+
+; Capture a 65C02 write to the RIA window. The CPU presents the address while
+; PHI2 is high and write data while PHI2 is low; the whole word is sampled
+; after PHI2 falls, inside the W65C02S hold times.
+.program ria_write_capture
+.wrap_target
+    wait 1 pin 21
+    wait 0 pin 21
+    in pins, 32
+    push
+.wrap

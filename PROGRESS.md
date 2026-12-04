@@ -84,6 +84,19 @@ touched.
   phi2.pio; RIA firmware builds clean on `pico2_w` and `pico` with the bus
   layer and PIO program included.
 
-Next increment: RIA read/write PIO machines serving the register window and
-the memory-load action loop; then independent VGA start-up. Confirm RIA/VGA
-board revision (photos or stock banner) before flashing any image.
+## 2026-12-04 full-system kickoff — increment 5: bus write capture + decode
+
+- Added the write-capture PIO machine [firmware/ria/bus.pio](firmware/ria/bus.pio)
+  (samples the 32-bit pin word after PHI2 falls) and the pure decode layer
+  [firmware/ria/bus_decode.c](firmware/ria/bus_decode.c) that unpacks
+  CS/RWB/D0-D7/A0-A4 from the captured word, host-tested in
+  [tests/bus_decode_test.c](tests/bus_decode_test.c).
+- [firmware/ria/bus.c](firmware/ria/bus.c) now starts the write-capture SM and
+  polls captured words. The read-serve and data-direction machines, plus the
+  memory-load action loop, are the next increment.
+- Evidence: `sh tests/bus_decode.sh` -> PASS; RIA firmware builds clean on
+  `pico2_w` with the write-capture PIO and decode layer included.
+
+Next increment: RIA read-serve and data-direction PIO machines, then the
+memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
+revision (photos or stock banner) before flashing any image.

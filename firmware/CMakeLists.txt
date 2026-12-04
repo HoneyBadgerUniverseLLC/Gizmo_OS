@@ -47,9 +47,11 @@ if(GIZMO_ROLE STREQUAL "ria")
     common/ria_core.c
     common/ria_console.c
     ria/phi2.c
-    ria/bus.c)
+    ria/bus.c
+    ria/bus_decode.c)
   target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE ria)
   pico_generate_pio_header(gizmo_${GIZMO_ROLE} ${CMAKE_CURRENT_LIST_DIR}/ria/phi2.pio)
+  pico_generate_pio_header(gizmo_${GIZMO_ROLE} ${CMAKE_CURRENT_LIST_DIR}/ria/bus.pio)
   target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE hardware_pio hardware_clocks)
 endif()
 target_link_libraries(gizmo_${GIZMO_ROLE} PRIVATE pico_stdlib pico_multicore)

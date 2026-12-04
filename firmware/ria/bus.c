@@ -1,14 +1,17 @@
-/* GizmoOS RIA bus implementation. Safe startup only; the read/write PIO
- * machines are the next increment. */
+/* GizmoOS RIA bus implementation. Safe startup plus the write-capture
+ * machine; the read-serve and direction machines are the next increment. */
 #include "bus.h"
 #include "phi2.h"
 #include "phi2.pio.h"
+#include "bus.pio.h"
 
 #include <hardware/pio.h>
 #include <pico/stdlib.h>
 
 #define PHI2_PIO pio0
 #define PHI2_SM 0
+#define WRITE_PIO pio0
+#define WRITE_SM 2
 
 static volatile bool reset_held = true;
 
@@ -66,4 +69,22 @@ void ria_bus_release_reset(void)
 bool ria_bus_reset_held(void)
 {
     return reset_held;
+}
+
+void ria_bus_write_capture_init(void)
+{
+    uint offset = pio_add_program(WRITE_PIO, &ria_write_capture_program);
+    pio_sm_config config = ria_write_capture_program_get_default_config(offset);
+    sm_config_set_in_pins(&config, 0);
+    sm_config_set_in_shift(&config, true, false, 32);
+    pio_sm_init(WRITE_PIO, WRITE_SM, offset, &config);
+    pio_sm_set_enabled(WRITE_PIO, WRITE_SM, true);
+}
+
+bool ria_bus_poll_write(uint32_t *pins)
+{
+    if (pio_sm_is_rx_fifo_empty(WRITE_PIO, WRITE_SM))
+        return false;
+    *pins = pio_sm_get(WRITE_PIO, WRITE_SM);
+    return true;
 }

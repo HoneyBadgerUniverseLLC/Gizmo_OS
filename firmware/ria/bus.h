@@ -32,4 +32,8 @@ void ria_bus_assert_reset(void);
 void ria_bus_release_reset(void);
 bool ria_bus_reset_held(void);
 
+/* Start the write-capture machine and poll captured write words. */
+void ria_bus_write_capture_init(void);
+bool ria_bus_poll_write(uint32_t *pins);
+
 #endif /* GIZMO_RIA_BUS_H */
