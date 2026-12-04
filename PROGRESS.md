@@ -25,6 +25,21 @@ touched.
 - Bench firmware scope unchanged: dual-core FIFO exchange over USB stdio only.
   No 65C02 bus, VGA, storage, audio or GPIO is driven.
 
+## 2026-12-04 full-system kickoff — increment 1: host bus model
+
+- Added a host bus model of the RP6502: [tests/busmodel/machine.py](tests/busmodel/machine.py)
+  models 64 KiB SRAM ($0000-$FEFF) plus the RIA register window ($FFE0-$FFFF),
+  including the RIA-provided NMI/RESET/IRQ vectors and the RW0/RW1 XRAM
+  windows, XSTACK and IRQ acknowledge semantics. [tests/busmodel/cpu6502.py](tests/busmodel/cpu6502.py)
+  is a minimal 65C02 core (legal opcodes only).
+- [tests/busmodel/boot_test.py](tests/busmodel/boot_test.py) boots the native
+  kernel image in the model and asserts the serial banner is produced through
+  the RIA console window with no stock firmware or emulator.
+- [tests/busmodel/ria_test.py](tests/busmodel/ria_test.py) unit-tests the RIA
+  window model (XRAM windows and signed step, XSTACK LIFO, IRQ read-ack).
+- Evidence: `sh tests/busmodel.sh` -> kernel build OK, 4/4 RIA model tests
+  PASS, boot test PASS (`GizmoOS native kernel\r\n`, idle at $0216).
+
 Next increment: implement safe RIA start-up (outputs high impedance, RESB
 held low, PHI2 management, memory load + verify) and an independent VGA
 start-up, each host-tested before any physical use. Confirm RIA/VGA board
