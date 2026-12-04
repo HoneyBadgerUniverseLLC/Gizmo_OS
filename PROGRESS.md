@@ -154,9 +154,21 @@ touched.
 - Evidence: `sh tests/vgatext.sh` -> 5/5 PASS; VGA firmware builds clean on
   `pico2` and `pico` with vgatext.c compiled in.
 
-Next increment: VGA scanvideo renderer (test pattern then text) and wire the
-protocol to the UART/PIX transports. Confirm RIA/VGA board revision (photos
-or stock banner) before flashing any image.
+## 2026-12-04 full-system kickoff — increment 10: memory-load loop encoder
+
+- Added [firmware/common/memload.c](firmware/common/memload.c): the encoder for
+  the RIA's self-modifying bootstrap loop at $FFF0 (`LDA #byte; STA addr;
+  BRA -7`) plus the operand offsets the bus layer patches as the CPU runs it.
+  Compiled into the RIA firmware.
+- Host-tested in [tests/memload_test.c](tests/memload_test.c) / [tests/memload.sh](tests/memload.sh):
+  exact machine code, operand offsets and patching.
+- Evidence: `sh tests/memload.sh` -> PASS; RIA firmware builds clean on
+  `pico2_w` and `pico` with memload.c compiled in.
+
+Next increment: wire the memload loop, PHI2, reset and register window into
+the RIA action loop, and the VGA scanvideo renderer. These are bus-timing
+bound: compile-verifiable here, timing-verifiable only on hardware. Confirm
+RIA/VGA board revision (photos or stock banner) before flashing any image.
 
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
