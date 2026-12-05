@@ -105,3 +105,11 @@ def test_create_range():
 
 test_pedit()
 test_create_range()
+
+test_app('ttt',b' move 1-9 (Esc exits): ',b'14253',[b'X wins!'])
+test_app('ttt',b' move 1-9 (Esc exits): ',b'11\x1b',[b'O move'])
+test_app('frog',b'WASD/Space, Esc exits: ',b'w\x1b',[b'Frog crossing'])
+test_app('rule90',b'Step (any key) or Esc: ',b'xx\x1b',[b'....#...',b'...#.#..'])
+test_app('paint',b'........\r\n',b' d\x1b',[b'@.......',b'#@......'])
+test_app('tally',b'0-9 add, c clear, Esc exits: ',b'985\x1b',[b'Total (hex): 0016 Count (hex): 03'])
+test_app('bytevm',b'VM> ',b'34*.\r+\r\x1b',[b'0C\r\n',b'Invalid token or stack range.'])

@@ -30,3 +30,12 @@ does not open or update existing documents. On the read-only or older
 firmware it reports save unavailable. The new shell command `pkg list`
 queries the actual FAT entries of the eight known starter programs; it
 is an inventory, not a package installer or dependency resolver.
+
+## Extended collection (host-tested)
+
+TTT.BIN two-player tic-tac-toe; FROG.BIN turn-based frog crossing;
+RULE90.BIN stepped cellular automaton; PAINT.BIN 8x8 character art;
+TALLY.BIN 32-entry single-digit tally (hex display); BYTEVM.BIN
+80-character interpreted stack program, hex digits, + - * : ! .
+All use only the existing native console ABI; no firmware change.
+They do not save data. Esc or Ctrl-C returns to the shell.
