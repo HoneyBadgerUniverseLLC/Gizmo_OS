@@ -137,9 +137,19 @@ path, but treat the drive as disposable anyway.
 3. Verify identity before opening a port: exactly one USB serial device
    with VID `0x2E8A`, PID `0x4001`, serial `278C67AA194403C6`. If the match
    is missing or ambiguous, stop. Never use the CH340 adapter.
-4. Enter BOOTSEL on the RIA, flash the keyboard-plus-storage candidate with
-   verification, and confirm written contents. Disconnect the Mac USB data
-   cable before booting the host build.
+4. Enter BOOTSEL on the RIA. Use the gated helper rather than a bare
+   `picotool` call:
+
+   ```sh
+   python3 tools/flash_candidate.py --candidate build/firmware-rp2350-ria-storage/gizmo_ria.uf2
+   ```
+
+   The dry run prints the candidate hash, checks the known-good keyboard
+   image, reports the USB topology and refuses to continue if the RIA is
+   not the only BOOTSEL device. Flashing then requires an explicit
+   `--authorize <sha256>` that matches the file, so a stale image cannot be
+   written by accident. Disconnect the Mac USB data cable before booting
+   the host build.
 5. Connect the keyboard, hub and drive to the RIA host port and power the
    machine through its documented supply.
 6. At `gizmo> ` run `version`, `mount`, `df`, `pwd`, `ls`, `stat NAME`,

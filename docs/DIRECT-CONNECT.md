@@ -159,7 +159,10 @@ Not yet performed. Required before any claim of a working direct connection:
 1. Owner authorization for a physical trial, and the identity gate: exactly
    one `2E8A:4001` device with serial `278C67AA194403C6`.
 2. Build the net variant with the owner's own credentials, record the
-   SHA-256, and keep the known-good keyboard-only image for recovery.
+   SHA-256, and keep the known-good keyboard-only image for recovery. The
+   gated helper (`tools/flash_candidate.py`) performs the same checks for
+   this candidate as for storage; it writes nothing without an explicit
+   `--authorize <sha256>` matching the file.
 3. Boot with keyboard and storage attached. Confirm the shell and a `ls`
    still work, and that the monitor console stays responsive while Wi-Fi
    associates.
