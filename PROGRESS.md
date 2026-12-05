@@ -952,3 +952,11 @@ flashed; the device runs `a0bab5f1…`.
   component suite, SDK trampoline test, and byte-for-byte raw export.
 - No physical access, flash or media operation performed. Firmware and real
   application execution on device are separate gates.
+
+The full firmware build completed for RIA, VGA, keyboard, read-only storage
+and experimental writable storage. The read-only loader UF2 SHA-256 is
+`b65d8c6ca75c9dfb8862682c812aa070b580709ae796a5033e8c893a863006a4`,
+identical to the earlier unflashed loader image. The optional Wi-Fi target
+was skipped because the private configuration header was absent. No
+hardware access was performed. The exported HELLO.BIN SHA-256 is
+`5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def`.
