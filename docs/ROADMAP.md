@@ -9,7 +9,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 | Independent VGA renderer and console transport | Physical display and paired console output confirmed |
 | Native command shell | Physical USB console and expanded standalone shell/built-ins owner-approved |
 | Local USB keyboard | Physical input owner-confirmed; detailed standalone regression pending |
-| Storage | Read-only FAT32 qualified on hardware: mount, ls, stat and cat over a real 4 GB drive; writes pending |
+| Storage | Read-only FAT32 qualified on hardware (mount, ls, stat, cat); write layer host-tested with fault injection, USB write transport pending |
 | Native application loader and versioned services | SDK example and host package tools pass model tests; device loader pending |
 | Native file tools, editor and BASIC | Pending |
 | Direct connection (diagnostics) | Protocol, crypto and Mac client host-tested; Wi-Fi link compiles, never run on hardware |

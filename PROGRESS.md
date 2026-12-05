@@ -753,3 +753,41 @@ handles and sustained operation are not implemented or not exercised.
 The device runs v1.1 (`214feabf…`). The source tree is one message ahead at
 v1.2 (`30ae2476…`), which changes only `cat`-on-directory wording; the
 device is functionally complete for the read-only milestone.
+
+## Safe write layer, host-tested — December 5, 2026
+
+Added `firmware/common/fat_rw.c`: create, delete and rename for regular
+files in the root directory, with no overwrite path and bounded work. It is
+not linked into any firmware, so the device remains read-only; the MSC
+transport has no write command at all.
+
+Design decisions:
+
+- Commit ordering makes an interrupted operation leak clusters, never
+  corrupt: `create` writes data, then the FAT chain, then the directory
+  entry; `delete` clears the entry before freeing clusters; `rename`
+  patches the name in place.
+- Both FAT copies are updated so a mount using the second copy stays valid.
+- At most 256 clusters per file (1 MiB at 4 KiB clusters). The directory
+  slot is located before any write, so a full directory fails early.
+- `fat_rw_check` counts allocated FAT entries, walks every file chain and
+  compares length to the recorded size, reporting leaked clusters.
+
+Tests (`tests/fat_rw.sh`, part of `tests/native_host.sh`) run against a
+real FAT16 volume with two FAT copies: create, multi-cluster create with
+remount, delete, rename, empty file, duplicate refusal, bad names,
+directory refusal, the size bound, FAT-copy equality, and an injected
+failure at every write of a create and of a delete. Every failure must
+leave the volume mountable, existing files byte-identical, and the new file
+absent or complete.
+
+Also recorded for the storage ABI: `fat_ro_t` gained `fat_sectors` and
+`fat_count`. Nothing on the device uses them yet, but they change the
+struct layout, so the firmware image differs from the flashed one:
+`bd6db7d81db994ee15c4ee459b06b738ee6f3a896f2c6cc3652b423ad371a5a6`
+versus the device's `214feabf…`. The functional difference is only the
+`cat`-on-directory message; a reflash is optional.
+
+Limitations: no truncation, seek handles, directories, long names, FSInfo
+maintenance, filesystem repair, or transport-level write. Nothing has
+written to real media.

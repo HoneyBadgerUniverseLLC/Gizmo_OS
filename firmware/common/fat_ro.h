@@ -15,6 +15,8 @@ typedef struct {
     fat_ro_read_sector read;
     void *ctx;
     uint32_t sectors, base, fat, root, data, clusters, root_cluster;
+    uint32_t fat_sectors; /* size of one FAT, in sectors */
+    uint8_t fat_count;
     uint16_t root_entries;
     uint8_t spc, bits;
     bool mounted;

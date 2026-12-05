@@ -93,6 +93,18 @@ placeholder credentials, and that build was deleted. No association, no
 connection, no coexistence measurement. Do not flash or claim networking
 until an owner-authorized session succeeds.
 
+## Write layer (host only)
+
+`fat_rw` implements create/delete/rename with no overwrite path, bounded
+allocation, both FAT copies updated, and commit ordering that can only leak
+clusters when interrupted. `fat_rw_check` detects leaks. Tests inject a
+failure at every write of a create and a delete and require existing files
+to stay byte-identical.
+
+It is not linked into firmware and the MSC transport has no write command,
+so the device remains read-only. Source builds now differ from the flashed
+image only by the `cat`-on-directory message and two struct fields.
+
 ## Verification (host only)
 
 - `sh tests/native_host.sh` — all portable components pass, including

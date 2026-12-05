@@ -58,6 +58,7 @@ static fat_ro_result_t bpb(fat_ro_t *fs, uint32_t base, uint32_t span) {
         (le16(p+40)&0x80) || clusters > 0x0fffffee ||
         root_cluster < 2 || root_cluster-2 >= clusters))
         return FAT_RO_FORMAT;
+    fs->fat_sectors=fatsz; fs->fat_count=(uint8_t)fats;
     fs->base=base; fs->fat=base+reserved; fs->root=base+(uint32_t)first-rootsz;
     fs->data=base+(uint32_t)first; fs->clusters=clusters;
     fs->root_cluster=root_cluster; fs->root_entries=(uint16_t)entries;

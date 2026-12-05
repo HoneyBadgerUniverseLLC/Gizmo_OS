@@ -109,12 +109,50 @@ and directories, and `cat` of a real file, with a missing name reported as
 reported stall. Removal/reinsertion was not separately reported for that
 build, and hub variants, other media and sustained operation are untested.
 
+## Write layer (host-tested, not wired to the device)
+
+`firmware/common/fat_rw.c` adds `create`, `delete` and `rename` for regular
+files in the root directory. It is deliberately not connected to the MSC
+transport, which has no write command, so the device stays read-only until
+that exists and is qualified separately.
+
+Policy:
+
+- **No overwrite.** `create` fails with `EXISTS`; `rename` refuses to
+  collide. A failed operation can never destroy an existing file.
+- **Commit ordering.** `create` writes data clusters, then the FAT chain,
+  then the directory entry; `delete` clears the entry before releasing
+  clusters; `rename` patches the name in place. A crash or power loss can
+  therefore only leave unreferenced clusters, never a file pointing at
+  reused space and never a cross-linked chain.
+- **Both FAT copies** are updated, so a mount that reads the second copy
+  stays valid.
+- **Bounds.** At most `FAT_RW_MAX_CLUSTERS` (256) clusters per file — 1 MiB
+  with 4 KiB clusters, 128 KiB with 512-byte clusters. Allocation is a
+  single bounded FAT scan; the directory slot is found before anything is
+  written, so a full directory fails early.
+- **Integrity check.** `fat_rw_check` counts allocated FAT entries, walks
+  every file chain and compares lengths to the recorded sizes. It reports
+  leaked clusters, which is what an interrupted operation leaves behind.
+
+`sh tests/fat_rw.sh` exercises a real FAT16 volume with two FAT copies:
+create, multi-cluster create with remount, delete, rename, empty files,
+duplicate refusal, bad names, directory refusal, the size bound, FAT-copy
+equality, and injected failures at every write of a create and a delete.
+Each failure must leave the volume mountable, existing files byte-identical
+and the new file either absent or complete.
+
+Not implemented: truncation, seek, directories, long names, FSInfo
+maintenance, and any transport-level write. Filesystem repair is out of
+scope.
+
 ## Tests
 
 ```sh
 sh tests/fat_ro.sh              # synthetic FAT16/FAT32 fixtures
 sh tests/storage_host.sh        # transport mocks and fault injection
 sh tests/storage_service.sh     # storage ABI v1 over a synthetic volume
+sh tests/fat_rw.sh              # create/delete/rename with fault injection
 sh tests/native_host.sh         # all portable components
 sh tests/busmodel.sh            # 65C02 shell transcript through the service
 sh firmware/build.sh            # all firmware variants, no flashing
