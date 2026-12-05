@@ -685,3 +685,20 @@ candidate is now
 
 Not yet flashed; the device runs `1da94fe8…`, where directory `stat` and
 missing-file `cat` on a large root still report a read error.
+
+## Storage v1.1 flashed — December 5, 2026
+
+The directory-scan fix was written to the RIA with `picotool load -v`,
+confirmed by `picotool verify` (OK) and verified a second time against the
+same file (OK).
+
+- Candidate: `214feabfe129869f8163682e8b2a9e463ea5ee0067fa8879f0ff5967fe8f09b0`
+- Preserved as `~/Gizmo-recovery/gizmo-ria-214feabf-storage-v11.uf2`
+- Previous builds kept: `gizmo-ria-1da94fe8-storage-fixed.uf2`,
+  `gizmo-ria-7236acbc-storage-candidate.uf2`, and the pre-storage dump
+  `ria-pre-storage-2026-12-05.uf2`.
+
+The device stayed in BOOTSEL, so no kernel has run under this build yet.
+Expected on boot: `df` reports `GizmoOS storage v1.1`, a directory `stat`
+prints `directory, attr 10`, and `cat` on a missing name prints
+`not found` rather than a read error.
