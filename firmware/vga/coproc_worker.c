@@ -1,0 +1,30 @@
+/* Core 0 owns renderer and UART; core 1 owns compute jobs and arena.
+ * No reverse UART output until electrical link is qualified. */
+#include "coproc_worker.h"
+#include <pico/multicore.h>
+#include <pico/util/queue.h>
+#include <stdio.h>
+static queue_t jobs,results;
+static cp_worker_t worker;
+static bool dropped;
+static void worker_loop(void) {
+    for(;;) { cp_job_t j; cp_result_t r; queue_remove_blocking(&jobs,&j); cp_execute(&worker,&j,&r); queue_add_blocking(&results,&r); }
+}
+void vga_cp_init(void) {
+    queue_init(&jobs,sizeof(cp_job_t),4); queue_init(&results,sizeof(cp_result_t),4);
+    multicore_launch_core1(worker_loop);
+}
+bool vga_cp_submit(const ipc_frame_t *f) {
+    cp_job_t j; if(!cp_decode(f,&j)) return false;
+    if(!queue_try_add(&jobs,&j)) { dropped=true; return false; } return true;
+}
+void vga_cp_poll(vgatext_t *t) {
+    if(dropped) { static const uint8_t msg[]="\r\n[VGA coproc queue full]\r\n"; vgatext_write(t,msg,sizeof msg-1); dropped=false; }
+    cp_result_t r; if(!queue_try_remove(&results,&r)) return;
+    char buf[104];
+    int n=snprintf(buf,sizeof buf,"\r\n[CP %u op%u s%u] ",(unsigned)r.id,(unsigned)r.op,(unsigned)r.status);
+    if(n<0 || n>(int)sizeof buf-3) return;
+    static const char hex[]="0123456789ABCDEF";
+    for(unsigned i=0;i<r.len && n+2<(int)sizeof buf-2;i++) { buf[n++]=hex[r.data[i]>>4]; buf[n++]=hex[r.data[i]&15]; }
+    buf[n++]='\r'; buf[n++]='\n'; vgatext_write(t,(const uint8_t *)buf,(size_t)n);
+}

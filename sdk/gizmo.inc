@@ -9,3 +9,16 @@
     brk
     .byte 0
 .endm
+
+; Forward-only coprocessor trial: write op,len,args to XRAM $F000.
+; Mailbox $FFE3 command $20, busy bit 7. Status 0 means transmitted only.
+; Response $F100 is length 2 followed by request id, little endian.
+.set GIZMO_CP_SUBMIT, 0x20
+.set GIZMO_CP_CAPS, 1
+.set GIZMO_CP_MUL32, 2
+.set GIZMO_CP_DOT16, 3
+.set GIZMO_CP_FMUL, 4
+.set GIZMO_CP_SHA256, 5
+.set GIZMO_CP_CRC32, 6
+.set GIZMO_CP_RAM_WRITE, 7
+.set GIZMO_CP_RAM_READ, 8

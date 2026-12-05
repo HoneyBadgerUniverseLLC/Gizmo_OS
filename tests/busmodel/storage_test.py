@@ -222,7 +222,7 @@ def main():
                  b"ascii  calc HH+HH  nim\r\n"
                  b"ls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\n"
                  b"run NAME  apps  pkg list\r\n"
-                 b"write NAME text  del NAME  ren OLD NEW\r\n")
+                 b"write NAME text  del NAME  ren OLD NEW\r\ncoproc\r\n")
     command(b"help\r", help_text)
 
     listing = (b"HELLO.TXT    700 F\r\n"
@@ -273,6 +273,16 @@ def main():
     machine.ria.storage = None
     command(b"df\r", b"df: not supported\r\n")
 
+    command(b"coproc\r", b"coproc: not supported\r\n")
+    class ForwardOnly:
+        def execute(self, ram, command):
+            assert command == 0x20
+            assert bytes(ram[0xf000:0xf00a]) == bytes([2,8,0x39,0x30,0,0,0x39,0x30,0,0])
+            ram[0xf100:0xf103] = bytes([2,1,0])
+            return 0
+    machine.ria.storage = ForwardOnly()
+    command(b"coproc\r", b"Sent VGA compute request; result on display.\r\n")
+    print("PASS coprocessor shell request bytes, refusal and transmission status")
     storage.close()
     test_writable_session()
     test_run_session()

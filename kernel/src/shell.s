@@ -176,6 +176,10 @@ not_about:
     PRINT sysinfo_text
     jmp prompt
 not_sysinfo:
+    MATCH cmd_coproc
+    bcc not_coproc
+    jmp coproc_command
+not_coproc:
     MATCH cmd_clear
     bcc not_clear
     PRINT clear_text
@@ -405,7 +409,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\ncoproc\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -415,6 +419,7 @@ cmd_version: .asciz "version"
 cmd_about: .asciz "about"
 cmd_sysinfo: .asciz "sysinfo"
 cmd_clear: .asciz "clear"
+cmd_coproc: .asciz "coproc"
 cmd_echo: .asciz "echo"
 echo_prefix: .asciz "echo "
 
@@ -642,6 +647,28 @@ nim_cpu: .asciz "Computer takes "
 nim_win_text: .asciz "You win!\r\n"
 nim_lose_text: .asciz "Computer wins.\r\n"
 nim_quit_text: .asciz "\r\nGame ended.\r\n"
+
+; Forward-only VGA compute demonstration: 12345 * 12345.
+; The worker result appears on the display, not in the CPU mailbox.
+coproc_command:
+    jsr req_begin
+    ldx #0
+cp_demo_loop:
+    lda cp_demo_req,x
+    sta rw0_data
+    inx
+    cpx #10
+    bcc cp_demo_loop
+    lda #$20
+    jsr stor_cmd
+    bne cp_demo_error
+    PRINT cp_sent
+    jmp prompt
+cp_demo_error:
+    jsr stor_report
+    jmp prompt
+cp_demo_req: .byte 2,8,$39,$30,0,0,$39,$30,0,0
+cp_sent: .asciz "Sent VGA compute request; result on display.\r\n"
 
 ; ---- Read-only storage commands (storage ABI v1) -----------------------
 ; All access goes through the RIA service; the kernel never reads USB or

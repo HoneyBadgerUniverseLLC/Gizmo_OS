@@ -1111,3 +1111,13 @@ with the same instruction stream and nominal 500 ns minimum waits.
 Model: 611.0 kcycles/s SRAM-only, excluding host stalls. Tests passed;
 built candidate 57fa8fece907daedeba169737ebdf52e8687bde2fb7a3e045761d294645e144c,
 not installed. PIO1 recovery preserved.
+
+## VGA compute worker trial 1
+
+Implemented core1 bounded compute worker with 64 KiB private arena, eight
+operations, forward-only IPC and 65C02 mailbox/SDK/demo command. Host
+operation/framing tests and native kernel regression passed; paired VGA
+and PIO1 RIA images compiled. The reverse link is not yet electrically
+qualified, so results are shown on VGA only. No physical test or writes to Y.
+RIA SHA256 707958399cb6bc5392e67f5d33012c547d398869d22a506926552b75f75c69f6.
+VGA SHA256 f26cf96266066060a2878ef96705c6f89ed8eb4bf29eca1b12284b4cfbe6d186.

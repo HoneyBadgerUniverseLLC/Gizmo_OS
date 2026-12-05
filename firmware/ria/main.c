@@ -11,6 +11,11 @@
 #include "action.h"
 #include "bus.h"
 #include "ipc.h"
+#ifdef GIZMO_COPROC
+#include "coproc.h"
+static uint16_t coproc_id;
+static uint8_t coproc_submit(uint8_t *ram);
+#endif
 #include <hardware/uart.h>
 
 #include <pico/stdlib.h>
@@ -83,6 +88,10 @@ static void storage_poll(void)
     if (!core.svc_pending)
         return;
     uint8_t command = core.svc_command;
+#ifdef GIZMO_COPROC
+    if(command==CP_SUBMIT) core.svc_status=coproc_submit(xram);
+    else
+#endif
 #ifdef GIZMO_STORAGE_HOST
     core.svc_status = storage_service_execute(&storage, command);
 #else
@@ -165,6 +174,25 @@ static void console_tx(void *ctx, uint8_t byte)
     size_t n=ipc_encode(&frame,wire,sizeof wire);
     if(n) uart_write_blocking(uart1,wire,n);
 }
+
+#ifdef GIZMO_COPROC
+/* Forward-only submission. Status OK means sent, not completed. */
+static uint8_t coproc_submit(uint8_t *ram) {
+    const uint8_t *p=ram+STORAGE_REQ_ADDR;
+    ram[STORAGE_RESP_ADDR]=0;
+    if(p[1]>CP_ARGS_MAX) return STORAGE_BAD_REQUEST;
+    cp_job_t j={.id=++coproc_id,.op=p[0],.len=p[1]};
+    for(unsigned i=0;i<j.len;i++) j.args[i]=p[2+i];
+    ipc_frame_t f; if(!cp_encode(&j,&f)) return STORAGE_BAD_REQUEST;
+    uint8_t wire[IPC_MAX_PAYLOAD+5]; size_t n=ipc_encode(&f,wire,sizeof wire);
+    if(!n) return STORAGE_IO;
+    uart_write_blocking(uart1,wire,n);
+    ram[STORAGE_RESP_ADDR]=2;
+    ram[STORAGE_RESP_ADDR+1]=(uint8_t)j.id;
+    ram[STORAGE_RESP_ADDR+2]=(uint8_t)(j.id>>8);
+    return STORAGE_OK;
+}
+#endif
 
 static bool console_rx(void *ctx, uint8_t *byte)
 {
