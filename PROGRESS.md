@@ -411,3 +411,7 @@ removal and late-completion protection. FAT mounts bind to the media
 generation. Transport mocks and the native host suite pass; all four
 firmware variants compiled. The kernel storage ABI is not connected yet;
 no physical device or disk was accessed, and nothing was flashed.
+
+## Expanded native shell physical qualification — December 5, 2026
+
+Owner authorized the f99b6b9 keyboard-only RIA candidate. Verified the installed prior known-good image before writing; flashed and independently verified the candidate (SHA-256 `4c9d3a29a992abd14fa635d1a1da1ac1a914a802d8cf80d95db2ef9898ae2304`). VGA was unchanged. Owner confirmed standalone boot and reported all good after the requested help, calculator, ASCII table, Nim and clear checks. No individual transcript was captured. Exact tested image preserved locally as `gizmo-ria-f99b6b9-standalone-pass.uf2`. This qualifies the owner-tested shell and built-ins, not the later USB MSC candidate, application loader or sustained operation.
