@@ -35,13 +35,14 @@ typedef struct {
 } fat_ro_entry_t;
 typedef struct {
     uint32_t cluster, sector, offset, steps, index;
-    bool ended;
+    bool ended, fixed_root;
 } fat_ro_dir_t;
 
 /* Caller supplies the media size in 512-byte logical sectors. */
 fat_ro_result_t fat_ro_mount(fat_ro_t *fs, fat_ro_read_sector read,
                              void *ctx, uint32_t sectors);
 void fat_ro_root(const fat_ro_t *fs, fat_ro_dir_t *dir);
+fat_ro_result_t fat_ro_open_dir(const fat_ro_t *fs, const fat_ro_entry_t *entry, fat_ro_dir_t *dir);
 fat_ro_result_t fat_ro_next(fat_ro_t *fs, fat_ro_dir_t *dir,
                             fat_ro_entry_t *entry);
 fat_ro_result_t fat_ro_find(fat_ro_t *fs, const char *name,

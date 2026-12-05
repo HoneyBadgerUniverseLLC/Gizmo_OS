@@ -1042,3 +1042,17 @@ bytes; arithmetic, stored FOR/NEXT program, strings, signed FRE, SAVE
 refusal and shell return pass under py65. No upstream interpreter source
 added to repository; no release or flash. Hardware clock remains variable
 with diagnostic timing, not qualified at the platform maximum.
+
+## Y directory profile and native path support — December 5, 2026
+
+Owner specified Y only for GizmoOS. Backed up and hash-verified 283
+files before reorganizing the 62.9 GB FAT32 drive. Moved 111 prior
+platform files to LEGACY; kept eight native binaries in root for
+compatibility and copied them into APPS, GAMES, LANG and UTILS. Added
+SYSTEM/LAYOUT.JSN and DOCS/README.TXT. No files deleted.
+Storage v1.3 implements bounded directory traversal and shell
+CD/PWD/LS/CAT/STAT/RUN with nested absolute/relative paths. FAT16 and
+FAT32 fragmented subdirectory tests, shell path tests, previous app
+regressions and media-reset tests pass. Root-only mutation remains
+experimental; Y is not authorized for experimental firmware writes.
+No flash performed.

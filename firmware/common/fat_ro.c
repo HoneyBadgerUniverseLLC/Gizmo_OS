@@ -108,6 +108,7 @@ static uint32_t cluster_lba(const fat_ro_t *fs, uint32_t c) {
 void fat_ro_root(const fat_ro_t *fs, fat_ro_dir_t *d) {
     memset(d,0,sizeof *d);
     d->cluster=fs->root_cluster;
+    d->fixed_root=fs->bits==16;
 }
 static bool short_name(const uint8_t *p, char *out) {
     unsigned n=0;
@@ -124,12 +125,19 @@ static bool short_name(const uint8_t *p, char *out) {
     out[n]=0;
     return n!=0;
 }
+fat_ro_result_t fat_ro_open_dir(const fat_ro_t *fs, const fat_ro_entry_t *e, fat_ro_dir_t *d) {
+    if (!fs->mounted || !(e->attr & 0x10) || !valid_cluster(fs,e->cluster))
+        return FAT_RO_FORMAT;
+    memset(d,0,sizeof *d);
+    d->cluster=e->cluster;
+    return FAT_RO_OK;
+}
 fat_ro_result_t fat_ro_next(fat_ro_t *fs, fat_ro_dir_t *d, fat_ro_entry_t *e) {
     if (!fs->mounted) return FAT_RO_FORMAT;
     if (d->ended) return FAT_RO_END;
     for (;;) {
         uint32_t lba;
-        if (fs->bits==16) {
+        if (d->fixed_root) {
             if (d->index>=fs->root_entries) break;
             lba=fs->root+d->index/16;
             d->offset=(d->index%16)*32;

@@ -125,11 +125,13 @@ static void refresh_mount(storage_service_t *svc)
         svc->mount_result = FAT_RO_IO;
         svc->mounted_generation = generation;
         svc->ls_valid = false;
+        svc->cwd_depth = 0;
         return;
     }
     if (svc->mounted && svc->mounted_generation == generation)
         return;
     svc->mounted_generation = generation;
+    svc->cwd_depth = 0;
     svc->reads_left = svc->read_limit ? svc->read_limit : STORAGE_MAX_SECTOR_READS;
     fat_ro_result_t result = fat_ro_mount(&svc->fs, sector_read, svc, sectors);
     svc->mount_result = result;
@@ -230,6 +232,117 @@ static uint8_t cmd_mount(storage_service_t *svc, writer_t *w)
     return mount_text(svc, w);
 }
 
+/* Resolve a bounded 8.3 path without mutating the current directory.
+ * Parent traversal uses the verified stack, never untrusted dot entries. */
+static fat_ro_result_t open_current(storage_service_t *svc,
+                                    const fat_ro_entry_t *stack, unsigned depth,
+                                    fat_ro_dir_t *dir)
+{
+    if (!depth) { fat_ro_root(&svc->fs, dir); return FAT_RO_OK; }
+    return fat_ro_open_dir(&svc->fs, &stack[depth-1], dir);
+}
+static uint8_t resolve_path(storage_service_t *svc, const char *path, bool directory,
+                            fat_ro_entry_t *stack, unsigned *depth, fat_ro_entry_t *entry)
+{
+    *depth = svc->cwd_depth;
+    memcpy(stack, svc->cwd, sizeof svc->cwd);
+    if (*path == '/') { *depth = 0; ++path; }
+    if (!*path) return directory ? STORAGE_OK : STORAGE_BAD_REQUEST;
+    while (*path)
+    {
+        uint8_t raw[STORAGE_NAME_MAX] = {0};
+        char name[STORAGE_NAME_MAX];
+        unsigned n=0;
+        while (*path && *path!='/')
+        {
+            if (n>=sizeof raw-1) return STORAGE_BAD_REQUEST;
+            raw[n++]=(uint8_t)*path++;
+        }
+        bool more = *path=='/';
+        if (more) ++path;
+        if (!n || (more && !*path)) return STORAGE_BAD_REQUEST;
+        if (!strcmp((char *)raw,".") || !strcmp((char *)raw,".."))
+        {
+            if (!directory && !more) return STORAGE_IS_DIR;
+            if (raw[1] && *depth) --*depth;
+            continue;
+        }
+        if (!parse_name(raw,name)) return STORAGE_BAD_REQUEST;
+        fat_ro_dir_t dir;
+        fat_ro_result_t r=open_current(svc,stack,*depth,&dir);
+        if (r!=FAT_RO_OK) return map_result(svc,r);
+        while ((r=fat_ro_next(&svc->fs,&dir,entry))==FAT_RO_OK)
+        {
+            unsigned j=0;
+            for (; name[j] && entry->name[j]; ++j)
+            {
+                unsigned a=(unsigned char)name[j], b=(unsigned char)entry->name[j];
+                if (a>='a' && a<='z') a-=32;
+                if (b>='a' && b<='z') b-=32;
+                if (a!=b) break;
+            }
+            if (!name[j] && !entry->name[j]) break;
+        }
+        if (r!=FAT_RO_OK) return r==FAT_RO_END ? STORAGE_NOT_FOUND : map_result(svc,r);
+        if (!directory && !more) return STORAGE_OK;
+        if (!(entry->attr&0x10)) return STORAGE_BAD_REQUEST;
+        if (*depth>=STORAGE_DIR_DEPTH) return STORAGE_RANGE;
+        r=fat_ro_open_dir(&svc->fs,entry,&dir);
+        if (r!=FAT_RO_OK) return map_result(svc,r);
+        stack[(*depth)++]=*entry;
+    }
+    return directory ? STORAGE_OK : STORAGE_BAD_REQUEST;
+}
+
+static bool get_path(const storage_service_t *svc, char *out)
+{
+    const uint8_t *p=svc->xram+STORAGE_REQ_ADDR+STORAGE_PATH_ADDR;
+    unsigned n=0;
+    for (;n<STORAGE_PATH_MAX;++n) {
+        out[n]=(char)p[n];
+        if (!p[n]) return n!=0;
+    }
+    return false;
+}
+static uint8_t cwd_text(storage_service_t *svc, writer_t *w)
+{
+    wstr(svc,w,"pwd: /");
+    for (unsigned n=0;n<svc->cwd_depth;++n) {
+        if(n) wput(svc,w,'/');
+        wstr(svc,w,svc->cwd[n].name);
+    }
+    wstr(svc,w,"\r\n");
+    return STORAGE_OK;
+}
+static uint8_t cmd_cd(storage_service_t *svc, writer_t *w)
+{
+    char path[STORAGE_PATH_MAX];
+    if (!get_path(svc,path)) return STORAGE_BAD_REQUEST;
+    uint8_t status=require_volume(svc);
+    if(status!=STORAGE_OK) return status;
+    fat_ro_entry_t stack[STORAGE_DIR_DEPTH], entry;
+    unsigned depth;
+    status=resolve_path(svc,path,true,stack,&depth,&entry);
+    if(status!=STORAGE_OK) return status;
+    memcpy(svc->cwd,stack,sizeof svc->cwd);
+    svc->cwd_depth=(uint8_t)depth;
+    svc->ls_valid=false;
+    return cwd_text(svc,w);
+}
+static uint8_t cmd_pwd(storage_service_t *svc, writer_t *w)
+{
+    uint8_t status=require_volume(svc);
+    return status==STORAGE_OK ? cwd_text(svc,w) : status;
+}
+static uint8_t find_requested(storage_service_t *svc, const char *name, bool extended,
+                              fat_ro_entry_t *entry)
+{
+    if (!extended) return map_result(svc,fat_ro_find(&svc->fs,name,entry));
+    fat_ro_entry_t stack[STORAGE_DIR_DEPTH];
+    unsigned depth;
+    return resolve_path(svc,name,false,stack,&depth,entry);
+}
+
 static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
 {
     uint8_t status = require_volume(svc);
@@ -242,7 +355,8 @@ static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
     fat_ro_entry_t entry;
     if (!svc->ls_valid || index < svc->ls_next)
     {
-        fat_ro_root(&svc->fs, &svc->ls_dir);
+        fat_ro_result_t opened=open_current(svc,svc->cwd,svc->cwd_depth,&svc->ls_dir);
+        if(opened!=FAT_RO_OK) return map_result(svc,opened);
         svc->ls_next = 0;
         svc->ls_valid = true;
     }
@@ -289,19 +403,18 @@ static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
     return STORAGE_OK;
 }
 
-static uint8_t cmd_stat(storage_service_t *svc, writer_t *w)
+static uint8_t cmd_stat(storage_service_t *svc, writer_t *w, bool extended)
 {
-    char name[STORAGE_NAME_MAX];
-    if (!valid_name(svc, name))
+    char name[STORAGE_PATH_MAX];
+    if (!(extended ? get_path(svc,name) : valid_name(svc,name)))
         return STORAGE_BAD_REQUEST;
     uint8_t status = require_volume(svc);
     if (status != STORAGE_OK)
         return status;
 
     fat_ro_entry_t entry;
-    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
-    if (result != FAT_RO_OK)
-        return map_result(svc, result);
+    status=find_requested(svc,name,extended,&entry);
+    if (status!=STORAGE_OK) return status;
 
     wstr(svc, w, name);
     wstr(svc, w, ": ");
@@ -317,19 +430,19 @@ static uint8_t cmd_stat(storage_service_t *svc, writer_t *w)
     return STORAGE_OK;
 }
 
-static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
+static uint8_t cmd_cat(storage_service_t *svc, writer_t *w, bool extended)
 {
-    char name[STORAGE_NAME_MAX];
-    if (!valid_name(svc, name))
+    char name[STORAGE_PATH_MAX];
+    if (!(extended ? get_path(svc,name) : valid_name(svc,name)))
         return STORAGE_BAD_REQUEST;
     uint8_t status = require_volume(svc);
     if (status != STORAGE_OK)
         return status;
 
     fat_ro_entry_t entry;
-    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
-    if (result != FAT_RO_OK)
-        return map_result(svc, result);
+    status=find_requested(svc,name,extended,&entry);
+    if (status!=STORAGE_OK) return status;
+    fat_ro_result_t result;
     if (entry.attr & 0x10)
         return STORAGE_IS_DIR;
     if (entry.attr & 0x08)
@@ -394,19 +507,19 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
 /* Raw read for loaders: same request layout as CAT (name at +0, u32 offset
  * at +13) but the bytes are copied verbatim, because escaping would corrupt
  * a binary image. */
-static uint8_t cmd_read(storage_service_t *svc, writer_t *w)
+static uint8_t cmd_read(storage_service_t *svc, writer_t *w, bool extended)
 {
-    char name[STORAGE_NAME_MAX];
-    if (!valid_name(svc, name))
+    char name[STORAGE_PATH_MAX];
+    if (!(extended ? get_path(svc,name) : valid_name(svc,name)))
         return STORAGE_BAD_REQUEST;
     uint8_t status = require_volume(svc);
     if (status != STORAGE_OK)
         return status;
 
     fat_ro_entry_t entry;
-    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
-    if (result != FAT_RO_OK)
-        return map_result(svc, result);
+    status=find_requested(svc,name,extended,&entry);
+    if (status!=STORAGE_OK) return status;
+    fat_ro_result_t result;
     if (entry.attr & 0x10)
         return STORAGE_IS_DIR;
     if (entry.attr & 0x08)
@@ -483,6 +596,7 @@ static uint8_t require_rw(storage_service_t *svc)
     if (!svc->mounted)
         return map_result(svc, svc->mount_result);
     uint32_t generation = media_generation(svc);
+    if (svc->cwd_depth) return STORAGE_UNSUPPORTED;
     if (svc->rw_ready && svc->rw_generation == generation)
         return STORAGE_OK;
     svc->rw_generation = generation;
@@ -592,9 +706,14 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
     case STORAGE_CMD_INFO: status = cmd_info(svc, &writer); break;
     case STORAGE_CMD_MOUNT: status = cmd_mount(svc, &writer); break;
     case STORAGE_CMD_LS: status = cmd_ls(svc, &writer); break;
-    case STORAGE_CMD_CAT: status = cmd_cat(svc, &writer); break;
-    case STORAGE_CMD_STAT: status = cmd_stat(svc, &writer); break;
-    case STORAGE_CMD_READ: status = cmd_read(svc, &writer); break;
+    case STORAGE_CMD_CAT: status = cmd_cat(svc, &writer, false); break;
+    case STORAGE_CMD_STAT: status = cmd_stat(svc, &writer, false); break;
+    case STORAGE_CMD_CD: status=cmd_cd(svc,&writer); break;
+    case STORAGE_CMD_PWD: status=cmd_pwd(svc,&writer); break;
+    case STORAGE_CMD_PATH_STAT: status=cmd_stat(svc,&writer,true); break;
+    case STORAGE_CMD_PATH_CAT: status=cmd_cat(svc,&writer,true); break;
+    case STORAGE_CMD_PATH_READ: status=cmd_read(svc,&writer,true); break;
+    case STORAGE_CMD_READ: status = cmd_read(svc, &writer, false); break;
 #ifdef GIZMO_STORAGE_WRITE
     case STORAGE_CMD_WRITE: status = cmd_write(svc, &writer); break;
     case STORAGE_CMD_DELETE: status = cmd_delete(svc, &writer); break;
@@ -613,7 +732,8 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
      * header-only payload for the same reason: the kernel stops on status. */
     if (status != STORAGE_OK && command != STORAGE_CMD_INFO &&
         command != STORAGE_CMD_MOUNT && command != STORAGE_CMD_CAT &&
-        command != STORAGE_CMD_READ)
+        command != STORAGE_CMD_READ && command != STORAGE_CMD_PATH_CAT &&
+        command != STORAGE_CMD_PATH_READ)
         writer.len = 0;
     if (writer.len > STORAGE_PAYLOAD_MAX)
         writer.len = STORAGE_PAYLOAD_MAX;

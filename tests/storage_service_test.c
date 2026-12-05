@@ -152,7 +152,7 @@ static void test_info(void)
 {
     init_service();
     assert(run(STORAGE_CMD_INFO) == STORAGE_OK);
-    assert(payload_is("GizmoOS storage v1.2: 5000 sectors, FAT16, mounted read-only\r\n"));
+    assert(payload_is("GizmoOS storage v1.3: 5000 sectors, FAT16, mounted read-only\r\n"));
     assert(service.mounted);
     printf("PASS info mounts a FAT16 volume\n");
 }
@@ -302,7 +302,7 @@ static void test_media_states(void)
     init_service();
     disk.present = false;
     assert(run(STORAGE_CMD_INFO) == STORAGE_NO_MEDIA);
-    assert(payload_is("GizmoOS storage v1.2: no USB media\r\n"));
+    assert(payload_is("GizmoOS storage v1.3: no USB media\r\n"));
     assert(run(STORAGE_CMD_LS) == STORAGE_NO_MEDIA);
 
     disk.present = true;

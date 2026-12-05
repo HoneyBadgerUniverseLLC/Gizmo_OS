@@ -153,6 +153,49 @@ def test_run_limits():
     print("PASS: empty, exact 57088-byte and oversized loader cases")
 
 
+def test_paths():
+    from storage_model import FAT_LBA, ROOT_LBA, DATA_LBA, _entry, _w16
+    app = b"\x60"
+    disk = make_volume(app=app)
+    root = ROOT_LBA * 512
+    sub = (DATA_LBA + 2) * 512
+    nest = (DATA_LBA + 98) * 512
+    disk[root+192:root+224] = bytes(32)
+    disk[sub:sub+512] = bytes(512)
+    _entry(disk, sub, "APP     BIN", 0x20, 9, len(app))
+    _entry(disk, sub+32, "NEST       ", 0x10, 100, 0)
+    _w16(disk, FAT_LBA*512 + 200, 0xffff)
+    _w16(disk, FAT_LBA*512 + 202, 0xffff)
+    _entry(disk, nest, "NOTE    TXT", 0x20, 101, 2)
+    disk[(DATA_LBA+99)*512:(DATA_LBA+99)*512+2] = b"Hi"
+    st = StorageModel(disk)
+    try:
+        s=Session(st)
+        c=s.command
+        c(b"cd /SUBDIR\r", b"pwd: /SUBDIR\r\n")
+        c(b"ls\r", b"APP.BIN      1 F\r\nNEST         dir\r\n")
+        c(b"run APP.BIN\r", b"\r\n")
+        c(b"cd nest\r", b"pwd: /SUBDIR/NEST\r\n")
+        c(b"cat NOTE.TXT\r", b"Hi")
+        c(b"cat /SUBDIR/NEST/NOTE.TXT\r", b"Hi")
+        c(b"stat ../APP.BIN\r", b"../APP.BIN: 1 bytes, file, attr 20\r\n")
+        c(b"run /SUBDIR/APP.BIN\r", b"\r\n")
+        c(b"cd /SUBDIR/MISSING\r", b"cd /SUBDIR/MISSING: not found\r\n")
+        c(b"pwd\r", b"pwd: /SUBDIR/NEST\r\n")
+        c(b"cd ..\r", b"pwd: /SUBDIR\r\n")
+        c(b"cd /\r", b"pwd: /\r\n")
+        c(b"cd /SUBDIR\r", b"pwd: /SUBDIR\r\n")
+        st.set_present(False)
+        c(b"pwd\r", b"pwd: no USB media\r\n")
+        st.set_present(True)
+        c(b"pwd\r", b"pwd: /\r\n")
+        c(b"cd /SUBDIR\r", b"pwd: /SUBDIR\r\n")
+        c(b"mount\r", b"GizmoOS storage v1.3: 5000 sectors, FAT16, mounted read-only\r\n")
+        c(b"pwd\r", b"pwd: /\r\n")
+        print("PASS: nested cd, ls, cat, stat, run, absolute/relative paths, failed cd and media reset")
+    finally:
+        st.close()
+
 def main():
     storage = StorageModel(make_volume())
     machine = Machine()
@@ -177,7 +220,7 @@ def main():
 
     help_text = (b"help  version  about  sysinfo  echo [text]  clear\r\n"
                  b"ascii  calc HH+HH  nim\r\n"
-                 b"ls  cat NAME  stat NAME  mount  df  pwd\r\n"
+                 b"ls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\n"
                  b"run NAME  apps  pkg list\r\n"
                  b"write NAME text  del NAME  ren OLD NEW\r\n")
     command(b"help\r", help_text)
@@ -188,7 +231,7 @@ def main():
                b"CTRL.BIN     12 F\r\n"
                b"ONE.TXT      1 F\r\n")
     command(b"ls\r", listing)
-    command(b"ls extra\r", b"ls: no arguments; root directory only.\r\n")
+    command(b"ls extra\r", b"ls: no arguments; current directory.\r\n")
 
     command(b"stat HELLO.TXT\r", b"HELLO.TXT: 700 bytes, file, attr 20\r\n")
     command(b"stat hello.txt\r", b"hello.txt: 700 bytes, file, attr 20\r\n")
@@ -203,7 +246,7 @@ def main():
     command(b"cat SUBDIR\r", b"cat SUBDIR: is a directory; use ls\r\n")
     command(b"cat BADNAME.TXTX\r", b"cat BADNAME.TXTX: invalid 8.3 name\r\n")
 
-    info = b"GizmoOS storage v1.2: 5000 sectors, FAT16, mounted read-only\r\n"
+    info = b"GizmoOS storage v1.3: 5000 sectors, FAT16, mounted read-only\r\n"
     command(b"df\r", info)
     command(b"mount\r", info)
     command(b"pwd\r", b"pwd: /\r\n")
@@ -224,7 +267,7 @@ def main():
     # Removing the medium is reported, not guessed.
     storage.set_present(False)
     command(b"ls\r", b"ls: no USB media\r\n")
-    command(b"df\r", b"GizmoOS storage v1.2: no USB media\r\n")
+    command(b"df\r", b"GizmoOS storage v1.3: no USB media\r\n")
 
     # A build without the service reports honestly rather than hanging.
     machine.ria.storage = None
@@ -234,6 +277,7 @@ def main():
     test_writable_session()
     test_run_session()
     test_run_limits()
+    test_paths()
     print("PASS: native storage transcript: ls, stat, cat, df, mount, pwd, "
           "write/del/ren on a writable model, busy polling and media removal")
 

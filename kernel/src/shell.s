@@ -56,6 +56,11 @@
 .set svc_delete, 7
 .set svc_rename, 8
 .set svc_read, 9
+.set svc_cd, 10
+.set svc_pwd, 11
+.set svc_path_stat, 12
+.set svc_path_cat, 13
+.set svc_path_read, 14
 
 .macro PRINT msg
     ldx #<\msg
@@ -192,6 +197,17 @@ not_df:
     bcc not_pwd
     jmp pwd_command
 not_pwd:
+    MATCH cmd_cd
+    bcc not_cd_bare
+    PRINT cd_usage_text
+    jmp prompt
+not_cd_bare:
+    ldx #<cd_prefix
+    ldy #>cd_prefix
+    jsr match_prefix
+    bcc not_cd
+    jmp cd_command
+not_cd:
     MATCH cmd_cat
     bcc not_cat_bare
     PRINT cat_usage_text
@@ -389,7 +405,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -680,6 +696,36 @@ sn_bad:
     clc
     rts
 
+; Copy one path token to the extended request area. Reject trailing arguments.
+stor_path:
+    lda #32
+    jsr req_at
+    ldx #0
+path_loop:
+    lda line,y
+    beq path_end
+    cmp #32
+    beq path_spaces
+    cpx #63
+    bcs sn_bad
+    sta rw0_data
+    inx
+    iny
+    bra path_loop
+path_spaces:
+    iny
+    lda line,y
+    cmp #32
+    beq path_spaces
+    bne sn_bad
+path_end:
+    cpx #0
+    beq sn_bad
+    lda #0
+    sta rw0_data
+    sec
+    rts
+
 ; A = command. Queue it and wait for the result; returns A = status.
 stor_cmd:
     sta stor_ctl
@@ -836,12 +882,20 @@ info_run:
     jsr stor_payload
     jmp prompt
 
+cd_command:
+    jsr stor_path
+    bcc pwd_bad
+    lda #svc_cd
+    bra pwd_run
+pwd_bad:
+    jmp bad_name
 pwd_command:
-    lda #svc_info
+    lda #svc_pwd
+pwd_run:
     jsr stor_cmd
     cmp #stor_ok
     bne pwd_error
-    PRINT pwd_text
+    jsr stor_payload
     jmp prompt
 pwd_error:
     jsr stor_report
@@ -850,7 +904,7 @@ pwd_error:
 ; Copy the file named after "cat " in bounded chunks until the service
 ; reports end of data. Control bytes arrive already escaped.
 cat_command:
-    jsr stor_name
+    jsr stor_path
     bcs cat_name_ok
     jmp bad_name
 cat_name_ok:
@@ -874,7 +928,7 @@ cat_next:
     sta rw0_data
     lda cat_off+3
     sta rw0_data
-    lda #svc_cat
+    lda #svc_path_cat
     jsr stor_cmd
     cmp #stor_end
     beq cat_done
@@ -919,11 +973,11 @@ cat_error:
     jmp prompt
 
 stat_command:
-    jsr stor_name
+    jsr stor_path
     bcs stat_name_ok
     jmp bad_name
 stat_name_ok:
-    lda #svc_stat
+    lda #svc_path_stat
     jsr stor_cmd
     cmp #stor_ok
     bne stat_error
@@ -968,6 +1022,9 @@ cmd_ren: .asciz "ren"
 cmd_mount: .asciz "mount"
 cmd_df: .asciz "df"
 cmd_pwd: .asciz "pwd"
+cmd_cd: .asciz "cd"
+cd_prefix: .asciz "cd "
+cd_usage_text: .asciz "cd: usage: cd <8.3 path>\r\n"
 cat_prefix: .asciz "cat "
 run_prefix: .asciz "run "
 write_prefix: .asciz "write "
@@ -978,7 +1035,7 @@ ls_prefix: .asciz "ls "
 colon_text: .asciz ": "
 pwd_text: .asciz "pwd: /\r\n"
 bad_name_text: .asciz ": invalid 8.3 name\r\n"
-ls_usage_text: .asciz "ls: no arguments; root directory only.\r\n"
+ls_usage_text: .asciz "ls: no arguments; current directory.\r\n"
 cat_usage_text: .asciz "cat: usage: cat <8.3 name>\r\n"
 write_usage_text: .asciz "write: usage: write <8.3 name> <text>\r\n"
 run_usage_text: .asciz "run: usage: run <8.3 name>\r\n"
@@ -1226,7 +1283,7 @@ pkg_header: .asciz "Starter package inventory (USB root)\r\n"
 
 
 run_command:
-    jsr stor_name
+    jsr stor_path
     bcs run_named
     jmp bad_name
 run_named:
@@ -1252,7 +1309,7 @@ run_chunk:
     sta rw0_data
     lda cat_off+3
     sta rw0_data
-    lda #svc_read
+    lda #svc_path_read
     jsr stor_cmd
     cmp #stor_end
     beq run_start

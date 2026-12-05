@@ -1,13 +1,12 @@
 # Native storage
 
 GizmoOS accesses storage through the independent RIA firmware, not the
-stock RP6502 operating environment. The path is read-only in this
-milestone: there is no write callback anywhere between the FAT reader and
-the USB transport.
+stock RP6502 operating environment. The normal candidate is read-only. A separate experimental build enables
+a write callback; it is not qualified for use on Y.
 
 ## Layers
 
-1. `firmware/common/fat_ro.c` — portable FAT16/FAT32 root reader. It takes
+1. `firmware/common/fat_ro.c` — portable FAT16/FAT32 directory reader. It takes
    a sector-read callback and the medium's sector count; it lists root
    entries and reads fragmented 8.3 files. No write interface exists.
 2. `firmware/ria/usb_host/storage_host.c` — TinyUSB host-mode read of LUN 0
@@ -98,9 +97,9 @@ new state.
 
 ## Limitations
 
-No writes, directory traversal, long names, FAT12, GPT or extended
+The read-only candidate has no writes. No long names, FAT12, GPT or extended
 partitions, non-512-byte sectors, seek handles or filesystem repair. One
-medium and one LUN. Listings are root-only.
+medium and one LUN. Storage v1.3 supports read-only directory traversal.
 
 Physical status: the read-only path is qualified on the owner's machine
 against a real 4 GB FAT32 drive — enumeration, mount, `ls`, `stat` on files
@@ -109,7 +108,7 @@ and directories, and `cat` of a real file, with a missing name reported as
 reported stall. Removal/reinsertion was not separately reported for that
 build, and hub variants, other media and sustained operation are untested.
 
-## Write path (experimental build, never flashed)
+## Write path (experimental build, not qualified)
 
 Writes exist end to end in a separate build and in no other:
 
@@ -118,7 +117,7 @@ Writes exist end to end in a separate build and in no other:
 | MSC `tuh_msc_write10`, single bounded sector | Host-tested with direction, generation, residue, timeout and removal cases |
 | Service `WRITE`/`DELETE`/`RENAME` commands | Host-tested over a real FAT16 volume, including injected write failures |
 | Shell `write NAME text`, `del NAME`, `ren OLD NEW` | Exercised in the 65C02 model against a writable volume |
-| Physical media write | **Never performed** |
+| Physical media write | First attempt failed with I/O status; 44 root-file hashes unchanged, filesystem verification passed. Corrected allocation build not installed or physically tested. |
 
 Build it with `GIZMO_STORAGE_WRITE=ON` (`firmware/build.sh` does this
 automatically as `build/firmware-rp2350-ria-storage-write/`). In every other
@@ -149,9 +148,8 @@ cluster.
 ## Write layer design
 
 `firmware/common/fat_rw.c` adds `create`, `delete` and `rename` for regular
-files in the root directory. It is deliberately not connected to the MSC
-transport, which has no write command, so the device stays read-only until
-that exists and is qualified separately.
+files in the root directory. The separate experimental build connects to the MSC write transport.
+The normal firmware has no write callback. Mutation remains root-only.
 
 Policy:
 
@@ -256,3 +254,30 @@ run.
 8. Physical storage support is not claimed until an authorized trial
    records these results. This procedure does not qualify hubs, removal
    timing, sustained reads or writes.
+
+## Storage v1.3: directories and paths
+
+Y is the dedicated GizmoOS media. Use the organized APPS, GAMES, LANG,
+UTILS, SYSTEM, PROGRAMS, DATA, DOCS and PACKAGES directories. LEGACY
+contains earlier-platform examples and assets, not native packages.
+The root executable copies remain for earlier firmware and the starter
+menu/inventory; they must not be removed before hardware qualification
+and menu migration.
+
+Commands: `cd DIR`, `cd ..`, `cd /`, `pwd`, `ls`,
+`run /LANG/EHBASIC.BIN`, `cat /DOCS/README.TXT`, and `stat PATH`.
+Paths use case-insensitive 8.3 components, slash separators, up to four
+directory levels and 63 bytes including separators (the shell line
+limit is 63 including the command). A failed CD leaves cwd unchanged.
+MOUNT and media removal/replacement reset cwd to root. LS lists cwd.
+New path requests use XRAM request offset +32, NUL terminated in 64 bytes;
+file offsets remain at +13. Opcodes 10=CD, 11=PWD, 12=PATH_STAT,
+13=PATH_CAT, 14=PATH_READ. Old STAT/CAT/READ opcodes remain root-only.
+The experimental writer refuses operations outside root; no directory
+creation or mutation is exposed. The app menu still assumes root, so
+return to root before using it.
+
+Host tests cover FAT16/FAT32 fragmented subdirectories, nested shell
+navigation, relative and absolute paths, execution from a directory,
+failed CD preserving cwd, and reset after remount or media change.
+Hardware qualification is pending.

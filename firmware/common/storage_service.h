@@ -39,13 +39,16 @@
 #define STORAGE_RESP_ADDR 0xF100u
 #define STORAGE_BLOCK_SIZE 256u
 #define STORAGE_NAME_MAX 13u
+#define STORAGE_PATH_ADDR 32u
+#define STORAGE_PATH_MAX 64u
+#define STORAGE_DIR_DEPTH 4u
 #define STORAGE_PAYLOAD_MAX (STORAGE_BLOCK_SIZE - 1)
 #define STORAGE_CAT_HEADER 3u
 #define STORAGE_READ_HEADER 2u /* u16 bytes consumed, then raw payload */
 #define STORAGE_MAX_ENTRIES 512u
 #define STORAGE_MAX_SECTOR_READS 256u
 #define STORAGE_VERSION_MAJOR 1u
-#define STORAGE_VERSION_MINOR 2u
+#define STORAGE_VERSION_MINOR 3u
 
 typedef enum {
     STORAGE_OK = 0,
@@ -72,7 +75,9 @@ typedef enum {
     STORAGE_CMD_WRITE = 6,  /* create a file from inline data */
     STORAGE_CMD_DELETE = 7,
     STORAGE_CMD_RENAME = 8,
-    STORAGE_CMD_READ = 9   /* raw bytes, no escaping: application loading */
+    STORAGE_CMD_READ = 9,   /* raw bytes, no escaping: application loading */
+    STORAGE_CMD_CD = 10, STORAGE_CMD_PWD = 11,
+    STORAGE_CMD_PATH_STAT = 12, STORAGE_CMD_PATH_CAT = 13, STORAGE_CMD_PATH_READ = 14
 } storage_command_t;
 
 /* Inline payload for WRITE: name at +0, u16 length at +13, data at +15. */
@@ -112,6 +117,8 @@ typedef struct {
     fat_ro_dir_t ls_dir;
     uint16_t ls_next;
     bool ls_valid;
+    uint8_t cwd_depth;
+    fat_ro_entry_t cwd[STORAGE_DIR_DEPTH];
 
 #ifdef GIZMO_STORAGE_WRITE
     /* Write state is only present in write-enabled builds, so the read-only

@@ -31,8 +31,8 @@ static bool read_sector(void *ctx,uint32_t lba,uint8_t *p) {
         else { w16(p+17,32); w16(p+19,d->bad_size?65000:d->total); w16(p+22,20); }
         sig(p);
     } else if(lba==d->fat) {
-        if(d->fat32) { w32(p+8,7); w32(p+12,d->bad_chain?0x0ffffff7:5); w32(p+20,0x0fffffff); w32(p+28,0x0fffffff); }
-        else { w16(p+6,d->bad_chain?0xfff7:5); w16(p+10,0xffff); }
+        if(d->fat32) { w32(p+8,7); w32(p+12,d->bad_chain?0x0ffffff7:5); w32(p+20,0x0fffffff); w32(p+24,9); w32(p+28,0x0fffffff); w32(p+36,0x0fffffff); }
+        else { w16(p+6,d->bad_chain?0xfff7:5); w16(p+10,0xffff); w16(p+12,9); w16(p+18,0xffff); }
     } else if(lba==d->root) {
         memset(p,0xe5,512);
         if(!d->fat32) memset(p,0,512);
@@ -43,6 +43,12 @@ static bool read_sector(void *ctx,uint32_t lba,uint8_t *p) {
         if(!d->fat32) entry(p+128,"SUBDIR     ",0x10,6,0);
     } else if(d->fat32 && lba==d->data+5) {
         entry(p,"SUBDIR     ",0x10,6,0);
+    } else if(lba==d->data+4) {
+        memset(p,0xe5,512);
+        entry(p,".          ",0x10,6,0);
+        entry(p+32,"..         ",0x10,d->fat32?2:0,0);
+    } else if(lba==d->data+7) {
+        entry(p,"INNER   TXT",0x20,3,700);
     } else if(lba==d->data+1 || lba==d->data+3) {
         if(d->fail_data && lba==d->data+3) return false;
         memset(p,lba==d->data+1?'A':'B',512);
@@ -60,6 +66,10 @@ static void test(bool fat32,bool mbr) {
     assert(fat_ro_next(&fs,&it,&e)==FAT_RO_OK && !strcmp(e.name,"SUBDIR"));
     assert(fat_ro_read(&fs,&e,0,bytes,1,&n)==FAT_RO_UNSUPPORTED);
     assert(fat_ro_next(&fs,&it,&e)==FAT_RO_END);
+    assert(fat_ro_next(&fs,&it,&e)==FAT_RO_END);
+    assert(fat_ro_open_dir(&fs,&e,&it)==FAT_RO_OK);
+    assert(fat_ro_next(&fs,&it,&e)==FAT_RO_OK && !strcmp(e.name,"INNER.TXT"));
+    assert(fat_ro_read(&fs,&e,0,bytes,1,&n)==FAT_RO_OK && n==1 && bytes[0]=='A');
     assert(fat_ro_next(&fs,&it,&e)==FAT_RO_END);
     assert(fat_ro_find(&fs,"hello.txt",&e)==FAT_RO_OK);
     assert(fat_ro_read(&fs,&e,0,bytes,sizeof bytes,&n)==FAT_RO_OK && n==700);
