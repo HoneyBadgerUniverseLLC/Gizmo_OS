@@ -49,6 +49,7 @@ typedef struct {
     bool bus_high_z;      /* All bus lines high impedance. */
     bool memory_loaded;   /* Kernel image written and verified. */
     bool vector_set;      /* Reset vector programmed. */
+    bool action_active;   /* Bootstrap loop owns the window: serve raw, no publish. */
     uint16_t reset_vector;
     uint16_t phi2_khz;
 
@@ -72,6 +73,14 @@ void ria_core_bus_ready(ria_core_t *core);
 /* Register window access, the same path the PIO read/write machines use. */
 uint8_t ria_core_reg_read(ria_core_t *core, uint8_t reg);
 void ria_core_reg_write(ria_core_t *core, uint8_t reg, uint8_t value);
+
+/* Hardware read-serve path. The PIO/DMA serves the raw register byte; the
+ * host publishes the computed registers (READY, RX, RW, XSTACK, IRQ) only
+ * when the bootstrap loop is not active, and applies read side effects
+ * separately after serving. */
+void ria_core_publish(ria_core_t *core, uint8_t reg);
+uint8_t ria_core_reg_serve(ria_core_t *core, uint8_t reg);
+void ria_core_reg_effect(ria_core_t *core, uint8_t reg);
 
 /* Console FIFO maintenance. */
 bool ria_core_tx_empty(const ria_core_t *core);

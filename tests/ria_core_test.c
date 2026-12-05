@@ -164,6 +164,36 @@ static void test_verify_rejects_mismatch(void)
     printf("PASS test_verify_rejects_mismatch\n");
 }
 
+static void test_serve_effect_split(void)
+{
+    ria_core_t core;
+    ria_core_init(&core, xram);
+
+    /* RX: serve returns the byte without popping; effect pops. */
+    assert(ria_core_rx_push(&core, 'A'));
+    assert(ria_core_rx_push(&core, 'B'));
+    assert(ria_core_reg_serve(&core, 0x02) == 'A');
+    assert(core.rx_count == 2); /* not popped yet */
+    ria_core_reg_effect(&core, 0x02);
+    assert(core.rx_count == 1);
+    assert(ria_core_reg_serve(&core, 0x02) == 'B');
+
+    /* READY: serve publishes the live flags. */
+    assert(ria_core_reg_serve(&core, 0x00) == (RIA_TX_READY | RIA_RX_READY));
+    ria_core_reg_effect(&core, 0x02); /* drain */
+    assert(ria_core_reg_serve(&core, 0x00) == RIA_TX_READY);
+
+    /* Action mode serves raw register bytes untouched by publishing. */
+    core.action_active = true;
+    core.regs[0x10] = 0xA9;
+    core.irq_pending = RIA_IRQ_SIGINT;
+    assert(ria_core_reg_serve(&core, 0x10) == 0xA9);
+    ria_core_reg_effect(&core, 0x10);
+    assert(core.irq_pending == RIA_IRQ_SIGINT); /* no ack while active */
+
+    printf("PASS test_serve_effect_split\n");
+}
+
 int main(void)
 {
     test_initial_safe_state();
@@ -171,6 +201,7 @@ int main(void)
     test_fifo_bounds();
     test_memory_load_and_release();
     test_verify_rejects_mismatch();
+    test_serve_effect_split();
     puts("RIA core tests passed");
     return 0;
 }

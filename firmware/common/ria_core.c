@@ -58,9 +58,13 @@ bool ria_core_rx_push(ria_core_t *core, uint8_t byte)
     return true;
 }
 
-uint8_t ria_core_reg_read(ria_core_t *core, uint8_t reg)
+void ria_core_publish(ria_core_t *core, uint8_t reg)
 {
     reg &= 0x1F;
+    /* During the bootstrap loop the window holds loop code, not register
+     * state, so nothing is republished and the loop bytes stay intact. */
+    if (core->action_active)
+        return;
     switch (reg)
     {
     case 0x00: /* READY */
@@ -70,47 +74,73 @@ uint8_t ria_core_reg_read(ria_core_t *core, uint8_t reg)
             flags |= RIA_TX_READY;
         if (core->rx_count)
             flags |= RIA_RX_READY;
-        return flags;
+        core->regs[0x00] = flags;
+        return;
     }
     case 0x02: /* RX */
+        core->regs[0x02] = core->rx_count ? core->rx_fifo[core->rx_head] : 0;
+        return;
+    case 0x04: /* RW0 */
+        core->regs[0x04] = core->xram[rw_addr(core, 0x06)];
+        return;
+    case 0x08: /* RW1 */
+        core->regs[0x08] = core->xram[rw_addr(core, 0x0A)];
+        return;
+    case 0x0C: /* XSTACK */
+        core->regs[0x0C] = core->xstack[core->xstack_ptr];
+        return;
+    case 0x10: /* IRQ */
+        core->regs[0x10] = core->irq_pending;
+        return;
+    default:
+        return;
+    }
+}
+
+uint8_t ria_core_reg_serve(ria_core_t *core, uint8_t reg)
+{
+    reg &= 0x1F;
+    ria_core_publish(core, reg);
+    return core->regs[reg];
+}
+
+void ria_core_reg_effect(ria_core_t *core, uint8_t reg)
+{
+    reg &= 0x1F;
+    if (core->action_active)
+        return;
+    switch (reg)
     {
-        uint8_t value = 0;
+    case 0x02: /* RX: pop after serving */
         if (core->rx_count)
         {
-            value = core->rx_fifo[core->rx_head];
             core->rx_head = (core->rx_head + 1) % RIA_RX_FIFO;
             core->rx_count--;
         }
-        return value;
-    }
-    case 0x04: /* RW0 data */
-    {
-        uint8_t value = core->xram[rw_addr(core, 0x06)];
+        return;
+    case 0x04: /* RW0: advance */
         rw_advance(core, 0x06, 0x05);
-        return value;
-    }
-    case 0x08: /* RW1 data */
-    {
-        uint8_t value = core->xram[rw_addr(core, 0x0A)];
+        return;
+    case 0x08: /* RW1: advance */
         rw_advance(core, 0x0A, 0x09);
-        return value;
-    }
-    case 0x0C: /* XSTACK pop */
-    {
-        uint8_t value = core->xstack[core->xstack_ptr];
+        return;
+    case 0x0C: /* XSTACK: pop */
         if (core->xstack_ptr < RIA_XSTACK_SIZE)
             core->xstack_ptr++;
-        return value;
-    }
-    case 0x10: /* IRQ: read acknowledges pending flags */
-    {
-        uint8_t value = core->irq_pending;
+        return;
+    case 0x10: /* IRQ: read acknowledges */
         core->irq_pending = 0;
-        return value;
-    }
+        return;
     default:
-        return core->regs[reg];
+        return;
     }
+}
+
+uint8_t ria_core_reg_read(ria_core_t *core, uint8_t reg)
+{
+    uint8_t value = ria_core_reg_serve(core, reg);
+    ria_core_reg_effect(core, reg);
+    return value;
 }
 
 void ria_core_reg_write(ria_core_t *core, uint8_t reg, uint8_t value)
@@ -137,6 +167,7 @@ void ria_core_reg_write(ria_core_t *core, uint8_t reg, uint8_t value)
             core->xstack[--core->xstack_ptr] = value;
         return;
     case 0x10: /* IRQ: enable mask also acknowledges the enabled sources */
+        core->regs[0x10] = value;
         core->irq_enabled = value;
         core->irq_pending &= ~value;
         return;
