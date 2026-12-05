@@ -720,3 +720,36 @@ transcript, `tests/native_host.sh`, `tests/busmodel.sh` and
 `firmware/build.sh`. Candidate
 `30ae2476626fe76faddf225c5cfa5cb50a0c371c0dd3cf1ace33f0359dd00bc0`;
 not yet flashed.
+
+## Read-only storage qualified on hardware — December 5, 2026
+
+After flashing storage v1.1, the owner ran the acceptance set and reported
+"all good". Combined with the explicit reports collected during the trial,
+the following are now qualified on the physical RP6502 with a real 4 GB
+FAT32 drive:
+
+- USB mass-storage enumeration on the RIA host port, alongside a keyboard
+  on the same port (owner-confirmed; no keyboard stalls were reported
+  during reads),
+- FAT32 mount: `GizmoOS storage v1.0: 7825400 sectors, FAT32, mounted
+  read-only`,
+- root listing: `ls` returned the directory and the prompt,
+- `stat` on regular files,
+- `stat` on a directory (after the v1.1 directory-scan fix),
+- `cat` on a real file, and `cat` on a missing name reporting `not found`
+  rather than a read error,
+- the previously separate cases: a bare `cat` prints usage, and `cat` on a
+  directory is refused.
+
+Evidence quality: the mount and `ls` results were transcribed; the rest are
+owner-reported without per-command text. There is no captured terminal
+transcript because this build exposes no USB serial console. That is a
+recording limitation, not an open defect.
+
+Still unqualified: drive removal and reinsertion were not separately
+reported for this build; subdirectories, long names, FAT12, writes, seek
+handles and sustained operation are not implemented or not exercised.
+
+The device runs v1.1 (`214feabf…`). The source tree is one message ahead at
+v1.2 (`30ae2476…`), which changes only `cat`-on-directory wording; the
+device is functionally complete for the read-only milestone.

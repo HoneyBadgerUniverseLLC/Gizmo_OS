@@ -100,10 +100,14 @@ new state.
 
 No writes, directory traversal, long names, FAT12, GPT or extended
 partitions, non-512-byte sectors, seek handles or filesystem repair. One
-medium and one LUN. Listings are root-only. The read budget can make a
-large, badly fragmented directory look like an I/O error rather than
-stalling the CPU. No physical USB storage, hub, removal or keyboard
-coexistence test has been performed yet.
+medium and one LUN. Listings are root-only.
+
+Physical status: the read-only path is qualified on the owner's machine
+against a real 4 GB FAT32 drive — enumeration, mount, `ls`, `stat` on files
+and directories, and `cat` of a real file, with a missing name reported as
+`not found`. Keyboard and mass storage share the RIA host port without a
+reported stall. Removal/reinsertion was not separately reported for that
+build, and hub variants, other media and sustained operation are untested.
 
 ## Tests
 

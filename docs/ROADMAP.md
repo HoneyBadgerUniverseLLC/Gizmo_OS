@@ -9,7 +9,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 | Independent VGA renderer and console transport | Physical display and paired console output confirmed |
 | Native command shell | Physical USB console and expanded standalone shell/built-ins owner-approved |
 | Local USB keyboard | Physical input owner-confirmed; detailed standalone regression pending |
-| Storage | Read-only FAT16/FAT32 service v1 connected to the native shell; host tests pass, physical USB storage pending |
+| Storage | Read-only FAT32 qualified on hardware: mount, ls, stat and cat over a real 4 GB drive; writes pending |
 | Native application loader and versioned services | SDK example and host package tools pass model tests; device loader pending |
 | Native file tools, editor and BASIC | Pending |
 | Direct connection (diagnostics) | Protocol, crypto and Mac client host-tested; Wi-Fi link compiles, never run on hardware |
@@ -20,7 +20,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 ## Next steps
 
 1. Standalone boot and expanded shell confirmed by owner; detailed editing, keyboard reconnect and sustained operation remain to be qualified.
-2. Qualify the read-only storage service on hardware with a disposable drive before enabling writes.
+2. Add safe writable FAT operations with fault injection, building on the physically qualified read-only path.
 3. Qualify the Wi-Fi diagnostic link on hardware with the owner's credentials and a paired Mac client.
 4. Define the native application memory layout, loader and return-to-shell behavior.
 5. Qualify production bus timing separately from the diagnostic paced bus.

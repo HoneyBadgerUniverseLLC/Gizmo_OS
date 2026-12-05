@@ -5,7 +5,25 @@ and Wi-Fi link: `9eb85ea`.
 **Date:** 2026-12-05
 **Owner gate:** no physical access, flash, reset, tags or releases.
 
-## N01 Storage — storage ABI v1 connected
+## N01 Storage — read-only path qualified on hardware
+
+The owner ran the acceptance set on the physical machine against a real
+4 GB FAT32 drive and reported success: mount, `ls`, `stat` on files and
+directories, and `cat` of a real file, with a missing name reporting
+`not found`. Read-only storage is therefore qualified at the level of
+"enumerate, mount, list, stat and read", with keyboard and mass storage
+sharing one host port.
+
+Caveat: apart from `mount` and `ls`, those results are owner-reported
+rather than transcribed, because the keyboard-host build exposes no USB
+serial console. Removal/reinsertion was not separately reported for this
+build. Writes, subdirectories, long names and seek handles are not
+implemented.
+
+Device: v1.1 `214feabf…`. Source: v1.2 `30ae2476…`, differing only in the
+`cat`-on-directory message.
+
+## Storage ABI v1 (v1.2 in source)
 
 The read-only path is now end to end on the host: FAT16/FAT32 root reader →
 TinyUSB MSC transport (mock-tested) → storage service v1 → native 65C02
