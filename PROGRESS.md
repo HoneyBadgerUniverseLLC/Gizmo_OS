@@ -369,3 +369,7 @@ Added 640x480 nominal 60 Hz PIO/DMA scanout, monochrome 80x30 text rendering, AS
 ## First independent VGA flash
 
 Owner authorized the VGA trial and connected its BOOTSEL port. `picotool` identified the installed RP6502-VGA image, RP2350 chip ID distinct from the RIA, and 4 MiB flash. Stock image metadata lists `pico2_w` (the actual module variant is not established by that build flag); original image reports RGB pins 6-10, 12-16, 17-21 and sync pins 26-27. Saved all flash to `~/Gizmo-recovery/stock-vga-recovery.uf2` (8 MiB UF2), verified it against the device and confirmed stock VGA program metadata. Flashed c1f3df4's monochrome VGA candidate and verified written contents successfully; rebooted into application. Awaiting visual confirmation of the VGA waiting screen. RIA was not changed; do not install the paired RIA transmitter until VGA scanout is confirmed.
+
+## First physical independent VGA output
+
+After the c1f3df4 VGA flash, the owner reported readable monitor text: `Gizmo VGA`, `Waiting for native RIA console...`, and an underscore cursor. This confirms visible independent scanout on the physical monitor. The reported first line differs slightly from the programmed `GizmoOS VGA` string; no pixel-level capture was made. Saved the exact flashed candidate alongside the verified stock recovery image. UART console forwarding and sustained timing remain to be qualified. The paired RIA candidate is built but not installed.

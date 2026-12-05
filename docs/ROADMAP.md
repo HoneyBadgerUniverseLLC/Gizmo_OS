@@ -18,3 +18,7 @@ No physical boot claim is made until the native kernel banner and console round 
 Independent VGA diagnostic raster and paired UART console firmware now
 build and pass host regressions. Physical scanout and UART qualification
 remain pending; preserve stock VGA recovery before replacing it.
+
+Owner confirmed readable independent VGA waiting screen on physical
+hardware. Next gate: paired RIA console forwarding to the monitor, with
+USB command input.
