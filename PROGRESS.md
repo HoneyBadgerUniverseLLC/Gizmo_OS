@@ -1205,3 +1205,7 @@ Owner confirmed tls2 Wi-Fi and plain HTTP; Mac verified ICMP. HTTPS returned 0x1
 ## TLS4 public trust anchor and hardware TesseraGrid
 
 Owner confirmed native TesseraGrid runs on physical Gizmo; primitive 8x8 Life implementation. Y installation was byte-verified; initial eject was blocked by Spotlight, then the mount disappeared. Networking binaries unchanged. TLS3 hardware screenshot showed Wi-Fi up, DHCP complete, link 3 rc 0, TLS error -9984 flags 0x08. Mac inspection confirmed example.com serves an SSL.com TLS ECC Root CA 2022 chain. Extracted the self-signed root from the macOS system root keychain and pinned SHA256 c32ffd9f46f936d16c3673990959434b9ad60aafbb9e7cf33654f144cc1ba143. All five roots parse. Host Mbed TLS verified the actual example.com chain/hostname and encrypted HTTP response; local positive and negative certificate tests passed. No verification weakened. Built TLS4 UF2 SHA256 0743ea45e11f66c3f3fbbc4d4e09f9e3323fd0e7828801fc73c25e3601aae7ee. Physical TLS4 test pending.
+
+## Physical HTTPS milestone
+
+Owner reported successful HTTPSGET on physical GizmoOS with TLS4 after flashing the candidate and joining Wi-Fi, using example.com and owner-supplied UTC epoch 1796507453. Host TLS4 tests previously verified the same hostname and chain and encrypted HTTP; physical response transcript not independently captured. TLS4 candidate preserved in recovery with byte-identical SHA256 0743ea45e11f66c3f3fbbc4d4e09f9e3323fd0e7828801fc73c25e3601aae7ee. Limited CA store, TLS 1.2 only; broader hardware qualification pending.
