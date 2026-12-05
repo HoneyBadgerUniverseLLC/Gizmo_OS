@@ -23,6 +23,28 @@ class Packages(unittest.TestCase):
         for invalid in (data[:-1], data[:-1]+b"z", b"bad"):
             with self.assertRaises(ValueError):
                 g.unpack(invalid)
+    def test_loader_limit_and_export(self):
+        self.assertEqual(g.MAX_IMAGE, 4096)
+        payload = bytes(range(256)) * 16
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src = root / "source.gpk"
+            src.write_bytes(g.pack("app", "1.0.0", payload))
+            target = g.export_raw(src, root, "APP.BIN")
+            self.assertEqual(target.read_bytes(), payload)
+            with self.assertRaises(FileExistsError):
+                g.export_raw(src, root, "APP.BIN")
+            for name in ("../APP.BIN", "TOOLONG99.BIN", "app.bin", "APP.GPK"):
+                with self.assertRaises(ValueError):
+                    g.export_raw(src, root, name)
+            with self.assertRaises(ValueError):
+                g.export_raw(src, root / "missing", "NEW.BIN")
+            src.write_bytes(src.read_bytes()[:-1] + b"!")
+            with self.assertRaises(ValueError):
+                g.export_raw(src, root, "NEW.BIN")
+            self.assertFalse((root / "NEW.BIN").exists())
+            self.assertEqual(target.read_bytes(), payload)
+
     def test_stage(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

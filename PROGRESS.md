@@ -936,3 +936,19 @@ via the console ABI, returns with `RTS`, and the shell continues to answer
 Root filesystem after this change: read-only candidate
 `b65d8c6ca75c9dfb8862682c812aa070b580709ae796a5033e8c893a863006a4`. Not
 flashed; the device runs `a0bab5f1…`.
+
+## Native SDK / loader alignment — December 5, 2026
+
+- The SDK linker and GPK1 host tool now enforce the actual 4096-byte native
+  loader limit. The kernel link boundary is the start of shell workspace,
+  not the subsequent scratch page.
+- `gizmo_pkg.py export-raw` validates the package and creates a new FAT 8.3
+  .BIN file in an explicitly chosen staging directory; it cannot overwrite
+  an existing file and performs no device discovery.
+- The bus-model test builds the example before running the storage transcript.
+  Empty, 4096-byte and 4097-byte FAT files are tested, including an unchanged
+  byte beyond the application slot and a working shell after every case.
+- Verified on host: package suite (4 tests), bus-model suite, native host
+  component suite, SDK trampoline test, and byte-for-byte raw export.
+- No physical access, flash or media operation performed. Firmware and real
+  application execution on device are separate gates.

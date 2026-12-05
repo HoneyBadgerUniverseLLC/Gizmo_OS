@@ -31,8 +31,11 @@ RIA-assisted protocol clients and a text-oriented interface first.
 
 The assembly example builds against the native console ABI. The GPK1
 host tool packs, checks, stages and catalogs applications. The model
-executes the package payload and observes a clean return. No native
-on-device loader, package installer or package repository exists yet.
+executes the package payload and observes a clean return. The native shell
+now loads raw applications of up to 4096 bytes from the FAT root in model
+tests. The host export command prepares verified 8.3 binaries. Physical
+loader qualification, on-device package installation and repositories remain
+pending.
 See [SDK](../sdk/README.md).
 
 ## Engineering order

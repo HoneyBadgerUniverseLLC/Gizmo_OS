@@ -113,9 +113,7 @@ def load_example_app():
 def test_run_session():
     """Load the SDK example through the shell and check it runs and returns."""
     app = load_example_app()
-    if app is None:
-        print("note: build/sdk/hello.gpk absent, run transcript skipped")
-        return
+    assert app is not None, "SDK example missing; run sh sdk/build-example.sh"
     storage = StorageModel(make_volume(app=app))
     try:
         s = Session(storage)
@@ -131,6 +129,25 @@ def test_run_session():
     finally:
         storage.close()
     print("PASS: run loads the SDK example to $2000, it prints and returns")
+
+
+def test_run_limits():
+    # RTS followed by padding: exercise multiple chunks and the exact slot
+    # boundary without executing padding. Oversize must never execute.
+    for size, expected in ((0, b"run: file is empty\r\n"),
+                           (4096, b"\r\n"),
+                           (4097, b"run: file too large for the app slot\r\n")):
+        payload = (b"\x60" + b"\xea" * (size - 1)) if size else b""
+        storage = StorageModel(make_volume(app=payload))
+        try:
+            s = Session(storage)
+            s.machine.sram[0x3000] = 0xA5
+            s.command(b"run APP.BIN\r", expected)
+            assert s.machine.sram[0x3000] == 0xA5
+            s.command(b"version\r", b"GizmoOS 0.1.0-dev / ABI 1.0\r\n")
+        finally:
+            storage.close()
+    print("PASS: empty, exact 4096-byte and oversized loader cases")
 
 
 def main():
@@ -213,6 +230,7 @@ def main():
     storage.close()
     test_writable_session()
     test_run_session()
+    test_run_limits()
     print("PASS: native storage transcript: ls, stat, cat, df, mount, pwd, "
           "write/del/ren on a writable model, busy polling and media removal")
 

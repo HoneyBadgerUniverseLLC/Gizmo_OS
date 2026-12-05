@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 MAGIC = b"GPK1"
-MAX_IMAGE = 0xD000
+MAX_IMAGE = 0x1000
 MAX_MANIFEST = 1024
 NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
 VERSION = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}")
@@ -60,6 +60,20 @@ def stage(path, directory):
         f.write(pack(meta["name"], meta["version"], image))
     return target
 
+def export_raw(path, directory, filename):
+    """Export a verified payload to an existing local staging directory."""
+    if not re.fullmatch(r"[A-Z0-9_]{1,8}\.BIN", filename):
+        raise ValueError("use an uppercase FAT 8.3 name ending in .BIN")
+    _, image = read_package(path)
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise ValueError("staging directory must already exist")
+    target = directory / filename
+    with target.open("xb") as f:
+        f.write(image)
+    return target
+
+
 def catalog(directory):
     for path in sorted(Path(directory).glob("*.gpk")):
         meta, _ = read_package(path)
@@ -76,6 +90,9 @@ def main():
     a = sub.add_parser("inspect"); a.add_argument("package")
     a = sub.add_parser("stage"); a.add_argument("package"); a.add_argument("directory")
     a = sub.add_parser("list"); a.add_argument("directory")
+    a = sub.add_parser("export-raw")
+    for arg in ("package", "directory", "filename"):
+        a.add_argument(arg)
     args = p.parse_args()
     try:
         if args.cmd == "pack":
@@ -86,6 +103,8 @@ def main():
             print(json.dumps(read_package(args.package)[0], indent=2))
         elif args.cmd == "stage":
             print(stage(args.package, args.directory))
+        elif args.cmd == "export-raw":
+            print(export_raw(args.package, args.directory, args.filename))
         else:
             for meta in catalog(args.directory):
                 print(meta["name"], meta["version"])

@@ -86,10 +86,12 @@ def make_volume(app=None):
     image[data + 5 * 512] = ord("Z")
     image[data + 6 * 512:data + 6 * 512 + 188] = b"B" * 188
 
-    if app:
-        assert len(app) <= 512, "fixture app must fit one cluster"
-        _w16(image, fat + 9 * 2, 0xFFFF)
-        _entry(image, root + 192, "APP     BIN", 0x20, 9, len(app))
+    if app is not None:
+        assert len(app) <= 8192, "fixture app exceeds test budget"
+        count = (len(app) + 511) // 512
+        for i in range(count):
+            _w16(image, fat + (9 + i) * 2, 10 + i if i + 1 < count else 0xFFFF)
+        _entry(image, root + 192, "APP     BIN", 0x20, 9 if count else 0, len(app))
         image[data + 7 * 512:data + 7 * 512 + len(app)] = app
     return image
 

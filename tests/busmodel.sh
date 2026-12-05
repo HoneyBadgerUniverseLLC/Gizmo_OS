@@ -7,6 +7,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 sh kernel/build.sh
+sh sdk/build-example.sh
 python3 tests/busmodel/ria_test.py
 python3 tests/busmodel/boot_test.py
 python3 tests/busmodel/syscall_test.py

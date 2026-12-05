@@ -19,7 +19,8 @@ and use Terminal > Run Task.
 
 ## ABI and memory contract (provisional)
 
-The application entry is fixed at $2000; payload must fit $2000-$EFFF.
+The application entry is fixed at $2000; the loader accepts 1–4096 bytes
+($2000-$2FFF). The linker and host package tool enforce the same limit.
 The kernel owns zero page $00-$1F, the stack page and $0200-$1FFF.
 Reserve $F000-$FEFF for future system services. Application code must
 preserve stack balance, use explicit workspace, and return with RTS
@@ -34,6 +35,18 @@ GPK1 consists of magic GPK1, a little-endian 16-bit JSON manifest length,
 a canonical ASCII JSON manifest (name, version, ABI major, load address,
 SHA-256), and raw machine code. The checksum detects accidental
 corruption, not authenticity or trust. Only run trusted applications.
+
+The native shell loads raw machine code, not the GPK1 container. Export a
+verified package to a local staging directory before manually copying it to
+a FAT volume:
+
+    mkdir -p build/app-export
+    python3 tools/gizmo_pkg.py export-raw build/sdk/hello.gpk build/app-export HELLO.BIN
+
+On loader-enabled firmware, enter `run HELLO.BIN`. Export refuses existing
+files and non-8.3 names. It performs no automatic device discovery or writes.
+Only run trusted programs; the loader provides no isolation. Hardware
+qualification of this loader is still pending.
 
 The host package manager is a staging tool; on-device installation,
 dependency resolution, upgrade transactions, signing, C runtime and
