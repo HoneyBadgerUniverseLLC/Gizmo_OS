@@ -393,3 +393,7 @@ while the keyboard firmware is running.
 ## First standalone physical keyboard confirmation
 
 The owner authorized the 3751a5b RIA USB keyboard candidate. RIA identity and firmware SHA-256 were checked, and flash verification completed successfully. The device was left in BOOTSEL for disconnection from the Mac before USB host operation. The owner subsequently reported that the physical keyboard works. The exact flashed UF2 is preserved in the recovery directory, together with the physically qualified VGA image and earlier USB console RIA image. Physical keyboard input is owner-confirmed; individual command, editing, replug, cold-boot and extended-run tests are not yet recorded. Storage and application loading remain open.
+
+## Read-only storage foundation
+
+Added a portable FAT16/FAT32 sector reader for the native RIA storage path. It handles primary MBR and unpartitioned volumes, root directory entries and fragmented 8.3 files, with no write interface. Synthetic fixtures pass on the development host, including malformed volume bounds, bad cluster chains and injected I/O failures. Integrated the test into the native host suite. USB MSC transport and the native kernel storage ABI are not connected yet; no firmware was flashed or physical storage accessed. See [docs/STORAGE.md](docs/STORAGE.md).
