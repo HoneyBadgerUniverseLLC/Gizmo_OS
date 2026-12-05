@@ -347,3 +347,9 @@ establish video output.
 - Disassembly exposed a real W65C02S ABI defect: LLVM-MOS emits a one-byte BRK opcode, but the processor advances its saved return address past a second signature byte. Added explicit signature bytes, corrected the CPU model (including decimal flag clearing on interrupt), and exercised nonzero signature bytes in the syscall regression. The corrected model passes native boot, ABI and complete SRAM readback with corruption rejection.
 - Added persistent-in-RAM boot stage/counters and a bounded CPU TX prefix for USB status reporting on late connection, reconnect, failure or stage transition. Boot progress reports are emitted periodically only when attached. USB is not required for boot. The diagnostic image compiles; these reports have not yet been tested on hardware.
 - Corrected candidate is a new build, not the firmware currently installed. No further flash was performed. The stock recovery image remains available locally.
+
+## First successful standalone physical boot
+
+The owner authorized the corrected ab31c94 RIA candidate. Verified the RP2350 chip identity, USB topology, candidate and recovery hashes, and wrote the RIA with flash verification enabled. The physical board reported all 64,768 SRAM bytes loaded and verified, then released the native 65C02 kernel. The USB console emitted `GizmoOS native kernel` and correctly echoed `HB-BOOT-OK\r\n` through the BRK syscall path. Raw transcript is preserved locally at `~/Gizmo-recovery/ria-ab31c94-boot.log`.
+
+Final firmware counters at kernel release: loaded=64768, verified=64768, reads=1101092, writes=64768. This qualifies the observed diagnostic boot and console path, not high-speed timing, independent VGA, filesystem or full OS functionality. VGA firmware was not changed. Next: independent VGA display and native shell.
