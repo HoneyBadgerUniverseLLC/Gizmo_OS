@@ -37,6 +37,12 @@ and an lwIP poll-mode listener on TCP 45173, started after kernel release.
 Credentials come from a git-ignored `firmware/ria/net_credentials.h`; the
 build option is refused clearly when it is missing.
 
+**Flash state:** the keyboard-plus-storage candidate
+(`7236acbc…`) was written to the RIA with verification on 2026-12-05 and
+remains in BOOTSEL; no kernel has run under it yet. The installed image
+before the flash was preserved as
+`~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (SHA-256 `f39d7c5a…`).
+
 **Not qualified:** the Wi-Fi link has only been compiled, with synthetic
 placeholder credentials, and that build was deleted. No association, no
 connection, no coexistence measurement. Do not flash or claim networking
@@ -78,14 +84,13 @@ buffer dominates BSS.
 
 ## Next
 
-1. Owner decision and authorization for the direct connection: local
+1. Observe the flashed storage candidate: disconnect the Mac, reconnect
+   keyboard/hub/drive, power on, and record `mount`, `df`, `pwd`, `ls`,
+   `stat`, `cat`, pull and reinsert. Nothing about it is physically proven
+   until that transcript exists.
+2. Owner decision and authorization for the direct connection: local
    network, credentials, pairing key, and a live `version`/`status`/`mount`
    session from the Mac. See [docs/DIRECT-CONNECT.md](../../DIRECT-CONNECT.md).
-2. Owner-authorized physical trial of the keyboard+storage candidate with
-   a disposable synthetic FAT16/FAT32 drive. The acceptance procedure is in
-   [docs/STORAGE.md](../../STORAGE.md): `mount`, `df`, `pwd`, `ls`, `stat`,
-   `cat` (including a fragmented file and control bytes), removal and
-   reinsertion, keyboard responsiveness during reads.
 3. Only after that: writable FAT operations, subdirectories and handles,
    with fault injection.
 4. Networking stays off by default and requires explicit enable,

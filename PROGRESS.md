@@ -510,3 +510,28 @@ DNS or HTTP client, no key rotation protocol, and no remote diagnostics
 beyond the four commands. Physical qualification requires owner approval,
 the owner's own credentials and a paired Mac client; the procedure is in
 [docs/DIRECT-CONNECT.md](docs/DIRECT-CONNECT.md).
+
+## Storage candidate flashed — December 5, 2026
+
+Owner authorized the keyboard-plus-storage candidate. The RIA was presented
+in BOOTSEL and reported the installed `gizmo_ria_keyboard` image on RP2350.
+
+- Preserved the installed program first: `picotool save -p` to
+  `~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (184,832 bytes,
+  SHA-256 `f39d7c5a2212726658c34c59128436e298f280483cc1b581fb4e23c02e5e74b3`).
+- Wrote `build/firmware-rp2350-ria-storage/gizmo_ria.uf2`
+  (SHA-256 `7236acbcaefce3b23256e2bd00487d8c23ef03a37aa352a97125d2984a43964e`)
+  with `picotool load -v` and confirmed it with `picotool verify`; both the
+  write and the verification reported OK. `picotool info` now reports
+  `gizmo_ria_storage` on RP2350.
+- The exact flashed UF2 is preserved as
+  `~/Gizmo-recovery/gizmo-ria-7236acbc-storage-candidate.uf2`.
+- The helper is dry-run by default and required the exact candidate hash;
+  it also detected the bootloader through `picotool` because the RP2350
+  bootloader does not appear as an IOUSB node.
+
+The image stayed in BOOTSEL, so no kernel has run yet. Physical boot, the
+shell, MSC enumeration, keyboard coexistence, `ls`/`stat`/`cat` over a real
+drive, removal and reinsertion are **not** yet observed. VGA was unchanged.
+Recovery: `gizmo-ria-f99b6b9-standalone-pass.uf2`, or the pre-flash dump
+above.

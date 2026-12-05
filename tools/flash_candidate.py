@@ -74,14 +74,23 @@ def usb_devices():
     return devices
 
 
-def picotool_info():
+def picotool_probe():
+    """Ask picotool what is in bootloader mode.
+
+    Returns (state, detail) where state is "one", "none" or "ambiguous".
+    picotool succeeds with exactly one device and refuses when several are
+    attached, which is the check that matters before a write.
+    """
     exe = shutil.which("picotool")
     if not exe:
-        return None, "picotool not found on PATH"
+        return "ambiguous", "picotool not found on PATH"
     proc = subprocess.run([exe, "info"], capture_output=True, text=True)
-    if proc.returncode != 0:
-        return None, (proc.stderr or proc.stdout).strip().splitlines()[0:1]
-    return proc.stdout, None
+    text = (proc.stdout or "") + (proc.stderr or "")
+    if proc.returncode == 0:
+        return "one", proc.stdout
+    if "No accessible" in text:
+        return "none", text.strip().splitlines()[0]
+    return "ambiguous", text.strip().splitlines()[0] if text.strip() else "picotool error"
 
 
 def main():
@@ -112,6 +121,9 @@ def main():
     devices = usb_devices()
     ch340 = [d for d in devices if (d[0], d[1]) == CH340]
     bootsel = [d for d in devices if d[0] == 0x2E8A and d[1] in BOOTSEL_PIDS]
+    # The bootloader presents as mass storage, which the IOUSB tree can hide,
+    # so picotool is the authoritative detector for the write target.
+    boot_state, boot_detail = picotool_probe()
     consoles = [d for d in devices if d[0] == 0x2E8A and d[1] == 0x4001]
     for vendor, product, serial in consoles:
         if serial != "278C67AA194403C6":
@@ -121,20 +133,17 @@ def main():
             notes.append("RP6502 console present (serial 278C67AA194403C6)")
     if ch340:
         notes.append("CH340 adapter present — never a Gizmo target")
-    if len(bootsel) > 1:
-        problems.append(f"{len(bootsel)} BOOTSEL devices attached; expected one")
-    elif bootsel:
-        notes.append("one Raspberry Pi BOOTSEL device present")
-    else:
-        notes.append("no BOOTSEL device present (RIA is not in bootloader)")
-
-    info, err = picotool_info()
-    if err:
-        notes.append(f"picotool: {err[0] if isinstance(err, list) else err}")
-    else:
-        for line in info.splitlines():
-            if any(k in line for k in ("type:", "chip:", "flash size:", "name:")):
+    if boot_state == "one":
+        notes.append("one BOOTSEL device present (picotool)")
+        for line in boot_detail.splitlines():
+            if any(k in line for k in ("name:", "chip:", "image type:")):
                 notes.append(f"picotool {line.strip()}")
+    elif boot_state == "none":
+        notes.append(f"no BOOTSEL device present (picotool: {boot_detail})")
+    else:
+        problems.append(f"bootloader state is ambiguous: {boot_detail}")
+    if len(bootsel) > 1:
+        problems.append(f"{len(bootsel)} BOOTSEL devices in the USB tree; expected one")
 
     for note in notes:
         print(f"note      : {note}")
@@ -155,7 +164,7 @@ def main():
         print()
         print("FAIL: prerequisites are not met. Nothing written.")
         return 1
-    if len(bootsel) != 1:
+    if boot_state != "one":
         print()
         print("FAIL: need exactly one BOOTSEL device. Nothing written.")
         return 1
