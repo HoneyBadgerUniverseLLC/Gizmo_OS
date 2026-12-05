@@ -1264,3 +1264,14 @@ TESSERA2.BIN (3883 bytes, SHA256
 9ee5ea124976bdef464184ff8da6387c7de68c68819a0391cab69a24cc7b101d)
 was installed alongside the original 681-byte TESSERA.BIN on Y,
 verified and ejected. Next physical gate is the expanded native app.
+
+## TesseraGrid native graphics 0.3
+
+Owner confirmed the installed text-mode TESSERA2.BIN runs on hardware.
+A separate graphical app reuses the 36x22 Life rules and patterns, with
+dirty-cell rectangle rendering, acknowledged drawing jobs, counters,
+keyboard editing and shell fallback. Native FAT-loader and actual C
+graphics-service tests passed, including framebuffer checks against
+the simulation. TESSERA3.BIN staged in build/tessera-0.3, SHA256
+10123e528a350cb7883555f8e5927892daeb76a1cb90083d69dd83b9b6e4a548.
+Physical graphics test pending; no media changes.
