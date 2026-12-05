@@ -39,10 +39,10 @@ Application loading/install remains unimplemented.
 | `build/firmware-rp2350-ria/gizmo_ria.uf2` | `b077fc9e590e9e0554e711e455b5fd7cdb891033af5fd05ea8f1adffb48d2bdd` |
 | `build/firmware-rp2350-vga/gizmo_vga.uf2` | `717c5fb017b98fae436bc67858e401f3ed40cdef7137b8c25c9a179baa248abf` |
 | `build/firmware-rp2350-ria-keyboard/gizmo_ria.uf2` | `0eb87839d69cfb60427e9e33acc7ee55b891228c68a4c9c835084357be443757` |
-| `build/firmware-rp2350-ria-storage/gizmo_ria.uf2` | `9135f18d59aa046ef9565cd7d2849c5362ecf00fd6cb197dd899b386bbfa4f3a` |
+| `build/firmware-rp2350-ria-storage/gizmo_ria.uf2` | `7236acbcaefce3b23256e2bd00487d8c23ef03a37aa352a97125d2984a43964e` |
 
 ELF text/BSS: RIA 101,716/70,996; VGA 14,480/165,180; keyboard
-96,572/71,472; keyboard+storage 106,564/72,988 bytes. The 64 KiB XRAM
+96,572/71,472; keyboard+storage 106,796/73,016 bytes. The 64 KiB XRAM
 buffer dominates BSS.
 
 ## Physical gate (USB serial)
@@ -56,9 +56,10 @@ buffer dominates BSS.
 ## Next
 
 1. Owner-authorized physical trial of the keyboard+storage candidate with
-   a disposable synthetic FAT16/FAT32 drive: `mount`, `df`, `pwd`, `ls`,
-   `stat`, `cat` (including a fragmented file and control bytes), removal
-   and reinsertion, keyboard responsiveness during reads.
+   a disposable synthetic FAT16/FAT32 drive. The acceptance procedure is in
+   [docs/STORAGE.md](../../STORAGE.md): `mount`, `df`, `pwd`, `ls`, `stat`,
+   `cat` (including a fragmented file and control bytes), removal and
+   reinsertion, keyboard responsiveness during reads.
 2. Only after that: writable FAT operations, subdirectories and handles,
    with fault injection.
 3. N02 direct connection remains the next milestone; networking stays off

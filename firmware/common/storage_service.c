@@ -115,6 +115,7 @@ static void refresh_mount(storage_service_t *svc)
         svc->mounted = false;
         svc->mount_result = FAT_RO_IO;
         svc->mounted_generation = generation;
+        svc->ls_valid = false;
         return;
     }
     if (svc->mounted && svc->mounted_generation == generation)
@@ -124,6 +125,7 @@ static void refresh_mount(storage_service_t *svc)
     fat_ro_result_t result = fat_ro_mount(&svc->fs, sector_read, svc, sectors);
     svc->mount_result = result;
     svc->mounted = result == FAT_RO_OK;
+    svc->ls_valid = false;
 }
 
 static uint8_t require_volume(storage_service_t *svc)
@@ -173,7 +175,11 @@ static bool valid_name(const storage_service_t *svc, char *out)
 
 static uint8_t mount_text(storage_service_t *svc, writer_t *w)
 {
-    wstr(svc, w, "GizmoOS storage v1.0: ");
+    wstr(svc, w, "GizmoOS storage v");
+    wdec(svc, w, STORAGE_VERSION_MAJOR);
+    wput(svc, w, '.');
+    wdec(svc, w, STORAGE_VERSION_MINOR);
+    wstr(svc, w, ": ");
     uint32_t sectors = media_sectors(svc);
     if (!sectors)
     {
@@ -204,6 +210,7 @@ static uint8_t cmd_info(storage_service_t *svc, writer_t *w)
 static uint8_t cmd_mount(storage_service_t *svc, writer_t *w)
 {
     svc->mounted = false;
+    svc->ls_valid = false;
     refresh_mount(svc);
     return mount_text(svc, w);
 }
@@ -217,18 +224,32 @@ static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
     if (index >= STORAGE_MAX_ENTRIES)
         return STORAGE_RANGE;
 
-    fat_ro_dir_t dir;
     fat_ro_entry_t entry;
-    fat_ro_root(&svc->fs, &dir);
-    for (uint16_t i = 0; ; ++i)
+    if (!svc->ls_valid || index < svc->ls_next)
     {
-        fat_ro_result_t result = fat_ro_next(&svc->fs, &dir, &entry);
-        if (result == FAT_RO_END)
-            return STORAGE_END;
+        fat_ro_root(&svc->fs, &svc->ls_dir);
+        svc->ls_next = 0;
+        svc->ls_valid = true;
+    }
+    while (svc->ls_next < index)
+    {
+        fat_ro_entry_t skipped;
+        fat_ro_result_t result = fat_ro_next(&svc->fs, &svc->ls_dir, &skipped);
         if (result != FAT_RO_OK)
-            return map_result(result);
-        if (i == index)
-            break;
+        {
+            svc->ls_valid = false;
+            return result == FAT_RO_END ? STORAGE_END : map_result(result);
+        }
+        ++svc->ls_next;
+    }
+    {
+        fat_ro_result_t result = fat_ro_next(&svc->fs, &svc->ls_dir, &entry);
+        if (result != FAT_RO_OK)
+        {
+            svc->ls_valid = false;
+            return result == FAT_RO_END ? STORAGE_END : map_result(result);
+        }
+        ++svc->ls_next;
     }
 
     unsigned n = 0;

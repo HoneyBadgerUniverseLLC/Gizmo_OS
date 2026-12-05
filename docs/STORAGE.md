@@ -121,3 +121,35 @@ The separate keyboard-plus-MSC candidate is
 firmware remains a separate build. Do not flash for storage testing until
 the owner authorizes a physical trial with a disposable synthetic USB
 drive; no physical media has been accessed.
+
+## Physical acceptance procedure (owner approval required)
+
+No step may be run without owner authorization. The firmware has no write
+path, but treat the drive as disposable anyway.
+
+1. Prepare a disposable USB drive with 512-byte logical sectors, FAT16 or
+   FAT32, root-only 8.3 names: one small text file, one file large enough
+   to span clusters (ideally fragmented), one empty file, and one file
+   containing control bytes such as `0x01`, `0x1B`, `0x00` and `0x7F`.
+   Record its contents; do not use a drive holding other data.
+2. Record the SHA-256 of the known-good keyboard-only UF2 and of the
+   storage candidate. Keep both available for recovery.
+3. Verify identity before opening a port: exactly one USB serial device
+   with VID `0x2E8A`, PID `0x4001`, serial `278C67AA194403C6`. If the match
+   is missing or ambiguous, stop. Never use the CH340 adapter.
+4. Enter BOOTSEL on the RIA, flash the keyboard-plus-storage candidate with
+   verification, and confirm written contents. Disconnect the Mac USB data
+   cable before booting the host build.
+5. Connect the keyboard, hub and drive to the RIA host port and power the
+   machine through its documented supply.
+6. At `gizmo> ` run `version`, `mount`, `df`, `pwd`, `ls`, `stat NAME`,
+   `cat NAME` for the text, empty and control-byte files, then remove the
+   drive and run `ls` (expect `ls: no USB media`). Reinsert it and run `ls`
+   again. Type part of a command while a listing runs to check keyboard
+   echo. Report the exact transcript, drive model, FAT type and any error.
+7. Recovery: power off, enter BOOTSEL, and reflash the known-good
+   keyboard-only UF2 with verification. Do not flash the VGA and do not use
+   the CH340 port.
+8. Physical storage support is not claimed until an authorized trial
+   records these results. This procedure does not qualify hubs, removal
+   timing, sustained reads or writes.

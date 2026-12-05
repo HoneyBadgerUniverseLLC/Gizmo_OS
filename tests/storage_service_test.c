@@ -17,7 +17,6 @@
 #define ROOT_LBA 21u
 #define ROOT_ENTRIES 32u
 #define DATA_LBA 23u
-#define DATA_SECTORS 64u
 
 typedef struct {
     uint8_t bytes[TOTAL_SECTORS * 512u];
@@ -158,29 +157,33 @@ static void test_info(void)
     printf("PASS info mounts a FAT16 volume\n");
 }
 
+static void ls_at(uint16_t index, const char *expected)
+{
+    unsigned before = disk.reads;
+    set_u16(13, index);
+    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
+    assert(payload_is(expected));
+    /* The sequential cursor must not re-walk earlier entries: a page is at
+     * most one directory sector (two reads when crossing a sector). */
+    assert(disk.reads - before <= 2);
+}
+
 static void test_ls_paging(void)
 {
     init_service();
-    set_u16(13, 0);
-    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
-    assert(payload_is("HELLO.TXT    700 F\r\n"));
-    set_u16(13, 1);
-    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
-    assert(payload_is("EMPTY.TXT    0 F\r\n"));
-    set_u16(13, 2);
-    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
-    assert(payload_is("SUBDIR       dir\r\n"));
-    set_u16(13, 3);
-    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
-    assert(payload_is("CTRL.BIN     12 F\r\n"));
-    set_u16(13, 4);
-    assert(run(STORAGE_CMD_LS) == STORAGE_OK);
-    assert(payload_is("ONE.TXT      1 F\r\n"));
+    assert(run(STORAGE_CMD_INFO) == STORAGE_OK);
+    ls_at(0, "HELLO.TXT    700 F\r\n");
+    ls_at(1, "EMPTY.TXT    0 F\r\n");
+    ls_at(2, "SUBDIR       dir\r\n");
+    ls_at(3, "CTRL.BIN     12 F\r\n");
+    ls_at(4, "ONE.TXT      1 F\r\n");
     set_u16(13, 5);
     assert(run(STORAGE_CMD_LS) == STORAGE_END && payload_len() == 0);
     set_u16(13, STORAGE_MAX_ENTRIES);
     assert(run(STORAGE_CMD_LS) == STORAGE_RANGE);
-    printf("PASS ls pages formatted entries and stops at the end\n");
+    /* Out-of-order requests reset the cursor and still work. */
+    ls_at(0, "HELLO.TXT    700 F\r\n");
+    printf("PASS ls pages formatted entries with a bounded read cursor\n");
 }
 
 static void test_stat(void)
@@ -314,7 +317,7 @@ static void test_media_states(void)
     printf("PASS media removal, replacement and bad volume are reported\n");
 }
 
-static void test_io_failure_and_budget(void)
+static void test_io_failure(void)
 {
     make_volume();
     init_service();
@@ -348,7 +351,7 @@ int main(void)
     test_cat_escaping();
     test_cat_edges();
     test_media_states();
-    test_io_failure_and_budget();
+    test_io_failure();
     test_unknown_command();
     puts("storage service v1 tests passed");
     return 0;

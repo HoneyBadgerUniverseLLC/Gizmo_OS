@@ -81,6 +81,13 @@ typedef struct {
     uint32_t mounted_generation;
     fat_ro_result_t mount_result;
     unsigned reads_left;
+
+    /* Sequential listing cursor: one LS call advances one entry, so a large
+     * root directory does not re-read every earlier entry for each line.
+     * The cursor is discarded on remount or media change. */
+    fat_ro_dir_t ls_dir;
+    uint16_t ls_next;
+    bool ls_valid;
 } storage_service_t;
 
 void storage_service_init(storage_service_t *svc, uint8_t *xram,
