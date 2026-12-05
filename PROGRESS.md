@@ -418,7 +418,8 @@ Owner authorized the f99b6b9 keyboard-only RIA candidate. Verified the installed
 
 ## N01 native storage service and shell client — December 5, 2026
 
-Implemented in commit `3b2f2c1`.
+Implemented in commit `3b2f2c1`; listing-cursor hardening and the
+acceptance procedure follow in `fe789dd`.
 
 Connected the read-only USB MSC transport to a versioned storage service
 (storage ABI v1) and the native 65C02 shell. `$FFE3` queues a command; the
