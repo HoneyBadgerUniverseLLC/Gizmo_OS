@@ -882,3 +882,12 @@ This build adds the `write`/`del`/`ren` commands, which report
 and the raw `READ` command used by future loaders. No write capability
 exists in this image. The device stayed in BOOTSEL; boot is not yet
 observed.
+
+## Storage v1.3 boot reported — December 5, 2026
+
+Owner reported the machine booted after the `a0bab5f1…` flash. The read-only
+path was already qualified on v1.1/v1.2 and this build changes only the
+shell's command set (three commands that answer `not supported`) and the
+service's raw `READ` command, so no new storage behaviour is claimed from
+this boot. No transcript was captured; the console remains VGA-only for
+this image.
