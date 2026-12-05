@@ -10,7 +10,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 | Native command shell | Nine physical USB console tests passed |
 | Local USB keyboard | Physical input owner-confirmed; detailed standalone regression pending |
 | Storage | Read-only FAT16/FAT32 root reader passes host fixtures; USB transport pending |
-| Native application loader and versioned services | In development |
+| Native application loader and versioned services | SDK example and host package tools pass model tests; device loader pending |
 | Native file tools, editor and BASIC | Pending |
 | Audio and networking | Pending |
 | Optional Pico/OS interoperability | Pending |
@@ -24,3 +24,5 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 4. Qualify production bus timing separately from the diagnostic paced bus.
 
 See [PROGRESS.md](../PROGRESS.md) for the physical test history. Host tests do not establish hardware qualification. Preserve known-good firmware and obtain approval before each new physical flash.
+
+The full application, graphics, input, audio, network, language, SDK and management targets are in [ECOSYSTEM.md](ECOSYSTEM.md).

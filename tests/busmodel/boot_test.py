@@ -67,7 +67,7 @@ def main():
         assert run_until(cpu, machine, lambda: len(machine.ria.tx) > start and machine.ria.tx.endswith(prompt)), data
         assert machine.ria.tx[start:] == expected + prompt, (data, machine.ria.tx[start:])
         assert cpu.sp == sp, (data, sp, cpu.sp)
-    command(b"help\r", b"help\r\nhelp  version  about  sysinfo  echo [text]  clear\r\n")
+    command(b"help\r", b"help\r\nhelp  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\n")
     command(b"VeRsIoN\r\n", b"VeRsIoN\r\nGizmoOS 0.1.0-dev / ABI 1.0\r\n")
     command(b"about\n", b"about\r\nGizmoOS - Honey Badger Universe LLC\r\n")
     command(b"sysinfo\r", b"sysinfo\r\nRP6502 / W65C02S / native kernel / USB console\r\n")
@@ -80,7 +80,24 @@ def main():
     command(b"echo " + b"x" * 58 + b"\r", b"echo " + b"x" * 58 + b"\r\n" + b"x" * 58 + b"\r\n")
     command(b"echo " + b"x" * 60 + b"\r", b"echo " + b"x" * 58 + b"\x07\r\nLine too long (63 chars).\r\n")
     command(b"\r", b"\r\n")
-    print("PASS: native shell: 13 command/input cases, bounded editing and stable stack")
+    command(b"calc 2a+10\r", b"calc 2a+10\r\n3A\r\n")
+    command(b"CALC FF+01\r", b"CALC FF+01\r\n00\r\n")
+    command(b"calc 00-01\r", b"calc 00-01\r\nFF\r\n")
+    command(b"calc GG+10\r", b"calc GG+10\r\nUsage: calc HH+HH or HH-HH (8-bit hex, wraps).\r\n")
+    command(b"calc 00*01\r", b"calc 00*01\r\nUsage: calc HH+HH or HH-HH (8-bit hex, wraps).\r\n")
+    command(b"calc\r", b"calc\r\nUsage: calc HH+HH or HH-HH (8-bit hex, wraps).\r\n")
+    chart = b"".join(f"{base:02X}: ".encode() + bytes(range(base, min(base+16, 127))) + b"\r\n" for base in range(32, 127, 16))
+    command(b"ascii\r", b"ascii\r\n" + chart)
+    intro = b"nim\r\nNim: take 1-3 stones. Last stone wins. Q quits.\r\n"
+    def turn(n):
+        return f"Stones: {n}. Take 1-3 or Q: ".encode()
+    command(b"nim\rQ", intro + turn(15) + b"\r\nGame ended.\r\n")
+    command(b"nim\r\n9q", intro + turn(15) + b"\r\nInvalid move. Try again: \r\nGame ended.\r\n")
+    command(b"nim\r1111", intro + turn(15) + b"1\r\nComputer takes 2\r\n" + turn(12) + b"1\r\nComputer takes 3\r\n" + turn(8) + b"1\r\nComputer takes 3\r\n" + turn(4) + b"1\r\nComputer takes 3\r\nComputer wins.\r\n")
+    command(b"nim\r3333", intro + turn(15) + b"3\r\nComputer takes 1\r\n" + turn(11) + b"3\r\nComputer takes 1\r\n" + turn(7) + b"3\r\nComputer takes 1\r\n" + turn(3) + b"3\r\nYou win!\r\n")
+    command(b"nim\r\x03", intro + turn(15) + b"\r\nGame ended.\r\n")
+    command(b"echo back\r", b"echo back\r\nback\r\n")
+    print("PASS: native shell and built-in apps: 26 cases, bounded editing and stable stack")
 
 
 if __name__ == "__main__":

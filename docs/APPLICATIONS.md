@@ -1,4 +1,6 @@
-# Applications
+# Reference SDK applications
+
+This describes the historical stock-firmware userland. For independent native applications see [GizmoOS SDK](../sdk/README.md).
 
 Gizmo OS applications are ordinary RP6502 ROMs. There is no multitasking or
 dynamic loading: the RP6502's documented executable and launcher semantics

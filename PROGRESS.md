@@ -397,3 +397,7 @@ The owner authorized the 3751a5b RIA USB keyboard candidate. RIA identity and fi
 ## Read-only storage foundation
 
 Added a portable FAT16/FAT32 sector reader for the native RIA storage path. It handles primary MBR and unpartitioned volumes, root directory entries and fragmented 8.3 files, with no write interface. Synthetic fixtures pass on the development host, including malformed volume bounds, bad cluster chains and injected I/O failures. Integrated the test into the native host suite. USB MSC transport and the native kernel storage ABI are not connected yet; no firmware was flashed or physical storage accessed. See [docs/STORAGE.md](docs/STORAGE.md).
+
+## Native ecosystem foundation
+
+Added working ASCII reference, hexadecimal calculator and Nim to the independent shell; 26 model command/input cases pass including game exit, win/loss and stack stability. Added native assembly SDK, provisional application memory slot, GPK1 host pack/inspect/stage/catalog tool and package tests. SDK example runs via BRK in the 65C02 model using a model-only loader trampoline. Added VS Code workspace/tasks and ecosystem roadmap. No on-device package install or application loader yet. No hardware flashed.

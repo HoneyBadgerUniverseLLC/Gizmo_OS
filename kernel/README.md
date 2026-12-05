@@ -67,9 +67,11 @@ identity, not detected hardware resources. No filesystem or application
 loader is present in this milestone.
 
 Kernel text starts at `$0200` and the linker prevents overlap with the
-shell workspace at `$0800-$0842`. The shell owns zero-page `$10-$11`; the
+shell workspace at `$0C00-$0C49`. The shell owns zero-page `$10-$11`; the
 stack occupies page one. This is a provisional kernel memory map.
 
 The native shell passed nine physical RP6502 USB console tests, following
 complete SRAM verification. Host model coverage also includes 13 command
 and input scenarios. VGA and full-speed bus qualification remain pending.
+
+The expanded development kernel adds `ascii`, `calc HH+HH` (8-bit hexadecimal addition/subtraction) and `nim`. All run through the native console ABI and pass instruction-model tests; not yet physically flashed. See the [native SDK](../sdk/README.md) for the provisional application slot.

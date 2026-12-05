@@ -8,7 +8,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Gizmo: native configure",
+      "label": "Reference SDK: native configure",
       "type": "process",
       "command": "cmake",
       "args": [
@@ -19,7 +19,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Gizmo: native build",
+      "label": "Reference SDK: native build",
       "type": "process",
       "command": "cmake",
       "args": [
@@ -27,23 +27,23 @@
         "--preset",
         "llvm-mos/Release"
       ],
-      "dependsOn": "Gizmo: native configure",
+      "dependsOn": "Reference SDK: native configure",
       "group": "build",
       "problemMatcher": []
     },
     {
-      "label": "Gizmo: emulator test",
+      "label": "Reference SDK: emulator test",
       "type": "shell",
       "command": "ctest --test-dir build/llvm-mos/release --output-on-failure",
-      "dependsOn": "Gizmo: native build",
+      "dependsOn": "Reference SDK: native build",
       "group": "test",
       "problemMatcher": []
     },
     {
-      "label": "Gizmo: resource budget",
+      "label": "Reference SDK: resource budget",
       "type": "shell",
       "command": "sh tests/budget.sh",
-      "dependsOn": "Gizmo: native build",
+      "dependsOn": "Reference SDK: native build",
       "problemMatcher": []
     },
     {
@@ -57,6 +57,155 @@
       "type": "shell",
       "command": "python3 tools/gizmo_hw.py verify",
       "problemMatcher": []
+    },
+    {
+      "label": "GizmoOS: native kernel",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "kernel/build.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "GizmoOS: native host tests",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "tests/native_host.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "GizmoOS: 65C02 model tests",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "tests/busmodel.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "GizmoOS: firmware builds (no flash)",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "firmware/build.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "GizmoOS: SDK example package",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "sdk/build-example.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "GizmoOS: package tests",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "tests/pkg_test.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "GizmoOS: build application package",
+      "type": "process",
+      "command": "sh",
+      "args": [
+        "sdk/build-app.sh",
+        "${input:appSource}",
+        "${input:appName}",
+        "${input:appVersion}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "GizmoOS: stage package locally",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "tools/gizmo_pkg.py",
+        "stage",
+        "${input:packagePath}",
+        "build/packages"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "GizmoOS: package catalog",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "tools/gizmo_pkg.py",
+        "list",
+        "build/packages"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "appSource",
+      "type": "promptString",
+      "description": "Assembly source",
+      "default": "sdk/examples/hello.s"
+    },
+    {
+      "id": "appName",
+      "type": "promptString",
+      "description": "Package name",
+      "default": "hello"
+    },
+    {
+      "id": "appVersion",
+      "type": "promptString",
+      "description": "Package version",
+      "default": "0.1.0"
+    },
+    {
+      "id": "packagePath",
+      "type": "promptString",
+      "description": "Package file",
+      "default": "build/sdk/hello.gpk"
     }
   ]
 }

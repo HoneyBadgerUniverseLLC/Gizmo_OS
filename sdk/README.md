@@ -1,0 +1,46 @@
+# Native GizmoOS SDK (development)
+
+This SDK targets the independent kernel, not the stock RP6502 SDK ABI.
+It uses LLVM-MOS as a cross-assembler and linker.
+
+## Build a package
+
+Set LLVM_MOS_SDK to the installed LLVM-MOS SDK directory if it differs
+from the local default.
+
+    sh sdk/build-app.sh sdk/examples/hello.s hello 0.1.0
+    python3 tools/gizmo_pkg.py inspect build/sdk/hello.gpk
+    python3 tools/gizmo_pkg.py stage build/sdk/hello.gpk build/packages
+    python3 tools/gizmo_pkg.py list build/packages
+
+The VS Code workspace includes tasks for native kernel and firmware
+builds, tests, package creation and local staging. Open GizmoOS in VS Code
+and use Terminal > Run Task.
+
+## ABI and memory contract (provisional)
+
+The application entry is fixed at $2000; payload must fit $2000-$EFFF.
+The kernel owns zero page $00-$1F, the stack page and $0200-$1FFF.
+Reserve $F000-$FEFF for future system services. Application code must
+preserve stack balance, use explicit workspace, and return with RTS
+and a status byte in A. Do not alter vectors or kernel memory. There
+is no hardware memory protection. See the native kernel ABI document.
+
+The assembler include provides BRK call numbers and a macro that
+inserts the signature byte. The linker rejects images outside the
+slot and implicit data/BSS until startup support is added.
+
+GPK1 consists of magic GPK1, a little-endian 16-bit JSON manifest length,
+a canonical ASCII JSON manifest (name, version, ABI major, load address,
+SHA-256), and raw machine code. The checksum detects accidental
+corruption, not authenticity or trust. Only run trusted applications.
+
+The host package manager is a staging tool; on-device installation,
+dependency resolution, upgrade transactions, signing, C runtime and
+physical execution remain future work. Long host package names may need
+a short-name mapping on the initial root-only FAT reader.
+
+    sh tests/busmodel.sh
+    sh sdk/build-example.sh
+    python3 tests/busmodel/sdk_test.py
+    python3 tests/pkg_test.py

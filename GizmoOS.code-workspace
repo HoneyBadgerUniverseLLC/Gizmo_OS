@@ -1,0 +1,16 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/__pycache__": true
+    },
+    "editor.rulers": [
+      80
+    ],
+    "terminal.integrated.cwd": "${workspaceFolder}"
+  }
+}
