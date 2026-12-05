@@ -93,8 +93,8 @@ for the provisional application slot.
 
 ### File creation extension
 
-The optional call 4 accepts a request wholly within $2000-$2FFF (start
-$2000-$2F29). Bytes 0–12 are a NUL-terminated FAT 8.3 name, bytes 13–14
+The optional call 4 accepts a request wholly within $2000-$FEFF (start
+$2000-$FE29). Bytes 0–12 are a NUL-terminated FAT 8.3 name, bytes 13–14
 are a little-endian length (0–200), and bytes 15–214 are the data buffer.
 The kernel copies the complete request into the storage mailbox and returns
 the service status in A; X and Y are preserved. Status 0 means created,
@@ -102,3 +102,13 @@ the service status in A; X and Y are preserved. Status 0 means created,
 255 means the running kernel predates this optional call. No existing
 file is overwritten. The write-enabled firmware is experimental; the
 read-only build rejects file creation.
+
+## Expanded native memory profile
+
+The new loader accepts a raw image up to 57088 bytes, at $2000–$FEFF.
+Kernel, shell workspace, zero page and stack remain reserved; the device
+register window at $FF00 and above is never an image destination. Storage
+mailboxes occupy XRAM, not CPU SRAM. Reject zero-length and inconsistent
+raw-read chunks before copying; do not execute oversized images. A full-size
+model load compares all bytes, and a one-byte-larger file is refused.
+This profile requires newer firmware than the initial 4 KiB loader.

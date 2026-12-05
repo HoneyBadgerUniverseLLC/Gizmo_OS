@@ -92,7 +92,7 @@ def test_pedit():
 
 def test_create_range():
     # LDX ptr low; LDY ptr high; BRK 4; STA $2fff; RTS.
-    for ptr in (0x1fff, 0x2f2a, 0xff00):
+    for ptr in (0x1fff, 0xfe2a, 0xff00):
         app = bytes((0xa2,ptr&255,0xa0,ptr>>8,0xa9,4,0,0,0x8d,0xff,0x2f,0x60))
         storage = StorageModel(make_volume(app=app), writable=True)
         try:

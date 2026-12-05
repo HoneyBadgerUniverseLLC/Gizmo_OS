@@ -19,10 +19,12 @@ and use Terminal > Run Task.
 
 ## ABI and memory contract (provisional)
 
-The application entry is fixed at $2000; the loader accepts 1–4096 bytes
-($2000-$2FFF). The linker and host package tool enforce the same limit.
+The application entry is fixed at $2000; the expanded loader accepts 1–57088 bytes
+($2000-$FEFF). The linker and host package tool enforce the same limit.
+Earlier firmware still enforces the original 4096-byte limit.
 The kernel owns zero page $00-$1F, the stack page and $0200-$1FFF.
-Reserve $F000-$FEFF for future system services. Application code must
+CPU SRAM $F000-$FEFF is available to applications; the storage mailboxes
+are in a separate XRAM address space. Application code must
 preserve stack balance, use explicit workspace, and return with RTS
 and a status byte in A. Do not alter vectors or kernel memory. There
 is no hardware memory protection. See the native kernel ABI document.

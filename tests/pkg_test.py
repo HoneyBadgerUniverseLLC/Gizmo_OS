@@ -24,8 +24,8 @@ class Packages(unittest.TestCase):
             with self.assertRaises(ValueError):
                 g.unpack(invalid)
     def test_loader_limit_and_export(self):
-        self.assertEqual(g.MAX_IMAGE, 4096)
-        payload = bytes(range(256)) * 16
+        self.assertEqual(g.MAX_IMAGE, 0xdf00)
+        payload = bytes(range(256)) * 223
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             src = root / "source.gpk"

@@ -93,7 +93,7 @@ not_getchar:
     sta $11
     cmp #$20
     bcc file_range
-    cmp #$2f
+    cmp #$fe
     bcc file_copy
     bne file_range
     lda $10

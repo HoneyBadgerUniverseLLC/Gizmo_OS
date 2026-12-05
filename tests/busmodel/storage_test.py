@@ -18,7 +18,7 @@ from storage_model import StorageModel, make_volume
 
 BANNER = b"GizmoOS native kernel\r\n"
 PROMPT = b"gizmo> "
-MAX_STEPS = 400_000
+MAX_STEPS = 2_500_000
 
 
 def run_until(cpu, machine, stop):
@@ -136,18 +136,21 @@ def test_run_limits():
     # boundary without executing padding. Oversize must never execute.
     for size, expected in ((0, b"run: file is empty\r\n"),
                            (4096, b"\r\n"),
-                           (4097, b"run: file too large for the app slot\r\n")):
+                           (0xdf00, b"\r\n"),
+                           (0xdf01, b"run: file too large for the app slot\r\n")):
         payload = (b"\x60" + b"\xea" * (size - 1)) if size else b""
         storage = StorageModel(make_volume(app=payload))
         try:
             s = Session(storage)
-            s.machine.sram[0x3000] = 0xA5
+            s.machine.sram[0x1f00] = 0xA5
             s.command(b"run APP.BIN\r", expected)
-            assert s.machine.sram[0x3000] == 0xA5
+            assert s.machine.sram[0x1f00] == 0xA5
+            if size == 0xdf00:
+                assert s.machine.sram[0x2000:0xff00] == payload
             s.command(b"version\r", b"GizmoOS 0.1.0-dev / ABI 1.0\r\n")
         finally:
             storage.close()
-    print("PASS: empty, exact 4096-byte and oversized loader cases")
+    print("PASS: empty, exact 57088-byte and oversized loader cases")
 
 
 def main():

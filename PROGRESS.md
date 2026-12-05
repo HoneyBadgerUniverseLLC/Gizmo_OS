@@ -1027,3 +1027,18 @@ Also stop name searches at the end marker, preserve FAT32 reserved high
 bits and do not modify a quarantined USB DMA buffer. A dense allocation
 regression with 2998 occupied clusters passes. Inspect the physical test
 volume on the Mac before retrying; Y must remain disconnected.
+
+## Expanded memory and native EhBASIC — December 5, 2026
+
+Owner requested full use of Gizmo hardware. Expanded loader and SDK
+limit from 4096 to 57088 bytes, using CPU SRAM $2000–$FEFF without
+changing the device register window or XRAM mailbox addresses. Full-size
+load, oversize rejection, application suite and package tests pass.
+Built Lee Davison's EhBASIC 2.22p5 RP6502 source at pinned revision
+703b0537 locally with cc65 2.19. Native adapter saves shell zero page
+and stack, supplies polled input/output, restores context on Escape,
+and explicitly refuses LOAD/SAVE. Model cold boot reports 44031 free
+bytes; arithmetic, stored FOR/NEXT program, strings, signed FRE, SAVE
+refusal and shell return pass under py65. No upstream interpreter source
+added to repository; no release or flash. Hardware clock remains variable
+with diagnostic timing, not qualified at the platform maximum.

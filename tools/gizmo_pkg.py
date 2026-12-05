@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 MAGIC = b"GPK1"
-MAX_IMAGE = 0x1000
+MAX_IMAGE = 0xdf00
 MAX_MANIFEST = 1024
 NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
 VERSION = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}")

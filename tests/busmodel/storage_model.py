@@ -87,7 +87,7 @@ def make_volume(app=None, app_name='APP     BIN'):
     image[data + 6 * 512:data + 6 * 512 + 188] = b"B" * 188
 
     if app is not None:
-        assert len(app) <= 8192, "fixture app exceeds test budget"
+        assert len(app) <= 0xdf01, "fixture app exceeds test budget"
         count = (len(app) + 511) // 512
         for i in range(count):
             _w16(image, fat + (9 + i) * 2, 10 + i if i + 1 < count else 0xFFFF)

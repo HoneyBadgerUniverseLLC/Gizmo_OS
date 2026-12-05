@@ -21,7 +21,7 @@
 .set wtmp, $1d
 .set wtmp2, $1e
 .set app_base, $2000
-.set app_max, $1000
+.set app_max, $df00
 
 ; Storage service v1 through the RIA register window. $FFE3 takes the
 ; command and reports bit 7 busy / bits 6..0 result. The request block lives
@@ -1262,10 +1262,20 @@ run_chunk:
 run_have_chunk:
     jsr resp_begin
     lda rw0_data            ; payload length (consumed + 2)
+    sta cat_count
     lda rw0_data            ; consumed low
     sta wtmp
     lda rw0_data            ; consumed high
     sta wtmp2
+    bne run_bad_chunk
+    lda wtmp
+    beq run_bad_chunk
+    cmp #254
+    bcs run_bad_chunk
+    clc
+    adc #2
+    cmp cat_count
+    bne run_bad_chunk
     clc
     lda cat_got
     adc wtmp
@@ -1321,6 +1331,8 @@ run_empty:
 run_too_big:
     PRINT run_big_text
     jmp prompt
+run_bad_chunk:
+    lda #stor_io
 run_failed:
     jsr stor_report
     jmp prompt
