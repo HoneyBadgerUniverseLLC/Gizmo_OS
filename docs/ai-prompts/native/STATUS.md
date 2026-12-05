@@ -37,9 +37,11 @@ and an lwIP poll-mode listener on TCP 45173, started after kernel release.
 Credentials come from a git-ignored `firmware/ria/net_credentials.h`; the
 build option is refused clearly when it is missing.
 
-**Flash state:** the keyboard-plus-storage candidate
-(`7236acbc…`) was written to the RIA with verification on 2026-12-05 and
-remains in BOOTSEL; no kernel has run under it yet. The installed image
+**Flash state:** the keyboard-plus-storage candidate (`7236acbc…`) was
+written to the RIA with verification on 2026-12-05, then rebooted
+standalone by the owner. The device left BOOTSEL as expected. No boot
+transcript exists yet: the keyboard-host build exposes no USB serial
+console, so console evidence must come from the VGA monitor. The installed image
 before the flash was preserved as
 `~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (SHA-256 `f39d7c5a…`).
 

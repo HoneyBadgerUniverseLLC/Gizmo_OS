@@ -530,8 +530,21 @@ in BOOTSEL and reported the installed `gizmo_ria_keyboard` image on RP2350.
   it also detected the bootloader through `picotool` because the RP2350
   bootloader does not appear as an IOUSB node.
 
-The image stayed in BOOTSEL, so no kernel has run yet. Physical boot, the
-shell, MSC enumeration, keyboard coexistence, `ls`/`stat`/`cat` over a real
-drive, removal and reinsertion are **not** yet observed. VGA was unchanged.
-Recovery: `gizmo-ria-f99b6b9-standalone-pass.uf2`, or the pre-flash dump
-above.
+The image stayed in BOOTSEL at write time. The owner then powered the
+machine off, disconnected the Mac and rebooted standalone; the RIA left
+BOOTSEL and no longer appears on USB, which is the expected state for a
+keyboard-host build. No boot transcript, prompt, listing or read has been
+recorded yet, because that build exposes no USB serial console and the
+console path is the VGA monitor, which only the owner can see.
+
+Offline artifact check (UF2 decoded to a flat image): the flashed file
+contains `GizmoOS native kernel`, the updated shell help
+`ls  cat NAME  stat NAME  mount  df  pwd`, `GizmoOS 0.1.0-dev / ABI 1.0`,
+`GizmoOS storage v`, `no USB media` and `read-only`, so the flash carries
+the storage kernel rather than a stale image. This is content evidence, not
+runtime evidence.
+
+Physical boot, MSC enumeration, keyboard coexistence, `ls`/`stat`/`cat`
+over a real drive, removal and reinsertion remain **unverified**. VGA was
+unchanged. Recovery: `gizmo-ria-f99b6b9-standalone-pass.uf2`, or the
+pre-flash dump above.
