@@ -1,0 +1,94 @@
+/* GizmoOS read-only storage service, storage ABI v1.
+ *
+ * The 65C02 reaches the service through one register-window byte and two
+ * fixed 256-byte XRAM blocks. The bus callback only queues the command; the
+ * RIA main loop runs storage_service_execute() outside any bus callback, so
+ * a slow USB transfer never extends a bus phase.
+ *
+ * Register $FFE3 (RIA register 0x03):
+ *   write  command opcode (0x01..0x05); the core marks the service busy
+ *   read   bit 7 busy, bits 6..0 result of the last command
+ *
+ * Request block, XRAM $F000-$F0FF:
+ *   +0    8.3 name, ASCII, NUL terminated within 13 bytes (LS/STAT/CAT)
+ *   +13   LS: u16 LE first entry index
+ *         CAT: u32 LE file offset
+ *
+ * Response block, XRAM $F100-$F1FF:
+ *   +0    payload length 0..255
+ *   +1..  payload
+ *         INFO/MOUNT: one formatted status line ending in CRLF
+ *         LS: one formatted directory line ending in CRLF
+ *         STAT: one formatted entry line ending in CRLF
+ *         CAT: u16 LE bytes consumed, u8 produced, then escaped text
+ *
+ * No writes to the medium are possible: the only media callback is a read.
+ */
+#ifndef GIZMO_STORAGE_SERVICE_H
+#define GIZMO_STORAGE_SERVICE_H
+
+#include "fat_ro.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define STORAGE_REQ_ADDR 0xF000u
+#define STORAGE_RESP_ADDR 0xF100u
+#define STORAGE_BLOCK_SIZE 256u
+#define STORAGE_NAME_MAX 13u
+#define STORAGE_PAYLOAD_MAX (STORAGE_BLOCK_SIZE - 1)
+#define STORAGE_CAT_HEADER 3u
+#define STORAGE_MAX_ENTRIES 512u
+#define STORAGE_MAX_SECTOR_READS 64u
+#define STORAGE_VERSION_MAJOR 1u
+#define STORAGE_VERSION_MINOR 0u
+
+typedef enum {
+    STORAGE_OK = 0,
+    STORAGE_NO_MEDIA = 1,
+    STORAGE_NO_VOLUME = 2,
+    STORAGE_NOT_FOUND = 3,
+    STORAGE_IO = 4,
+    STORAGE_RANGE = 5,
+    STORAGE_BAD_REQUEST = 6,
+    STORAGE_UNSUPPORTED = 7,
+    STORAGE_END = 8
+} storage_status_t;
+
+typedef enum {
+    STORAGE_CMD_INFO = 1,
+    STORAGE_CMD_MOUNT = 2,
+    STORAGE_CMD_LS = 3,
+    STORAGE_CMD_CAT = 4,
+    STORAGE_CMD_STAT = 5
+} storage_command_t;
+
+/* Media back end. generation must change whenever the medium is replaced or
+ * removed; the mounted FAT volume is bound to the generation it was read
+ * with, so a stale mount cannot read a replacement disk. */
+typedef struct {
+    uint32_t (*sectors)(void *ctx);
+    uint32_t (*generation)(void *ctx);
+    bool (*read)(void *ctx, uint32_t generation, uint32_t lba, uint8_t *out);
+    void *ctx;
+} storage_media_t;
+
+typedef struct {
+    uint8_t *xram;
+    storage_media_t media;
+    fat_ro_t fs;
+    bool mounted;
+    uint32_t mounted_generation;
+    fat_ro_result_t mount_result;
+    unsigned reads_left;
+} storage_service_t;
+
+void storage_service_init(storage_service_t *svc, uint8_t *xram,
+                          const storage_media_t *media);
+
+/* Run one command from the request block and fill the response block.
+ * Returns a storage_status_t value for the control register. Bounded: at
+ * most STORAGE_MAX_SECTOR_READS media reads per command. */
+uint8_t storage_service_execute(storage_service_t *svc, uint8_t command);
+
+#endif /* GIZMO_STORAGE_SERVICE_H */
