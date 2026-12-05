@@ -6,7 +6,17 @@
 
 GizmoOS is an independent operating system for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/). It targets the physical W65C02 processor with its own kernel, system-call ABI, boot process and RIA/VGA firmware. It is not a port of Mellivora OS or Pico/OS.
 
-The native kernel has booted on physical RP6502 hardware with full SRAM readback, independent VGA output and owner-confirmed USB keyboard input. A read-only FAT16/FAT32 reader, additional shell utilities and game, and native SDK/package tools pass host/model tests. USB storage, application loading and the expanded candidate remain unqualified on hardware. The original stock-firmware userland remains a development reference.
+The native kernel runs on physical RP6502 hardware with verified SRAM loading, independent VGA output, USB keyboard input and read-only USB FAT32 storage. Native applications run directly on the 65C02. FAT16 support is host-tested. The original stock-firmware userland remains a development reference.
+
+## Current hardware milestones (December 5, 2026)
+
+- Native shell, directory navigation and application loading from USB storage.
+- EhBASIC and native games, editors, utilities and SDK/package tooling. The EhBASIC port requires a separately supplied upstream source tree; see [port notes](ports/ehbasic/README.md).
+- Bounded VGA coprocessor operations with owner-confirmed multiplication result round trip; PIO1 paced bus and read-only sector cache tested on hardware.
+- Optional RIA Wi-Fi client: WPA2 association, IPv4 DHCP, DNS and outbound TCP. Local IP reachability and TCP acceptance were observed from the Mac; exact test payload did not match the expected text. The owner subsequently confirmed successful HTTPGET internet retrieval on the physical machine.
+- Eight extended native applications, including NETCTL and HTTPGET. All pass host-model tests; FROG and HTTPGET have owner-confirmed hardware tests.
+
+These are development milestones, not a general hardware certification or stable release. HTTPS, SSH, richer graphics, sound, writable storage and persistent network configuration remain work in progress. Networking is optional and off until a local join. See [network client](docs/NETWORK-CLIENT.md), [native applications](apps/native/README.md), [legacy port inventory](docs/LEGACY-PORTS.md) and [progress](PROGRESS.md).
 
 ## Standalone development
 
@@ -22,7 +32,7 @@ The firmware build produces experimental UF2 images. It does not flash hardware.
 
 The shell and applications below use the stock SDK while their migration to the independent ABI is developed. These builds do not qualify the standalone OS.
 
-The next native kernel candidate includes a small USB command shell (`help`, `version`, `about`, `sysinfo`, `echo`, `clear`). This shell passes the host model and nine physical RP6502 USB console tests.
+The native kernel includes a small USB command shell (`help`, `version`, `about`, `sysinfo`, `echo`, `clear`). This shell passes the host model and nine physical RP6502 USB console tests.
 
 ## Build
 Install CMake 3.28+, Python 3, and the LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.

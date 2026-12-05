@@ -58,7 +58,7 @@ on port 8765. It sent a greeting, received seven bytes (not an exact
 HELLO + CRLF match), and sent a reply. Owner reported success; the exact
 received payload and client display were not independently verified.
 Manual internet HTTP sends returned status 19; premature peer closure
-is plausible but not established. Do not claim Internet HTTP retrieval.
+is plausible but not established. At that point, internet HTTP retrieval was not yet confirmed.
 
 HTTPGET.BIN uses the same firmware; join with NETCTL, exit to the shell,
 then run /NET/HTTPGET.BIN and enter a hostname. It requests the root
@@ -70,3 +70,5 @@ control characters, closes the stream on exit and supports Esc/Ctrl-C.
 Poll budgets (not calibrated wall-clock time) bound retries; this is a
 raw response viewer, not a parser, TLS client or browser. Host model
 tests cover exact wire request, retry, response, EOF and failures.
+
+Owner confirmed HTTPGET working against example.com on December 5, 2026. This is a physical plain HTTP retrieval milestone, not HTTPS, a complete web browser or an independently captured HTTP transcript.

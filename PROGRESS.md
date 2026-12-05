@@ -1179,3 +1179,11 @@ physical HTTP not yet tested. Staged NET/HTTPGET.BIN; Y not mounted.
 
 HTTPGET.BIN installed on UUID-confirmed Y, exact SHA256 readback
 verified; NETCTL unchanged. Y safely ejected. Physical HTTP test pending.
+
+## Physical HTTP milestone — 2026-12-05
+
+Owner reported HTTPGET working against example.com on physical GizmoOS.
+Wi-Fi, DHCP, DNS, outbound TCP and plain HTTP retrieval are now
+owner-confirmed. Mac independently observed ICMP and local TCP acceptance;
+exact HTTP response was not captured. HTTPS and SSH remain unimplemented.
+No new firmware or media changes for this documentation milestone.
