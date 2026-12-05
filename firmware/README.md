@@ -109,3 +109,25 @@ physical USB medium has been accessed. A physical trial needs owner
 approval, a disposable synthetic USB drive and the normal keyboard/hub
 cabling; a failed or timed-out read is reported to the shell, not retried
 indefinitely.
+
+## Network diagnostic candidate (experimental)
+
+`-DGIZMO_NET_DIAG=ON` adds the bounded, authenticated diagnostic protocol
+(`common/net_diag.c`) and a CYW43/lwIP poll-mode listener
+(`ria/net_link.c`) serving `version`, `status`, `help` and `mount` on TCP
+45173. It is off by default and requires a local, git-ignored
+`ria/net_credentials.h`; without it the option is refused with an
+explanation and the other variants build unchanged. When the file exists,
+`firmware/build.sh` also produces
+`build/firmware-rp2350-ria-storage-net/gizmo_ria.uf2`.
+
+`ria/lwipopts.h` disables sockets, DNS, raw and IPv6 to keep RAM for the
+bus and USB host. The protocol allocates nothing and caps itself at two
+connections, 96-byte payloads, a 5 s handshake, a 120 s idle timeout and
+128 commands per session. Association and DHCP run from the main loop after
+kernel release, so boot never depends on a network.
+
+The link has been compiled only. It has never associated with an access
+point or accepted a connection, and Wi-Fi coexistence with the USB host and
+storage is unmeasured. See [docs/DIRECT-CONNECT.md](../docs/DIRECT-CONNECT.md)
+for the protocol, provisioning and the owner acceptance procedure.

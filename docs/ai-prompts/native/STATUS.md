@@ -21,10 +21,32 @@ Not yet done: physical storage, hub, removal mid-read and keyboard
 coexistence trials; writes, subdirectories, long names, seek handles.
 Application loading/install remains unimplemented.
 
+## N02 Direct connection — protocol and client
+
+Diagnostic protocol v1 is implemented and host-tested: HMAC-SHA256-tagged
+frames, pairing-key handshake, session-key transport, strictly increasing
+sequences, nonce replay rejection, handshake/idle expiry, command gap,
+128-command budget and two bounded connections. The allowlist is `version`,
+`help`, `status` and `mount`; there is no write, flash, reset, memory or
+command-execution path. `tools/gizmo_diag.py` is the Mac client and
+self-tests against the same C code on a loopback socket.
+
+`firmware/ria/net_link.c` adds CYW43 association with exponential backoff
+and an lwIP poll-mode listener on TCP 45173, started after kernel release.
+Credentials come from a git-ignored `firmware/ria/net_credentials.h`; the
+build option is refused clearly when it is missing.
+
+**Not qualified:** the Wi-Fi link has only been compiled, with synthetic
+placeholder credentials, and that build was deleted. No association, no
+connection, no coexistence measurement. Do not flash or claim networking
+until an owner-authorized session succeeds.
+
 ## Verification (host only)
 
-- `sh tests/native_host.sh` — all portable components pass, including the
-  new `storage_service` suite.
+- `sh tests/native_host.sh` — all portable components pass, including
+  `storage_service`, `sha256` and `net_diag`.
+- `sh tests/net_diag.sh` — crypto vectors, protocol fault injection and the
+  Mac client against the real protocol code on loopback.
 - `sh tests/busmodel.sh` — boot, BRK ABI, 26 shell/app cases, verified
   loader, and the new storage transcript pass.
 - `sh tests/storage_host.sh`, `sh tests/fat_ro.sh` pass.
@@ -55,15 +77,19 @@ buffer dominates BSS.
 
 ## Next
 
-1. Owner-authorized physical trial of the keyboard+storage candidate with
+1. Owner decision and authorization for the direct connection: local
+   network, credentials, pairing key, and a live `version`/`status`/`mount`
+   session from the Mac. See [docs/DIRECT-CONNECT.md](../../DIRECT-CONNECT.md).
+2. Owner-authorized physical trial of the keyboard+storage candidate with
    a disposable synthetic FAT16/FAT32 drive. The acceptance procedure is in
    [docs/STORAGE.md](../../STORAGE.md): `mount`, `df`, `pwd`, `ls`, `stat`,
    `cat` (including a fragmented file and control bytes), removal and
    reinsertion, keyboard responsiveness during reads.
-2. Only after that: writable FAT operations, subdirectories and handles,
+3. Only after that: writable FAT operations, subdirectories and handles,
    with fault injection.
-3. N02 direct connection remains the next milestone; networking stays off
-   by default and requires explicit enable, provisioning and pairing.
+4. Networking stays off by default and requires explicit enable,
+   provisioning and pairing; no public listener, port forwarding or cloud
+   relay is planned.
 
 ## Preservations
 

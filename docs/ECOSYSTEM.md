@@ -42,7 +42,9 @@ See [SDK](../sdk/README.md).
    application loader, return convention and package installation.
 3. Add graphics and input event services, sound and application libraries.
 4. Build native applications and language runtimes on these interfaces.
-5. Bring up Wi-Fi and networking independently of the local shell.
+5. Bring up Wi-Fi and networking independently of the local shell: the
+   bounded, authenticated diagnostic protocol is host-tested and the Wi-Fi
+   link compiles; hardware association and a live paired session are next.
 6. Qualify the integrated system on actual hardware, with failure and
    recovery tests. Release only verified features.
 

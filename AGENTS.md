@@ -12,6 +12,7 @@ implementation; the scheduled readiness monitor is read-only.
 Native checks (inspect current scripts and environment first):
 
     sh tests/native_host.sh
+    sh tests/net_diag.sh
     sh tests/busmodel.sh
     python3 tests/pkg_test.py
     sh sdk/build-example.sh

@@ -24,6 +24,10 @@
 #ifdef GIZMO_STORAGE_HOST
 #include "storage_host.h"
 #endif
+#ifdef GIZMO_NET_DIAG
+#include "net_link.h"
+#include <string.h>
+#endif
 #ifndef GIZMO_KEYBOARD_HOST
 #include <pico/stdio_usb.h>
 #endif
@@ -168,6 +172,47 @@ static bool console_rx(void *ctx, uint8_t *byte)
     return true;
 #endif
 }
+
+#ifdef GIZMO_NET_DIAG
+/* Read-only diagnostics for the direct-connection link. The list is fixed:
+ * nothing here can write storage, flash, reset or run a command. */
+static bool diag_command(void *ctx, const char *name, char *out, size_t cap,
+                         size_t *len)
+{
+    (void)ctx;
+    int written = -1;
+    if (!strcmp(name, "version"))
+        written = snprintf(out, cap, "GizmoOS 0.1.0-dev / ABI 1.0 / diag v1");
+    else if (!strcmp(name, "help"))
+        written = snprintf(out, cap, "version status mount");
+    else if (!strcmp(name, "status"))
+    {
+        uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000u;
+        written = snprintf(out, cap, "uptime %u s, %s",
+                           (unsigned)up, net_link_status());
+    }
+    else if (!strcmp(name, "mount"))
+    {
+#ifdef GIZMO_STORAGE_HOST
+        uint32_t sectors = storage_host_sectors();
+        if (sectors)
+            written = snprintf(out, cap,
+                "GizmoOS storage v1.0: %u sectors, read-only",
+                (unsigned)sectors);
+        else
+            written = snprintf(out, cap, "GizmoOS storage v1.0: no USB media");
+#else
+        written = snprintf(out, cap, "GizmoOS storage v1.0: not built");
+#endif
+    }
+    if (written < 0)
+        return false;
+    if ((size_t)written >= cap)
+        written = (int)cap;
+    *len = (size_t)written;
+    return true;
+}
+#endif
 
 /* Serve one register read from the 65C02. */
 static uint8_t serve_reg(void *ctx, uint8_t reg)
@@ -350,12 +395,21 @@ int main(void)
     uint32_t keyboard_poll = time_us_32();
 #endif
     ria_bus_release_reset();
+#ifdef GIZMO_NET_DIAG
+    /* Networking starts only after the kernel is running, so association
+     * never delays boot. Failure is retried and never blocks the bus. */
+    if (!net_link_init(diag_command, NULL))
+        boot_failed("diagnostic link init failed");
+#endif
     set_stage("kernel released");
 
     for (;;)
     {
         bus_step();
         storage_poll();
+#ifdef GIZMO_NET_DIAG
+        net_link_task();
+#endif
 #ifdef GIZMO_KEYBOARD_HOST
         uint32_t now = time_us_32();
         if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }

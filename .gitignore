@@ -12,3 +12,4 @@ __pycache__/
 
 /tools/rp6502-*.zip
 /firmware/ria/kernel_image.c
+/firmware/ria/net_credentials.h

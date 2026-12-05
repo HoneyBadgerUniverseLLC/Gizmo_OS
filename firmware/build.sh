@@ -22,9 +22,11 @@ build_role() {
   role=$1
   host=${2:-OFF}
   storage=${3:-OFF}
+  net=${4:-OFF}
   dir="../build/firmware-rp2350-${role}"
   if [ "$host" = ON ]; then dir="${dir}-keyboard"; fi
   if [ "$storage" = ON ]; then dir="../build/firmware-rp2350-${role}-storage"; fi
+  if [ "$net" = ON ]; then dir="${dir}-net"; fi
   mkdir -p "$dir"
   cmake -S . -B "$dir" \
     -DPICO_SDK_PATH="$SDK" \
@@ -32,6 +34,7 @@ build_role() {
     -DGIZMO_MCU=rp2350 \
     -DGIZMO_KEYBOARD_HOST="$host" \
     -DGIZMO_STORAGE_HOST="$storage" \
+    -DGIZMO_NET_DIAG="$net" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$TOOL/arm-none-eabi-gcc" \
     -DCMAKE_ASM_COMPILER="$TOOL/arm-none-eabi-gcc" \
@@ -46,3 +49,11 @@ build_role vga
 build_role ria ON
 
 build_role ria ON ON
+
+# Optional Wi-Fi diagnostic variant. It needs a local, git-ignored
+# credentials header; without one the other builds are unaffected.
+if [ -f ria/net_credentials.h ]; then
+  build_role ria ON ON ON
+else
+  echo "Skipping network diagnostic variant: ria/net_credentials.h is absent"
+fi

@@ -467,3 +467,44 @@ names or seek handles. The keyboard-only known-good image remains
 recoverable outside the repository. Physical acceptance requires owner
 authorization and a disposable synthetic USB drive; the procedure is in
 [docs/STORAGE.md](docs/STORAGE.md). Do not flash for storage testing yet.
+
+## N02 direct connection: authenticated diagnostic protocol — December 5, 2026
+
+Implemented the host-testable half of the direct-connection milestone and a
+compile-only Wi-Fi link. Nothing joined a network and no device was opened.
+
+- **Protocol v1** (`firmware/common/net_diag.c`): every frame is HMAC-SHA256
+  tagged. HELLO/CHALLENGE/AUTH use the pairing key, later frames the session
+  key derived from both nonces. Bounded at 96-byte payloads, 5 s handshake,
+  120 s idle, 20 ms command gap, 128 commands, two connections and no
+  allocation. Sequences must strictly increase; nonces cannot be reused.
+- **Crypto** (`firmware/common/sha256.c`): SHA-256 and HMAC-SHA256 written
+  for portable C99, checked against the FIPS 180-4 and RFC 4231 vectors.
+- **Allowlist**: only `version`, `help`, `status` and `mount`. No pathway to
+  write storage, flash, reset, read memory or run a command.
+- **Mac client** (`tools/gizmo_diag.py`): pairs with a 32-byte key file,
+  paces commands, verifies device frames, and self-tests against the real
+  protocol code behind a loopback socket.
+- **Wi-Fi link** (`firmware/ria/net_link.c`, `firmware/ria/lwipopts.h`):
+  CYW43 association with backoff, lwIP poll-mode TCP listener on 45173,
+  started after kernel release so boot never depends on the network.
+  Credentials come from a git-ignored `firmware/ria/net_credentials.h`;
+  without it the build option is refused with an explanation.
+
+Tests: `sh tests/native_host.sh` (now includes `sha256` and `net_diag`),
+`sh tests/net_diag.sh`, `sh tests/busmodel.sh`,
+`python3 tests/pkg_test.py`, `sh sdk/build-example.sh`,
+`python3 tests/busmodel/sdk_test.py` and `sh firmware/build.sh` all pass.
+The four existing UF2 images are byte-identical to the previous increment.
+
+The network variant compiles (text 417,076 / BSS 109,172 bytes with lwIP and
+CYW43) but is not a candidate: it was configured with synthetic placeholder
+credentials for a compile check, and that build tree and header were deleted
+afterwards. It has never associated with an access point, never accepted a
+connection, and Wi-Fi coexistence with USB host and storage is unmeasured.
+
+Limitations: no hardware network qualification, no TLS, no file transfer, no
+DNS or HTTP client, no key rotation protocol, and no remote diagnostics
+beyond the four commands. Physical qualification requires owner approval,
+the owner's own credentials and a paired Mac client; the procedure is in
+[docs/DIRECT-CONNECT.md](docs/DIRECT-CONNECT.md).

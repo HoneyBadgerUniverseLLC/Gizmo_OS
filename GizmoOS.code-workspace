@@ -12,5 +12,35 @@
       80
     ],
     "terminal.integrated.cwd": "${workspaceFolder}"
-  }
+  },
+  "tasks": [
+    {
+      "label": "native: host tests",
+      "type": "shell",
+      "command": "sh tests/native_host.sh",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "native: bus model",
+      "type": "shell",
+      "command": "sh tests/busmodel.sh",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "native: direct connect self-test",
+      "type": "shell",
+      "command": "sh tests/net_diag.sh",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "native: build firmware",
+      "type": "shell",
+      "command": "sh firmware/build.sh",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
 }
