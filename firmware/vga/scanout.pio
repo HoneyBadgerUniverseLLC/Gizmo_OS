@@ -6,3 +6,12 @@
 .wrap_target
     out pins, 2
 .wrap
+
+; OUT pins + OUT X + (X+1) JMP cycles = X+3 pixel clocks.
+.program gizmo_vga_sync_runs
+.wrap_target
+    out pins, 2
+    out x, 30
+run:
+    jmp x-- run
+.wrap

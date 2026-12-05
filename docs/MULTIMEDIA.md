@@ -75,3 +75,16 @@ The first console output still restores text mode. There is no fabricated
 progress percentage. Real stage progress needs a later RIA/VGA protocol
 extension. The screen flashing observed on gfx1 is not considered resolved
 until the gfx2 physical test.
+
+## VGA gfx3 stability candidate
+
+Owner reports severe flashing in gfx2. gfx3 compresses sync into 1575
+PIO run words (6300 bytes instead of 105000) and uses two complete
+RGB scanout frames. The renderer does not write the DMA-owned frame;
+reload pointers are armed away from the frame boundary, and the old
+frame is reclaimed after all RGB readers enter the new one. Graphics
+PRESENT acknowledges after swap is armed, not physical display.
+Host tests compare all 420000 sync positions and swap-window guards.
+The hardware uses separate RGB PIO streams: stalls and sync drift
+are still possible and must be measured physically. BSS is 476712
+bytes; linked successfully. gfx2 recovery preserved.

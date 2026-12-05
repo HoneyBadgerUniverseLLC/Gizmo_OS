@@ -1275,3 +1275,15 @@ graphics-service tests passed, including framebuffer checks against
 the simulation. TESSERA3.BIN staged in build/tessera-0.3, SHA256
 10123e528a350cb7883555f8e5927892daeb76a1cb90083d69dd83b9b6e4a548.
 Physical graphics test pending; no media changes.
+
+## gfx3 and platform research
+
+TesseraGrid 0.3 was installed to Y with checksum verification, previous
+applications unchanged and safe eject. Owner reported graphics flashing.
+gfx3 uses compressed sync and physical double buffers; raster and
+graphics tests pass. UF2 SHA256
+c2af5e586580c622b5e3d8a82408cef07afdae3758af03ffd9e84e7d0f7f7647.
+Physical stability not yet qualified. Original RP6502 drive inventory
+and official hardware, SDK, API, terminal, VGA/RIA and emulator
+documentation informed docs/NATIVE-ECOSYSTEM-ROADMAP.md. No reference
+application code or assets incorporated, original drive untouched.

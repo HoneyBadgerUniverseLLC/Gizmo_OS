@@ -6,6 +6,8 @@ void scanout_render_row(const vgatext_t *text, unsigned y);
 #include "gfx_service.h"
 void scanout_render_graphics(const gfx_service_t *g,unsigned y);
 void scanout_init(const vgatext_t *text,const gfx_service_t *initial);
+bool scanout_buffer_ready(void);
+bool scanout_try_present(void);
 #else
 void scanout_init(const vgatext_t *text);
 #endif

@@ -9,13 +9,26 @@
 static vgatext_t text;
 #ifdef GIZMO_VGA_GFX
 static gfx_service_t graphics;
+static bool display_dirty,rendering,render_gfx,reply_pending;
+static unsigned render_row;
+static vgatext_t snapshot;
+static ipc_frame_t present_reply;
+static void send_reply(const ipc_frame_t *reply){
+    uint8_t wire[IPC_MAX_PAYLOAD+5];size_t n=ipc_encode(reply,wire,sizeof wire);
+    if(n)uart_write_blocking(uart1,wire,n);
+}
 static bool graphics_job(const ipc_frame_t *f){
     cp_job_t j;cp_result_t r;
     if(!cp_decode(f,&j)||!gfx_service_job(&graphics,&j,&r))return false;
-    ipc_frame_t reply;uint8_t wire[IPC_MAX_PAYLOAD+5];
+    ipc_frame_t reply;
     if(cp_result_encode(&r,&reply)){
-        size_t n=ipc_encode(&reply,wire,sizeof wire);
-        if(n)uart_write_blocking(uart1,wire,n);
+        if(j.op==GFX_PRESENT&&r.status==CP_OK&&!reply_pending){
+            present_reply=reply;reply_pending=true;display_dirty=true;
+            rendering=false; /* shown canvas is a new complete logical frame */
+        } else {
+            if(j.op==GFX_MODE&&r.status==CP_OK){display_dirty=true;rendering=false;}
+            send_reply(&reply);
+        }
     }
     return true;
 }
@@ -48,7 +61,9 @@ int main(void) {
 #ifdef GIZMO_COPROC
     vga_cp_init();
 #endif
+#ifndef GIZMO_VGA_GFX
     unsigned row=0;
+#endif
     for (;;) {
         /* Bound UART work per iteration so display updates cannot starve. */
         for(unsigned i=0;i<64 && uart_is_readable(uart1);++i) {
@@ -58,7 +73,8 @@ int main(void) {
                 if(frame.type==IPC_CONSOLE && frame.len) {
                     if(!linked) { vgatext_clear(&text); linked=true; }
 #ifdef GIZMO_VGA_GFX
-                    gfx_service_text(&graphics); /* shell output restores text */
+                    if(graphics.active){gfx_service_text(&graphics);rendering=false;}
+                    display_dirty=true;
 #endif
                     vgatext_write(&text,frame.payload,frame.len);
                 }
@@ -76,13 +92,25 @@ int main(void) {
         vga_cp_poll(&text);
 #endif
 #ifdef GIZMO_VGA_GFX
-        /* Static boot artwork is already rendered; do not rewrite its
-         * DMA buffers until actual console traffic or a graphics mode. */
-        if(graphics.splash)continue;
-        if(graphics.active)scanout_render_graphics(&graphics,row);
-        else
-#endif
+        if(!scanout_buffer_ready())continue;
+        if(!rendering&&display_dirty){
+            render_gfx=graphics.active;
+            if(!render_gfx)snapshot=text;
+            render_row=0;rendering=true;display_dirty=false;
+        }
+        if(rendering){
+            if(render_row<VGA_HEIGHT){
+                if(render_gfx)scanout_render_graphics(&graphics,render_row);
+                else scanout_render_row(&snapshot,render_row);
+                ++render_row;
+            } else if(scanout_try_present()){
+                rendering=false;
+                if(reply_pending){send_reply(&present_reply);reply_pending=false;}
+            }
+        }
+#else
         scanout_render_row(&text,row);
-        if(++row==VGA_HEIGHT) row=0;
+        if(++row==VGA_HEIGHT)row=0;
+#endif
     }
 }

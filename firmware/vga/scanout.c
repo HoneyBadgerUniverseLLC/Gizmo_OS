@@ -5,19 +5,25 @@
 #include <hardware/clocks.h>
 #include <hardware/dma.h>
 #include <hardware/pio.h>
+#include <hardware/sync.h>
 #include <pico/stdlib.h>
 #include <stdalign.h>
 #define GREEN_PIN 16u
 #define SYNC_PIN 26u
-static alignas(4) uint8_t pixels[VGA_PIX_BYTES];
-static alignas(4) uint8_t syncs[VGA_SYNC_BYTES];
 #ifdef GIZMO_VGA_GFX
 #define RED_PIN 21u
 #define BLUE_PIN 10u
-static alignas(4) uint8_t red_pixels[VGA_PIX_BYTES],blue_pixels[VGA_PIX_BYTES];
-static uintptr_t restart_address[4];
+/* Complete physical frames, never draw into the DMA-owned buffer. */
+static alignas(4) uint8_t frames[2][3][VGA_PIX_BYTES];
+static alignas(4) uint32_t sync_runs[VGA_SYNC_RUNS];
+static unsigned front=0,back=0,rgb_dma[3];
+static bool pending;
+static volatile uintptr_t restart_address[4];
+static uint8_t *plane(unsigned color){return frames[back][color];}
 #else
-static uintptr_t restart_address[2];
+static alignas(4) uint8_t pixels[VGA_PIX_BYTES];
+static alignas(4) uint8_t syncs[VGA_SYNC_BYTES];
+static volatile uintptr_t restart_address[2];
 #endif
 static unsigned configure_dma(unsigned sm, unsigned index, uint8_t *data, unsigned size) {
     unsigned stream=dma_claim_unused_channel(true), reload=dma_claim_unused_channel(true);
@@ -35,7 +41,7 @@ static unsigned configure_dma(unsigned sm, unsigned index, uint8_t *data, unsign
     channel_config_set_read_increment(&b,false);
     channel_config_set_write_increment(&b,false);
     channel_config_set_high_priority(&b,true);
-    dma_channel_configure(reload,&b,&dma_hw->ch[stream].al3_read_addr_trig,&restart_address[index],1,false);
+    dma_channel_configure(reload,&b,&dma_hw->ch[stream].al3_read_addr_trig,(const void *)&restart_address[index],1,false);
     return stream;
 }
 static void configure_sm(unsigned sm, unsigned offset, pio_sm_config config, unsigned pin, unsigned count) {
@@ -48,18 +54,49 @@ static void configure_sm(unsigned sm, unsigned offset, pio_sm_config config, uns
     pio_sm_set_consecutive_pindirs(pio0,sm,pin,count,true);
 }
 void scanout_render_row(const vgatext_t *text,unsigned y) {
-    if (y<VGA_HEIGHT) {
-        vga_raster_row(text,y,pixels+y*(VGA_HTOTAL/8u));
+    if(y>=VGA_HEIGHT)return;
 #ifdef GIZMO_VGA_GFX
-        for(unsigned x=0;x<VGA_HTOTAL/8u;x++) {
-            red_pixels[y*(VGA_HTOTAL/8u)+x]=0;blue_pixels[y*(VGA_HTOTAL/8u)+x]=0;
-        }
-#endif
+    vga_raster_row(text,y,plane(0)+y*(VGA_HTOTAL/8u));
+    for(unsigned x=0;x<VGA_HTOTAL/8u;x++){
+        plane(1)[y*(VGA_HTOTAL/8u)+x]=0;
+        plane(2)[y*(VGA_HTOTAL/8u)+x]=0;
     }
+#else
+    vga_raster_row(text,y,pixels+y*(VGA_HTOTAL/8u));
+#endif
 }
 #ifdef GIZMO_VGA_GFX
 void scanout_render_graphics(const gfx_service_t *g,unsigned y) {
-    if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,red_pixels+y*(VGA_HTOTAL/8u),pixels+y*(VGA_HTOTAL/8u),blue_pixels+y*(VGA_HTOTAL/8u));
+    if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,plane(1)+y*(VGA_HTOTAL/8u),
+                                    plane(0)+y*(VGA_HTOTAL/8u),
+                                    plane(2)+y*(VGA_HTOTAL/8u));
+}
+bool scanout_buffer_ready(void) {
+    if(!pending)return true;
+    /* DMA may still hold old-frame pixels in its FIFO; they are copies.
+     * Reclaim memory only after every stream has entered the new frame. */
+    for(unsigned i=0;i<3;i++){
+        uintptr_t addr=dma_hw->ch[rgb_dma[i]].read_addr;
+        uintptr_t base=(uintptr_t)frames[back][i];
+        if(addr<base+32u||addr>=base+VGA_PIX_BYTES-32u)return false;
+    }
+    unsigned old=front;front=back;back=old;pending=false;
+    return true;
+}
+bool scanout_try_present(void) {
+    if(pending)return false;
+    unsigned offsets[3];
+    for(unsigned i=0;i<3;i++)
+        offsets[i]=(unsigned)((uintptr_t)dma_hw->ch[rgb_dma[i]].read_addr-(uintptr_t)frames[front][i]);
+    if(!vga_swap_window(offsets))return false;
+    /* All three readers are far from the frame boundary. Aligned word
+     * writes are complete well before any reload can consume them. */
+    __dmb();
+    restart_address[0]=(uintptr_t)frames[back][0];
+    restart_address[2]=(uintptr_t)frames[back][1];
+    restart_address[3]=(uintptr_t)frames[back][2];
+    __dmb();
+    pending=true;return true;
 }
 #endif
 #ifdef GIZMO_VGA_GFX
@@ -72,7 +109,11 @@ void scanout_init(const vgatext_t *text) {
         gpio_init(pin); gpio_put(pin,false); gpio_set_dir(pin,GPIO_OUT);
     }
     gpio_init(11); gpio_set_dir(11,GPIO_IN);
+#ifdef GIZMO_VGA_GFX
+    vga_raster_sync_runs(sync_runs);
+#else
     vga_raster_sync(syncs);
+#endif
     for (unsigned y=0;y<VGA_HEIGHT;++y) {
 #ifdef GIZMO_VGA_GFX
         if(initial&&initial->active)scanout_render_graphics(initial,y);
@@ -81,16 +122,29 @@ void scanout_init(const vgatext_t *text) {
         scanout_render_row(text,y);
     }
     unsigned ps=pio_claim_unused_sm(pio0,true), ss=pio_claim_unused_sm(pio0,true);
-    unsigned po=pio_add_program(pio0,&gizmo_vga_pixel_program), so=pio_add_program(pio0,&gizmo_vga_sync_program);
+    unsigned po=pio_add_program(pio0,&gizmo_vga_pixel_program);
+#ifdef GIZMO_VGA_GFX
+    unsigned so=pio_add_program(pio0,&gizmo_vga_sync_runs_program);
+#else
+    unsigned so=pio_add_program(pio0,&gizmo_vga_sync_program);
+#endif
     configure_sm(ps,po,gizmo_vga_pixel_program_get_default_config(po),GREEN_PIN,1);
+#ifdef GIZMO_VGA_GFX
+    configure_sm(ss,so,gizmo_vga_sync_runs_program_get_default_config(so),SYNC_PIN,2);
+    unsigned pd=configure_dma(ps,0,plane(0),VGA_PIX_BYTES);
+    unsigned sd=configure_dma(ss,1,(uint8_t *)sync_runs,sizeof sync_runs);
+#else
     configure_sm(ss,so,gizmo_vga_sync_program_get_default_config(so),SYNC_PIN,2);
     unsigned pd=configure_dma(ps,0,pixels,sizeof pixels), sd=configure_dma(ss,1,syncs,sizeof syncs);
+#endif
     uint32_t dma_mask=(1u<<pd)|(1u<<sd),sm_mask=(1u<<ps)|(1u<<ss);
 #ifdef GIZMO_VGA_GFX
     unsigned rs=pio_claim_unused_sm(pio0,true),bs=pio_claim_unused_sm(pio0,true);
     configure_sm(rs,po,gizmo_vga_pixel_program_get_default_config(po),RED_PIN,1);
     configure_sm(bs,po,gizmo_vga_pixel_program_get_default_config(po),BLUE_PIN,1);
-    unsigned rd=configure_dma(rs,2,red_pixels,sizeof red_pixels),bd=configure_dma(bs,3,blue_pixels,sizeof blue_pixels);
+    unsigned rd=configure_dma(rs,2,plane(1),VGA_PIX_BYTES),bd=configure_dma(bs,3,plane(2),VGA_PIX_BYTES);
+    rgb_dma[0]=pd;rgb_dma[1]=rd;rgb_dma[2]=bd;
+    front=0;back=1;
     dma_mask|=(1u<<rd)|(1u<<bd);sm_mask|=(1u<<rs)|(1u<<bs);
 #endif
     dma_start_channel_mask(dma_mask);

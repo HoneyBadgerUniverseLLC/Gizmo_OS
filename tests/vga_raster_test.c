@@ -21,6 +21,20 @@ static void send(vgatext_t *t,ipc_decoder_t *d,const uint8_t *data,size_t n) {
 }
 int main(void) {
     vga_raster_sync(syncs);
+    uint32_t runs[VGA_SYNC_RUNS];vga_raster_sync_runs(runs);
+    unsigned pixel=0;
+    for(unsigned i=0;i<VGA_SYNC_RUNS;i++){
+        uint32_t run=runs[i];unsigned count=(run>>2)+3;
+        for(unsigned j=0;j<count;j++,pixel++){
+            assert(pixel<VGA_HTOTAL*VGA_VTOTAL);
+            assert((run&3)==((syncs[pixel/4]>>(2*(pixel%4)))&3));
+        }
+    }
+    assert(pixel==VGA_HTOTAL*VGA_VTOTAL);
+    unsigned safe[3]={VGA_PIX_BYTES/2,VGA_PIX_BYTES/2+32,VGA_PIX_BYTES/2-32};
+    assert(vga_swap_window(safe));safe[0]=0;assert(!vga_swap_window(safe));
+    safe[0]=VGA_PIX_BYTES;assert(!vga_swap_window(safe));
+    puts("PASS compressed sync timing and guarded frame swap window");
     unsigned hlow=0,vlow=0;
     for(unsigned y=0;y<VGA_VTOTAL;++y) for(unsigned x=0;x<VGA_HTOTAL;++x) {
         unsigned i=y*VGA_HTOTAL+x;
