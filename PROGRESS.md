@@ -332,3 +332,10 @@ establish video output.
 - New instruction-level test compiles and exercises the actual C copy/readback state machines using the native CPU model. Verified full image copy and readback, kernel banner and BRK echo; injected corruption at $0200, $0300 and $FEFF independently prevented kernel entry.
 - Passed action, boot, bus decode, memory-load, RIA core/console, PHI2, IPC, VGA text, PIO filter and native bus-model tests. Both RP2350 firmware targets build successfully. No hardware access or flashing in this increment.
 - Remaining gate: verify electrical timing and GPIO ownership, then qualify boot on the actual board using recovery-capable hardware setup. VGA scanout remains unimplemented.
+
+## Physical RIA qualification preparation
+
+- Verified connected Gizmo's recorded USB identity and free console port; no firmware operation or serial command was issued.
+- Preserved a byte-identical copy of the existing stock RIA recovery image outside the source tree. File metadata confirms RP6502-RIA-W, Pico 2 W, RP2350. Recovery has not been exercised in this increment.
+- Isolated the actual software-paced bus implementation from the dormant PIO implementation. The GPIO mock regression passes all 128 CS/RWB/address combinations, checking clock and data ownership order and callback dispatch.
+- Rebuilt both firmware targets and reran the full native bus model, including SRAM corruption rejection. Candidate metadata identifies Pico 2 W / RP2350. Physical GPIO timing and boot remain unverified. No hardware was flashed.

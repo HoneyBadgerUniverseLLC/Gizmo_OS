@@ -36,3 +36,8 @@ The native C loader and readback state machines pass the instruction-level
 three locations. These tests do not establish physical bus timing, GPIO
 ownership or VGA output. Use a logic analyzer and recovery-capable bench
 setup before hardware qualification. VGA is still a diagnostic target.
+
+`sh tests/paced_bus.sh` compiles the actual SIO cycle implementation against
+a GPIO mock and checks all 128 combinations of CS, RWB and register index.
+It checks output-enable ordering, read/write callback ordering and idle bus
+release, not electrical timing.

@@ -2,9 +2,8 @@ cmake_minimum_required(VERSION 3.21)
 
 # GizmoOS independent Pico firmware.
 #
-# Bench-only today: the images prove the dual-core toolchain, USB stdio and
-# UF2 packaging for a board revision. They do not drive the 65C02 bus, VGA,
-# storage, audio or any external GPIO, and must never be flashed as an OS.
+# Experimental RIA diagnostic boot and VGA bench firmware. Neither is
+# physically qualified or ready for distribution.
 #
 # One role is built per configure invocation. Board selection is per-role:
 #   GIZMO_ROLE=ria  GIZMO_MCU=rp2350 -> PICO_BOARD=pico2_w (default)
@@ -56,6 +55,7 @@ if(GIZMO_ROLE STREQUAL "ria")
     common/action.c
     ria/phi2.c
     ria/bus.c
+    ria/paced_bus.c
     ria/bus_decode.c
     ria/kernel_image.c)
   target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE ria)

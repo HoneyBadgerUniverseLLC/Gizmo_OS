@@ -68,3 +68,22 @@ Record each result separately from the emulator run:
 ## Recording results
 Log the build commit, the verified device path and serial number, the test
 inputs, the observed output, and any differences from the emulator run.
+
+## Standalone RIA diagnostic candidate
+
+This is a separate qualification path from the reference SDK userland.
+Before any experimental firmware is flashed:
+
+- Confirm the exact Gizmo identity and that the console port is free.
+- Preserve the stock RIA recovery image outside the source tree and verify
+  its hash and `picotool info` metadata (`pico2_w`, RP2350, RP6502-RIA-W).
+- Build the candidate and record its SHA-256 and board metadata.
+- Run `sh tests/paced_bus.sh` and `sh tests/busmodel.sh`.
+- Obtain approval for this particular candidate and have a physical recovery
+  path available. Do not flash the VGA or the separate PicoCalc.
+
+Physical acceptance requires observing safe reset and data-bus ownership,
+successful CPU-driven SRAM readback, the native kernel banner and an echo
+round trip. A mismatch, timeout, contention or absent banner is a failure;
+stop and restore stock firmware if required. Host model tests do not replace
+these observations.
