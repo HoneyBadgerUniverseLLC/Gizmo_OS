@@ -1145,3 +1145,7 @@ Actual interpreter and C worker tests passed, including normal/negative/
 fractional/zero, nested expression, overflow, underflow, string rejection,
 timeout and shell restoration. Physical UART latency not modeled.
 Y not mounted; no media changes. Local only pending license review.
+
+Owner authorized local installation of EHBACC.BIN to Y. Confirmed Y UUID,
+created LANG/EHBACC.BIN exclusively, read back exact bytes and verified the
+unchanged original interpreter hash. Ejected Y. Physical BASIC test pending.
