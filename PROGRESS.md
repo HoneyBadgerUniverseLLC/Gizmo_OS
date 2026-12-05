@@ -231,6 +231,48 @@ action-loop event wiring, then VGA scanvideo and a first flashable image.
 These remain hardware-timing-bound and are compile-verifiable here, not
 electrically validated.
 
+## 2026-12-04 full-system kickoff — increment 15: first physical RIA flash (supervised)
+
+With the owner's "flash ria" instruction, I flashed the RIA and diagnosed the
+first real boot on hardware. **Status: stock firmware restored; the board
+needs a power cycle to re-enumerate.**
+
+### What happened
+- Dumped the stock RIA flash before flashing: `stock-ria-recovery.uf2`
+  (8 MB full image, verified `RP6502-RIA-W` via `picotool info`) saved in the
+  session folder.
+- Flashed the bootable RIA image (`gizmo_ria.uf2`, rp2350-arm-s) via
+  `picotool load -x`; the RIA rebooted into it and enumerated as `Pico`
+  (2E8A:0009), proving the toolchain/flash chain and USB CDC work.
+- Diagnosed the boot over USB CDC with instrumented builds. Real bugs found
+  and fixed in [firmware/ria/bus.pio](firmware/ria/bus.pio) and
+  [firmware/ria/bus.c](firmware/ria/bus.c) and [firmware/ria/main.c](firmware/ria/main.c):
+  1. `wait pin` is base-relative, so the read-serve SM (in_base 16) waited on
+     a nonexistent pin; `wait gpio` is absolute. Fixed.
+  2. The bootstrap-loop operands were patched in a local array instead of the
+     register window the CPU fetches; fixed to patch `core.regs[0x10]`.
+  3. Data pins 8-15 were not PIO-owned (`pio_gpio_init`); fixed.
+  4. The write-capture flooded the core with every bus cycle; gated on
+     CS/RWB so only window writes are pushed.
+- After the fixes, the CPU demonstrably boots to `$FFF0` and executes the
+  copy loop (read counts and first-reads confirm it), but the **poll-served
+  read machine cannot keep up with the 65C02**, corrupting execution. This is
+  the same reason the reference uses DMA chaining; the next increment is a
+  DMA read-serve (or a logic-analyzer timing pass) rather than more blind
+  iteration.
+
+### Recovery (owner action needed)
+The RIA no longer enumerates over USB after the stock restore (the RP6502
+needs a power cycle, not just a USB reboot). To recover:
+1. **Power-cycle the RP6502** (unplug/replug its USB cable). It should
+   enumerate again as `RP6502 Console`.
+2. If not, **hold BOOTSEL on the RIA Pico** while powering on, then:
+   `picotool load -x <session-folder>/files/stock-ria-recovery.uf2`
+
+### Remaining to reach the first kernel banner
+DMA read-serve (address/data chaining, as in the BSD-3-Clause reference),
+then re-validate. No emulator result is claimed as hardware success.
+
 ## 2026-12-04 full-system kickoff — increment 14: bootable RIA firmware image
 
 - Wrote the real RIA boot path [firmware/ria/main.c](firmware/ria/main.c):
