@@ -1217,3 +1217,7 @@ Owner requested a separate RIA build for Pico 2 (non-W), and explicitly excluded
 ## Native TesseraGrid 0.2
 
 Expanded from 8x8 to 36x22, with two rules, two boundaries, editable cells, continuous play, relative speed, decimal counters and five pattern types. Native model verified against reference Life generations, including wrap/corner behavior, HighLife, play/pause, editing, patterns and shell return. Staged replacement in build/tessera-0.2/APPS/TESSERA.BIN; extended collection staging now uses a versioned directory to preserve the previous candidate. No media mounted or changed. Physical 0.2 test pending.
+
+## Multimedia foundations
+
+Added independent 320x240 indexed drawing engine and eight-voice 32 kHz stereo synthesizer with host tests. Native RP2350 object compilation and sanitized host tests passed. See docs/MULTIMEDIA.md for resource and hardware integration gates. No new physical graphics/audio service, firmware image or device change yet.
