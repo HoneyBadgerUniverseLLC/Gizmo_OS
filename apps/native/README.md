@@ -42,3 +42,7 @@ They do not save data. Esc or Ctrl-C returns to the shell.
 
 NETCTL.BIN is a raw TCP line console for the optional network trial only.
 See docs/NETWORK-CLIENT.md; current installed firmware does not support it.
+
+## TesseraGrid (experimental)
+
+TESSERA.BIN runs an 8x8 Conway Life grid on the native 65C02 with fixed dead boundaries and double-buffered generations. WASD moves the cursor (linear wrap), Space toggles, N steps, C clears, G loads a glider, Esc exits. + marks a dead cursor and @ a live cursor. Build with the native app SDK; run TESSERA.BIN from the FAT root. Host-model glider and shell return tested; physical display, acceleration, storage and HB Link exchange remain pending.
