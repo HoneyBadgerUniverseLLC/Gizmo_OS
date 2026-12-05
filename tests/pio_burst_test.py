@@ -106,3 +106,15 @@ for count in range(1,33):
                 cases += 1
 print(f"PASS {cases} PIO burst cases: bounded clock, first selected cycle, data hold and idle")
 print("32 SRAM cycles:", run(32), "PIO ticks including FIFO framing")
+
+# Compare the identical digital sequence at the two profile rates.
+# Eight ticks minimum per settling/hold interval; only profile 2 halves
+# the nominal duration. Hardware synchronizer and electrical delays are
+# deliberately not represented by this model.
+for hz in (8000000, 16000000):
+    ticks = run(32)
+    minimum_ns = 8 * 1000000000 // hz
+    assert minimum_ns >= 500
+    print(f"SM {hz//1000000} MHz: {minimum_ns} ns nominal minimum wait; "
+          f"32-cycle SRAM burst {ticks/hz*1e6:.3f} us; "
+          f"{32*hz/ticks/1000:.1f} kcycles/s modeled, excluding host stalls")

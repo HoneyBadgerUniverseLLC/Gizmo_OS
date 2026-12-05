@@ -11,7 +11,13 @@
 #define DATA_MASK (0xFFu << RIA_DATA_PIN_BASE)
 #define BURST_PIO pio0
 #define BURST_SM 0
+/* Same tested handshake and PIO instruction stream, shorter timed phases.
+ * Profile 2 remains a separate, opt-in read-only bench image. */
+#ifdef GIZMO_PIO_PROFILE2
+#define BURST_SM_HZ 16000000u
+#else
 #define BURST_SM_HZ 8000000u
+#endif
 
 void ria_bus_pio_init(void)
 {
@@ -22,7 +28,7 @@ void ria_bus_pio_init(void)
     sm_config_set_in_pins(&config, 0);
     sm_config_set_jmp_pin(&config, RIA_CS_PIN);
     sm_config_set_out_shift(&config, true, false, 32);
-    /* Round up the divider so the SM never exceeds 8 MHz. */
+    /* Round up the divider so the SM never exceeds its profile rate. */
     uint32_t div256 = (uint32_t)(((uint64_t)clock_get_hz(clk_sys) * 256u +
                                BURST_SM_HZ - 1u) / BURST_SM_HZ);
     sm_config_set_clkdiv_int_frac(&config, div256 >> 8, div256 & 255u);
