@@ -13,7 +13,11 @@
 #define CFG_TUH_DEVICE_MAX 4
 #define CFG_TUH_HID 4
 #define CFG_TUH_CDC 0
+#ifdef GIZMO_STORAGE_HOST
+#define CFG_TUH_MSC 1
+#else
 #define CFG_TUH_MSC 0
+#endif
 #define CFG_TUH_VENDOR 0
 #define CFG_TUH_ENUMERATION_BUFSIZE 512
 #define CFG_TUH_HID_EPIN_BUFSIZE 64

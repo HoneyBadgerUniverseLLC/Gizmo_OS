@@ -9,7 +9,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 | Independent VGA renderer and console transport | Physical display and paired console output confirmed |
 | Native command shell | Nine physical USB console tests passed |
 | Local USB keyboard | Physical input owner-confirmed; detailed standalone regression pending |
-| Storage | Read-only FAT16/FAT32 root reader passes host fixtures; USB transport pending |
+| Storage | Read-only FAT16/FAT32 root reader passes host fixtures; experimental MSC adapter compiles and passes transport mocks; kernel ABI pending |
 | Native application loader and versioned services | SDK example and host package tools pass model tests; device loader pending |
 | Native file tools, editor and BASIC | Pending |
 | Audio and networking | Pending |
@@ -19,7 +19,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 ## Next steps
 
 1. Record standalone cold boot, shell commands, editing, keyboard reconnect and sustained operation.
-2. Connect the read-only FAT reader to USB mass storage and a native service interface; qualify missing media and I/O failures before enabling writes.
+2. Connect the experimental MSC/FAT adapter to a native service interface; qualify missing media and I/O failures before enabling writes.
 3. Define the native application memory layout, loader and return-to-shell behavior.
 4. Qualify production bus timing separately from the diagnostic paced bus.
 

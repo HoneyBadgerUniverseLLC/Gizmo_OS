@@ -401,3 +401,13 @@ Added a portable FAT16/FAT32 sector reader for the native RIA storage path. It h
 ## Native ecosystem foundation
 
 Added working ASCII reference, hexadecimal calculator and Nim to the independent shell; 26 model command/input cases pass including game exit, win/loss and stack stability. Added native assembly SDK, provisional application memory slot, GPK1 host pack/inspect/stage/catalog tool and package tests. SDK example runs via BRK in the 65C02 model using a model-only loader trampoline. Added VS Code workspace/tasks and ecosystem roadmap. No on-device package install or application loader yet. No hardware flashed.
+
+## Experimental read-only USB storage transport
+
+Added a separate keyboard-plus-MSC RIA build, leaving the keyboard-only
+configuration intact. The TinyUSB adapter supports read-only LUN 0 on
+512-byte media, bounded single-sector reads, residue/error handling,
+removal and late-completion protection. FAT mounts bind to the media
+generation. Transport mocks and the native host suite pass; all four
+firmware variants compiled. The kernel storage ABI is not connected yet;
+no physical device or disk was accessed, and nothing was flashed.
