@@ -16,3 +16,5 @@ python3 tests/busmodel/storage_test.py
 python3 tests/busmodel/native_apps_test.py
 
 python3 tests/busmodel/verified_boot_test.py
+
+python3 tests/busmodel/tessera_test.py

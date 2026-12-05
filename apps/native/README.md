@@ -43,6 +43,20 @@ They do not save data. Esc or Ctrl-C returns to the shell.
 NETCTL.BIN is a raw TCP line console for the optional network trial only.
 See docs/NETWORK-CLIENT.md; current installed firmware does not support it.
 
-## TesseraGrid (experimental)
+## TesseraGrid 0.2
 
-TESSERA.BIN runs an 8x8 Conway Life grid on the native 65C02 with fixed dead boundaries and double-buffered generations. WASD moves the cursor (linear wrap), Space toggles, N steps, C clears, G loads a glider, Esc exits. + marks a dead cursor and @ a live cursor. Build with the native app SDK; run TESSERA.BIN from the FAT root. Host-model glider and shell return tested; physical display, acceleration, storage and HB Link exchange remain pending.
+Native 36x22 cellular automata laboratory for GizmoOS, running directly on the 65C02 with the existing 80x30 VGA text console. Double-buffered generations, Conway B3/S23 and HighLife B36/S23, fixed or toroidal boundaries, five-digit generation (16-bit wrap) and population counters, editable cells, continuous simulation and three relative pacing settings.
+
+| Key | Action |
+| --- | --- |
+| WASD | Move cursor within grid |
+| Space | Toggle cell, pause |
+| P | Run/pause |
+| N or Enter | Single step |
+| + / - | Relative speed |
+| C / G / B | Clear / glider / blinker |
+| L / O / R | Lightweight spaceship / pulsar / pseudorandom |
+| T / H | Toggle topology / rule |
+| Q / Esc / Ctrl-C | Return to shell |
+
+Build with `sh sdk/build-app.sh apps/native/tessera.s tessera 0.2.0`. Install the verified staged binary in APPS on the identified USB volume; preserve the old version before replacing. Run `run /APPS/TESSERA.BIN`. Supports both RP2350 RIA editions; no firmware update needed. Native CPU-model tests compare generations to a Python reference, including edge/corner wrap, patterns, editing, random seeds, counters and continuous mode. The prior 8x8 version ran on physical hardware; 0.2 hardware test pending. Color/pixel graphics, sound, persistent pattern files, pointer input and network tile exchange remain future work.
