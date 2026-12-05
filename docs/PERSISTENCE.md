@@ -1,0 +1,44 @@
+# GizmoOS persistent settings
+
+Honey Badger Universe LLC
+
+The Pico 2 W persist1 candidate adds a local, optional Wi-Fi profile.
+Use NET/NETPREF.BIN from the USB volume. Existing NETCTL and HTTPSGET
+remain compatible. The Pico 2 offline edition never initializes Wi-Fi.
+
+- v, then y: save network after successful join. The app warns that
+  credentials are stored unencrypted in RIA flash, and masks the password.
+- i: show association, IP, TLS diagnostics and profile status.
+- u: reconnect with saved credentials.
+- l: disconnect for this boot, keep saved profile.
+- f, then y: disconnect, write verified tombstone, erase old profile.
+- j: temporary join without replacing saved profile.
+
+The profile is never embedded in the UF2, written to Y, logged or sent to
+a companion app. Anyone with physical flash access may recover credentials;
+this is not a secure vault. Forget is a logical deletion and flash erase,
+not a claim of forensic secure erasure. A flash failure/foreign record
+can block save/forget, requiring controlled local recovery. A replacement
+profile may leave the previous profile in the other sector until the next
+update or forget.
+
+On cold boot, after native kernel release, try the saved network with the
+existing bounded join policy (at most two attempts; authentication rejection
+is not retried). A lost connection during a session still requires u or a
+new manual join. No repeated automatic flash writes. TLS still requires
+accurate UTC from a trusted clock; timestamps are not saved as a substitute
+for a real-time clock.
+
+The 4 MiB RP2350 flash uses the last two sectors only if erased or recognized
+as GizmoOS profile sectors, with no image overlap. Page encoding uses a
+sequence, bounds and CRC32, not cryptographic authentication. Readback and
+tombstone ordering tested against injected flash faults. Foreign or torn
+records fail closed rather than overwriting unknown data. Flash programming
+is outside a bus phase, core1 is not launched on RIA, SDK flash-safe execution
+is used. Actual flash permissions, timing and cold-boot behavior remain
+unqualified. Firmware recovery is TLS4; flashing/erasing other firmware
+may affect profile retention.
+
+Dual-processor support and graphics service availability are build-time
+defaults, not volatile user settings. Persistent volume, display preferences
+and a trusted clock source are subsequent integration work.

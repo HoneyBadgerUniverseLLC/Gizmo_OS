@@ -1225,3 +1225,7 @@ Added independent 320x240 indexed drawing engine and eight-voice 32 kHz stereo s
 ## VGA gfx1 candidate
 
 Owner confirmed TesseraGrid 0.2 runs on physical Gizmo (response transcript not captured). Added separate 320x240 indexed RGB dithered graphics firmware and native acknowledged drawing protocol, palette, geometry, sprites, bitmap text, present and console fallback. Added branded boot splash and native GFXDEMO. C raster tests, existing coprocessor and native 6502 model tests passed. Candidate SHA256 7a98a39fc35a8bcedcd1e21c6041b8b272d75a814c506fd74388aede921b7922. Prior coproc2 VGA verified and preserved. Actual scanout, colors and performance remain unqualified. RIA TLS4 unchanged.
+
+## Persistent Wi-Fi candidate
+
+Added opt-in Wi-Fi profile journal and native NETPREF utility. Save only after successful join, boot auto-join, temporary disconnect, reconnect and forget. Plaintext local flash requires explicit confirmation. Guarded two-sector layout, CRC, verified write and tombstone; mock flash tests covered foreign data, overlap and torn/failed writes. Native application confirmation and credential scrubbing tests passed. persist1 RP2350 build SHA256 385783466c6b8000ea8bbb53bce645210b3ac68f8643ffb33050374743f6226e. Actual cold-boot and flash programming tests pending. Original TLS4 and VGA gfx1 images preserved.

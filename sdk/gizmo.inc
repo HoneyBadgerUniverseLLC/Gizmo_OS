@@ -57,3 +57,8 @@
 .set GIZMO_GFX_SPRITE, 0x47
 .set GIZMO_GFX_PRESENT, 0x48
 .set GIZMO_GFX_TEXT, 0x49
+
+; Optional local Wi-Fi profile service (persist1).
+.set GIZMO_NET_JOIN_SAVE, 0x3a
+.set GIZMO_NET_FORGET, 0x3b
+.set GIZMO_NET_USE_SAVED, 0x3c

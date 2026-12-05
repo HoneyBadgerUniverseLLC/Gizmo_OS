@@ -64,3 +64,13 @@ Build with `sh sdk/build-app.sh apps/native/tessera.s tessera 0.2.0`. Install th
 ## GFXDEMO.BIN
 
 Native graphics trial via the existing coprocessor mailbox. Requires VGA gfx1, no RIA firmware change. Draws a color-bar and geometry test at 320x240 logical resolution; any key restores text mode. Unsupported VGA firmware is detected and refused.
+
+## NETPREF.BIN
+
+Optional persistent Wi-Fi settings console. On persist1 RIA, v and y
+explicitly authorize saving the entered WPA2 password to unencrypted
+on-board flash after successful association and DHCP. u joins saved,
+f and y disconnects and forgets, l disconnects for this boot, j joins
+without updating the saved profile. i reports the saved status without
+printing credentials. See docs/PERSISTENCE.md. Old RIA refuses profile
+operations; ordinary network commands retain their meaning.

@@ -20,3 +20,5 @@ python3 tests/busmodel/verified_boot_test.py
 python3 tests/busmodel/tessera_test.py
 
 python3 tests/busmodel/gfxdemo_test.py
+
+python3 tests/busmodel/netpref_test.py

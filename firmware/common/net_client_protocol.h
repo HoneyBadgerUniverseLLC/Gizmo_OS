@@ -12,6 +12,9 @@
 #define NC_CONNECTED 0x37u
 #define NC_CLOCK 0x38u
 #define NC_TLS_CONNECT 0x39u
+#define NC_JOIN_SAVE 0x3au
+#define NC_FORGET 0x3bu
+#define NC_USE_SAVED 0x3cu
 #define NC_CLOCK_REQUIRED 22u
 #define NC_TLS_FAILED 23u
 #define NC_PENDING 17u

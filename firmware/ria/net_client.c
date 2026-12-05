@@ -1,8 +1,13 @@
 /* Experimental outbound TCP. One poll context, no server, no automatic reconnect after a successful join.
- * Credentials held only during an explicitly requested bounded join. Backpressure via TCP window. */
+ * Credentials held only during a bounded join except when explicitly saved to local flash. Backpressure via TCP window. */
 #include "net_client.h"
 #include "net_client_protocol.h"
 #include "storage_service.h"
+#ifdef GIZMO_NET_PERSIST
+#include "profile_flash.h"
+static profile_state_t profile_status;
+static bool remember_pending,profile_error;
+#endif
 #include <pico/cyw43_arch.h>
 #include <pico/stdlib.h>
 #include <lwip/tcp.h>
@@ -36,7 +41,12 @@ static struct tcp_pcb *pcb;
 static uint8_t rx[RX_CAP];
 static unsigned head,count;
 static uint32_t ms(void) { return to_ms_since_boot(get_absolute_time()); }
-static void forget_join(void) { nc_wipe(&join_credentials,sizeof join_credentials); }
+static void forget_join(void) {
+    nc_wipe(&join_credentials,sizeof join_credentials);
+#ifdef GIZMO_NET_PERSIST
+    remember_pending=false;
+#endif
+}
 static bool start_join(void) {
     ++join_attempt;
     join_link=NC_LINK_DOWN;
@@ -62,6 +72,36 @@ static void stop(tcp_t next,bool discard) {
     state=next;
     if(discard) head=count=0;
 }
+static uint8_t begin_join(const nc_credentials_t *c,bool remember) {
+    if(wifi==W_JOINING || wifi==W_RETRY || wifi==W_UP)return NC_FAILED;
+    join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0;
+    if(!initialized) {
+        join_rc=cyw43_arch_init();
+        if(join_rc!=0) { forget_join();join_reason="radio init failed";wifi=W_FAILED;return NC_FAILED; }
+        initialized=true;cyw43_arch_enable_sta_mode();
+    }
+    stop(T_IDLE,true);
+    join_credentials=*c;
+#ifdef GIZMO_NET_PERSIST
+    remember_pending=remember;profile_error=false;
+#else
+    (void)remember;
+#endif
+    return start_join()?0:NC_FAILED;
+}
+#ifdef GIZMO_NET_PERSIST
+static uint8_t use_profile(void) {
+    net_profile_t p;
+    profile_status=profile_flash_load(&p);profile_error=false;
+    uint8_t rc=profile_status==PROFILE_SAVED?begin_join(&p.credentials,false):
+        profile_status==PROFILE_BLOCKED?STORAGE_IO:NC_OFFLINE;
+    nc_wipe(&p,sizeof p);return rc;
+}
+void net_client_autostart(void) {
+    /* Only an explicitly saved profile is eligible. No secrets in logs. */
+    (void)use_profile();
+}
+#endif
 static void failed(void *arg,err_t err) {
     (void)arg; (void)err; pcb=NULL; state=T_FAILED;
 }
@@ -130,6 +170,12 @@ void net_client_poll(void) {
         join_reason=nc_link_reason(link);
         nc_join_action_t action=nc_join_decide(link,now-wifi_start,join_attempt);
         if(action==NC_JOIN_OK) {
+#ifdef GIZMO_NET_PERSIST
+            if(remember_pending) {
+                profile_error=!profile_flash_save(&join_credentials);
+                net_profile_t p;profile_status=profile_flash_load(&p);nc_wipe(&p,sizeof p);
+            }
+#endif
             forget_join(); wifi=W_UP;
         } else if(action==NC_JOIN_RETRY || action==NC_JOIN_FAIL) {
             if(link>=NC_LINK_DOWN) join_reason=link==NC_LINK_NOIP || link==NC_LINK_JOIN?
@@ -182,27 +228,49 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
         int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,NC_JOIN_ATTEMPTS,elapsed,t[state]);
 #endif
         if(n<0 || n>=255) return STORAGE_IO;
+#ifdef GIZMO_NET_PERSIST
+        const char *pref=profile_status==PROFILE_SAVED?"saved":profile_status==PROFILE_BLOCKED?"blocked":"none";
+        int added=snprintf((char*)r+1+n,255-(size_t)n,"Wi-Fi profile: %s%s%s\r\n",pref,remember_pending?" (save pending)":"",profile_error?" (flash error)":"");
+        if(added<0||added>=255-n)return STORAGE_IO;
+        n+=added;
+#endif
         r[0]=(uint8_t)n; return 0;
     }
-    if(cmd==NC_JOIN) {
+    if(cmd==NC_JOIN
+#ifdef GIZMO_NET_PERSIST
+        || cmd==NC_JOIN_SAVE
+#endif
+    ) {
         nc_credentials_t c;
-        if(!nc_take_credentials(q,&c)) return STORAGE_BAD_REQUEST;
-        if(wifi==W_JOINING || wifi==W_RETRY || wifi==W_UP) { nc_wipe(&c,sizeof c); return NC_FAILED; }
-        join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0;
-        if(!initialized) {
-            join_rc=cyw43_arch_init();
-            if(join_rc!=0) { nc_wipe(&c,sizeof c); forget_join(); join_reason="radio init failed"; wifi=W_FAILED; return NC_FAILED; }
-            initialized=true; cyw43_arch_enable_sta_mode();
+        if(!nc_take_credentials(q,&c))return STORAGE_BAD_REQUEST;
+        uint8_t rc;
+#ifdef GIZMO_NET_PERSIST
+        if(cmd==NC_JOIN_SAVE&&profile_status==PROFILE_BLOCKED)rc=STORAGE_IO;
+        else
+#endif
+        rc=begin_join(&c,cmd==NC_JOIN_SAVE);
+        nc_wipe(&c,sizeof c);return rc;
+    }
+    if(cmd==NC_LEAVE
+#ifdef GIZMO_NET_PERSIST
+        ||cmd==NC_FORGET
+#endif
+    ) {
+        stop(T_IDLE,true);forget_join();
+        if(initialized)cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
+        wifi=W_OFF;join_attempt=0;join_link=NC_LINK_DOWN;join_rc=0;join_reason="left by user";
+#ifdef GIZMO_NET_PERSIST
+        if(cmd==NC_FORGET){
+            profile_error=!profile_flash_forget();
+            net_profile_t p;profile_status=profile_flash_load(&p);nc_wipe(&p,sizeof p);
+            return profile_error?STORAGE_IO:0;
         }
-        stop(T_IDLE,true);
-        join_credentials=c; nc_wipe(&c,sizeof c);
-        return start_join()?0:NC_FAILED;
+#endif
+        return 0;
     }
-    if(cmd==NC_LEAVE) {
-        stop(T_IDLE,true); forget_join();
-        if(initialized) cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
-        wifi=W_OFF; join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0; join_reason="left by user"; return 0;
-    }
+#ifdef GIZMO_NET_PERSIST
+    if(cmd==NC_USE_SAVED)return use_profile();
+#endif
     if(cmd==NC_CLOSE) { stop(T_IDLE,true); return 0; }
     if(cmd==NC_CONNECTED) {
 #ifdef GIZMO_NET_TLS

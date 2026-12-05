@@ -99,7 +99,11 @@ static void storage_poll(void)
         return;
     uint8_t command = core.svc_command;
 #ifdef GIZMO_NET_CLIENT
+#ifdef GIZMO_NET_PERSIST
+    if(command>=NC_STATUS && command<=NC_USE_SAVED) core.svc_status=net_client_service(xram,command);
+#else
     if(command>=NC_STATUS && command<=NC_TLS_CONNECT) core.svc_status=net_client_service(xram,command);
+#endif
     else
 #endif
 #ifdef GIZMO_COPROC
@@ -502,6 +506,9 @@ int main(void)
         boot_failed("diagnostic link init failed");
 #endif
     set_stage("kernel released");
+#ifdef GIZMO_NET_PERSIST
+    net_client_autostart();
+#endif
 
     for (;;)
     {
