@@ -175,7 +175,7 @@ def main():
     help_text = (b"help  version  about  sysinfo  echo [text]  clear\r\n"
                  b"ascii  calc HH+HH  nim\r\n"
                  b"ls  cat NAME  stat NAME  mount  df  pwd\r\n"
-                 b"run NAME\r\n"
+                 b"run NAME  apps\r\n"
                  b"write NAME text  del NAME  ren OLD NEW\r\n")
     command(b"help\r", help_text)
 

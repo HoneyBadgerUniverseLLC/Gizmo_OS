@@ -224,6 +224,10 @@ not_run_bare:
     bcc not_run
     jmp run_command
 not_run:
+    MATCH cmd_apps
+    bcc not_apps
+    jmp apps_command
+not_apps:
     MATCH cmd_write
     bcc not_write_bare
     PRINT write_usage_text
@@ -380,7 +384,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME  apps\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -951,6 +955,7 @@ cmd_ls: .asciz "ls"
 cmd_cat: .asciz "cat"
 cmd_stat: .asciz "stat"
 cmd_run: .asciz "run"
+cmd_apps: .asciz "apps"
 cmd_write: .asciz "write"
 cmd_del: .asciz "del"
 cmd_ren: .asciz "ren"
@@ -1122,6 +1127,52 @@ resp_at:
     lda #1
     sta rw0_step
     rts
+
+apps_command:
+    PRINT apps_menu
+apps_read:
+    lda #3
+    brk
+    .byte 0
+    cmp #27
+    beq apps_exit
+    cmp #3
+    beq apps_exit
+    cmp #'1'
+    bcc apps_read
+    cmp #'8'
+    bcs apps_read
+    sec
+    sbc #'1'
+    asl
+    tax
+    lda apps_names,x
+    sta ptr
+    lda apps_names+1,x
+    sta ptr+1
+    ldy #0
+apps_copy:
+    lda (ptr),y
+    sta line,y
+    beq apps_launch
+    iny
+    bra apps_copy
+apps_launch:
+    sty line_len
+    ldy #4
+    jmp run_command
+apps_exit:
+    PRINT newline_text
+    jmp prompt
+apps_menu: .asciz "Applications (USB root)\r\n1 Hello  2 Catalog  3 Hex  4 Nim\r\n5 Notes  6 Stack language  7 Editor\r\nChoose 1-7 or Esc: "
+apps_names: .word apps_hello, apps_catalog, apps_hex, apps_nim, apps_notes, apps_forth, apps_editor
+apps_hello: .asciz "run HELLO.BIN"
+apps_catalog: .asciz "run CATALOG.BIN"
+apps_hex: .asciz "run HEX.BIN"
+apps_nim: .asciz "run NIM.BIN"
+apps_notes: .asciz "run NOTES.BIN"
+apps_forth: .asciz "run FORTH.BIN"
+apps_editor: .asciz "run EDITOR.BIN"
 
 run_command:
     jsr stor_name

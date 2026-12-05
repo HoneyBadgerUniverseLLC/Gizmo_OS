@@ -6,6 +6,8 @@
 | HEX.BIN | Convert one hexadecimal digit to four binary digits | 0–9, A–F, Esc |
 | NIM.BIN | Take-away game against the computer | 1–3, Esc |
 | NOTES.BIN | Temporary console scratchpad, 80 characters per line | Type, Backspace, Enter, Esc |
+| FORTH.BIN | Experimental 8-bit stack interpreter | 0–9, A–F, +, -, d, x, ., Esc |
+| EDITOR.BIN | Full-screen RAM-only editor, 240 bytes | Type, Backspace, Enter, Esc |
 | HELLO.BIN | SDK demonstration | Returns automatically |
 
 These are trusted native 65C02 programs, not GPK containers. The loader
@@ -18,3 +20,5 @@ Build with `sh sdk/build-native-apps.sh`. Use the package tool's
 Copy the BIN files to the root of the identified FAT drive only with owner
 approval; never overwrite an existing file without checking. No physical
 qualification has been performed for this set.
+
+The firmware application menu is available with the new `apps` command. It selects known 8.3 names and invokes the native loader. The currently installed loader can execute the new applications directly with `run FORTH.BIN` and `run EDITOR.BIN`; menu support requires the newer firmware. The stack interpreter is Forth-inspired, not a full Forth implementation.

@@ -350,7 +350,7 @@ class Cpu:
             return self.read(self._fetch16())
         if mode == 0x1C:  # abs,X
             return self._read_abs_x(self._fetch16())
-        if mode == 0x19 or op == 0x39:  # abs,Y
+        if mode == 0x18:  # abs,Y
             return self._read_abs_y(self._fetch16())
         if op in (0x21, 0xE1, 0xC1, 0x01, 0x41, 0x24, 0x2C):  # (zp,X) / BIT abs
             if op == 0x2C:

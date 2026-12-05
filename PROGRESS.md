@@ -982,3 +982,12 @@ Flash verification passed; the recovery copy was preserved and VGA was
 untouched. The maintainer then reported `run HELLO.BIN` worked on the
 physical machine. This is owner-reported acceptance, not a captured
 console transcript. Interactive applications still require physical tests.
+
+## Application expansion — December 5, 2026
+
+Maintainer reported the interactive Nim test worked. Added a full-screen
+RAM-only editor and a bounded 8-bit stack interpreter. The native shell
+now includes an interactive seven-entry application launcher. The model
+passed launch, missing file, cancellation, arithmetic and editor tests.
+Corrected absolute,Y ALU decoding in the CPU model, exposed by the stack
+interpreter. No flash performed for the new launcher.

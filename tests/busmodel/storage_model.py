@@ -41,7 +41,7 @@ def _entry(buf, offset, name, attr, cluster, size):
     _w32(buf, offset + 28, size)
 
 
-def make_volume(app=None):
+def make_volume(app=None, app_name='APP     BIN'):
     """Return the FAT16 image as a bytearray.
 
     When `app` is given it is stored as APP.BIN in cluster 9, so the shell's
@@ -91,7 +91,7 @@ def make_volume(app=None):
         count = (len(app) + 511) // 512
         for i in range(count):
             _w16(image, fat + (9 + i) * 2, 10 + i if i + 1 < count else 0xFFFF)
-        _entry(image, root + 192, "APP     BIN", 0x20, 9 if count else 0, len(app))
+        _entry(image, root + 192, app_name, 0x20, 9 if count else 0, len(app))
         image[data + 7 * 512:data + 7 * 512 + len(app)] = app
     return image
 
