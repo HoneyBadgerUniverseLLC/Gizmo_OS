@@ -1,6 +1,7 @@
 # Native development handoff status
 
-**Baseline:** 35737e4. N01 storage increment: commit `3b2f2c1`.
+**Baseline:** 35737e4. N01 storage: `3b2f2c1`, `fe789dd`. N02 protocol
+and Wi-Fi link: `9eb85ea`.
 **Date:** 2026-12-05
 **Owner gate:** no physical access, flash, reset, tags or releases.
 

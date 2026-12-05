@@ -470,6 +470,8 @@ authorization and a disposable synthetic USB drive; the procedure is in
 
 ## N02 direct connection: authenticated diagnostic protocol — December 5, 2026
 
+Implemented in commit `9eb85ea`.
+
 Implemented the host-testable half of the direct-connection milestone and a
 compile-only Wi-Fi link. Nothing joined a network and no device was opened.
 
