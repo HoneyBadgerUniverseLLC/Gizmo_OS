@@ -1,4 +1,4 @@
-# Native development handoff status
+Native development handoff status
 
 Baseline at handoff: 4be2f34 on main and development/ria-cycle-gates.
 Recheck current heads before work. f99b6b9 keyboard-only RIA was
