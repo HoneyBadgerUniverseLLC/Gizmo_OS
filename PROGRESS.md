@@ -339,3 +339,11 @@ establish video output.
 - Preserved a byte-identical copy of the existing stock RIA recovery image outside the source tree. File metadata confirms RP6502-RIA-W, Pico 2 W, RP2350. Recovery has not been exercised in this increment.
 - Isolated the actual software-paced bus implementation from the dormant PIO implementation. The GPIO mock regression passes all 128 CS/RWB/address combinations, checking clock and data ownership order and callback dispatch.
 - Rebuilt both firmware targets and reran the full native bus model, including SRAM corruption rejection. Candidate metadata identifies Pico 2 W / RP2350. Physical GPIO timing and boot remain unverified. No hardware was flashed.
+
+## Physical RIA trial and BRK correction
+
+- Owner authorized the RIA flash and entered BOOTSEL. Confirmed original device metadata and matching USB location, then wrote and verified the diagnostic candidate from 5ab1d64. The application re-enumerated at the same location with the Pico SDK USB serial identity. VGA was not flashed.
+- USB startup capture was empty; the later test input `HB-BOOT-OK\r` returned bytes `48 0d 0d ab` rather than the expected echo. The owner observed a blinking VGA cursor. This is not a successful physical kernel qualification; the precise boot stage was not captured.
+- Disassembly exposed a real W65C02S ABI defect: LLVM-MOS emits a one-byte BRK opcode, but the processor advances its saved return address past a second signature byte. Added explicit signature bytes, corrected the CPU model (including decimal flag clearing on interrupt), and exercised nonzero signature bytes in the syscall regression. The corrected model passes native boot, ABI and complete SRAM readback with corruption rejection.
+- Added persistent-in-RAM boot stage/counters and a bounded CPU TX prefix for USB status reporting on late connection, reconnect, failure or stage transition. Boot progress reports are emitted periodically only when attached. USB is not required for boot. The diagnostic image compiles; these reports have not yet been tested on hardware.
+- Corrected candidate is a new build, not the firmware currently installed. No further flash was performed. The stock recovery image remains available locally.

@@ -313,13 +313,13 @@ class Cpu:
         elif op == 0xEA:  # NOP
             pass
         elif op == 0x00:  # BRK: software interrupt via the IRQ vector
-            # LLVM-MOS encodes brk as a single byte with no signature byte,
-            # so the return address is the current PC.
+            # W65C02S BRK consumes an opcode and a signature byte.
+            self._fetch()
             ret = self.pc
             self._push(ret >> 8)
             self._push(ret & 0xFF)
             self._push(self.p | Cpu.BRK)
-            self.p |= Cpu.IRQ
+            self.p = (self.p | Cpu.IRQ) & ~Cpu.DEC
             lo = self.read(0xFFFE)
             hi = self.read(0xFFFF)
             self.pc = lo | (hi << 8)

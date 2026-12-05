@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <pico/stdio.h>
+#include <pico/stdio_usb.h>
 
 extern const unsigned char gizmo_kernel_image[];
 extern const size_t gizmo_kernel_image_len;
@@ -36,6 +37,54 @@ static uint8_t verify_loop[ACTION_VERIFY_LEN];
 static volatile uint32_t read_count;
 static volatile uint32_t write_count;
 
+/* Retain a bounded CPU-output prefix even when USB is not attached. */
+static uint8_t cpu_prefix[64];
+static unsigned cpu_prefix_len;
+static const char *boot_stage = "initializing";
+static const char *boot_error;
+static bool usb_was_connected;
+static bool report_pending = true;
+static uint32_t last_report;
+
+static void report_status(void)
+{
+    bool connected = stdio_usb_connected();
+    if (!connected)
+    {
+        usb_was_connected = false;
+        return;
+    }
+    uint32_t now = time_us_32();
+    bool active = loading || verifying;
+    if (!usb_was_connected || report_pending ||
+        (active && now - last_report >= 2000000u))
+    {
+        printf("[RIA] stage=%s loaded=%u verified=%u reads=%u writes=%u reset=%s\r\n",
+               boot_stage, (unsigned)load.pos, (unsigned)verification.pos,
+               (unsigned)read_count, (unsigned)write_count,
+               ria_bus_reset_held() ? "held" : "released");
+        if (boot_error)
+            printf("[RIA] BOOT FAILED: %s\r\n", boot_error);
+        if (cpu_prefix_len)
+        {
+            printf("[RIA] CPU TX prefix (hex):");
+            for (unsigned i = 0; i < cpu_prefix_len; ++i)
+                printf(" %02x", (unsigned)cpu_prefix[i]);
+            printf("\r\n");
+        }
+        report_pending = false;
+        last_report = now;
+    }
+    usb_was_connected = true;
+}
+
+static void set_stage(const char *stage)
+{
+    boot_stage = stage;
+    report_pending = true;
+    report_status();
+}
+
 static uint8_t loop[MEMLOAD_LEN];
 static uint8_t loop_byte_off;
 static uint8_t loop_addr_off;
@@ -44,6 +93,8 @@ static uint8_t loop_addr_off;
 static void console_tx(void *ctx, uint8_t byte)
 {
     (void)ctx;
+    if (cpu_prefix_len < sizeof cpu_prefix)
+        cpu_prefix[cpu_prefix_len++] = byte;
     putchar_raw((int)byte);
 }
 
@@ -128,10 +179,9 @@ static void reset_cycles(void)
 static void boot_failed(const char *reason)
 {
     hold_reset();
-    printf("BOOT FAILED: %s; loaded=%u verified=%u reads=%u writes=%u\r\n",
-           reason, (unsigned)load.pos, (unsigned)verification.pos,
-           (unsigned)read_count, (unsigned)write_count);
-    for (;;) sleep_ms(100);
+    boot_error = reason;
+    set_stage("failed");
+    for (;;) { report_status(); sleep_ms(100); }
 }
 
 static void run_boot_phase(bool *active)
@@ -140,6 +190,7 @@ static void run_boot_phase(bool *active)
     while (*active && !boot_fault)
     {
         bus_step();
+        report_status();
         if (time_us_32() - start > BOOT_TIMEOUT_US)
             boot_failed("transfer timed out");
     }
@@ -162,14 +213,14 @@ int main(void)
 {
     ria_bus_safe_start(); /* Hold reset before USB setup. */
     stdio_init_all();
-    sleep_ms(2000); /* let the USB CDC enumerate before the first output */
-    printf("GizmoOS RIA boot\r\n");
+    /* USB need not be present to boot; state is replayed when it connects. */
+    sleep_ms(2000);
+    set_stage("initializing");
     if (gizmo_kernel_image_len != KERNEL_IMAGE_LEN ||
         gizmo_kernel_image[VECTOR_OFFSET + 2] != (SRAM_IMAGE_BASE & 0xFF) ||
         gizmo_kernel_image[VECTOR_OFFSET + 3] != (SRAM_IMAGE_BASE >> 8))
     {
-        printf("BOOT FAILED: invalid embedded kernel image or reset vector\r\n");
-        for (;;) sleep_ms(100); /* Do not release RESB on an invalid image. */
+        boot_failed("invalid embedded kernel image or reset vector");
     }
     ria_core_init(&core, xram);
     ria_console_t console;
@@ -184,7 +235,7 @@ int main(void)
 
     action_load_init(&load, gizmo_kernel_image, SRAM_IMAGE_LEN, SRAM_IMAGE_BASE);
     program_loop();
-    printf("loading kernel image...\r\n");
+    set_stage("loading");
     reset_cycles();
     loading = true;
     core.reset_held = false;
@@ -198,7 +249,7 @@ int main(void)
     for (uint8_t i = 0; i < ACTION_VERIFY_LEN; ++i)
         core.regs[0x10 + i] = verify_loop[i];
     ria_core_set_reset_vector(&core, MEMLOAD_BASE);
-    printf("verifying kernel SRAM...\r\n");
+    set_stage("verifying");
     reset_cycles();
     verifying = true;
     core.reset_held = false;
@@ -217,13 +268,14 @@ int main(void)
         boot_failed("unexpected write during reset");
     if (!ria_core_release_reset(&core))
         boot_failed("kernel release refused");
-    printf("kernel SRAM verified, booting 65C02\r\n");
     ria_bus_release_reset();
+    set_stage("kernel released");
 
     for (;;)
     {
         bus_step();
         ria_console_task(&core, &console);
+        report_status();
     }
 
     return 0;

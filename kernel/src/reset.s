@@ -34,19 +34,23 @@ print_banner:
 console_loop:
     lda #$03            ; GETCHAR
     brk
+    .byte $00           ; 65C02 BRK signature byte
     cmp #$0d
     beq newline
     tax                 ; X = character
     lda #$02            ; PUTCHAR
     brk
+    .byte $00           ; 65C02 BRK signature byte
     bra console_loop
 newline:
     ldx #$0d
     lda #$02
     brk
+    .byte $00           ; 65C02 BRK signature byte
     ldx #$0a
     lda #$02
     brk
+    .byte $00           ; 65C02 BRK signature byte
     bra console_loop
 
 ; putc: send A on the console, waiting while TX is not ready. Preserves A, X.

@@ -41,3 +41,9 @@ setup before hardware qualification. VGA is still a diagnostic target.
 a GPIO mock and checks all 128 combinations of CS, RWB and register index.
 It checks output-enable ordering, read/write callback ordering and idle bus
 release, not electrical timing.
+
+The RIA diagnostic USB console reports the current boot stage, loaded and
+verified byte counts, register-access counts and reset state on connection
+and stage changes. Boot failures remain reportable after late attachment;
+a bounded prefix of bytes transmitted by the native CPU is retained in RAM
+and printed in hex on reconnect. These reports are separate from VGA.

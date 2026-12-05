@@ -7,16 +7,16 @@ vector are present), then replaces the reset vector with a tiny hand-assembled
 
     sei / cld / ldx #$ff / txs
     lda #$01    ; GET_VERSION -> expect X:A = 0x0100
-    brk
+    brk / .byte signature
     cpx #$01
     bne fail
     cmp #$00
     bne fail
     ldx #'Z'    ; PUTCHAR -> expect 'Z' on the console
     lda #$02
-    brk
+    brk / .byte signature
     lda #$7F    ; unknown call -> expect A = 0xFF
-    brk
+    brk / .byte signature
     cmp #$FF
     bne fail
     lda #$AA
@@ -36,12 +36,23 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cpu6502 import Cpu
 from machine import Machine
 
-PROGRAM = bytes.fromhex(
-    "78 d8 a2 ff 9a a9 01 00 e0 01 d0 18 c9 00 d0 14 "
-    "a2 5a a9 02 00 a9 7f 00 c9 ff d0 08 a9 aa 8d 00 03 "
-    "4c 21 04 a9 55 8d 00 03 4c 29 04"
-)
+# Include a nonzero signature byte in each BRK; the following instruction
+# must be executed intact after RTI. Patch branch and loop addresses explicitly.
 PROGRAM_BASE = 0x0400
+program = bytearray.fromhex(
+    "78 d8 a2 ff 9a a9 01 00 42 e0 01 d0 00 c9 00 d0 00 "
+    "a2 5a a9 02 00 99 a9 7f 00 55 c9 ff d0 00 a9 aa 8d 00 03 "
+    "4c 00 00 a9 55 8d 00 03 4c 00 00"
+)
+fail = program.index(bytes.fromhex("a9 55 8d 00 03"))
+for offset in (11, 15, 29):
+    assert program[offset] == 0xD0
+    program[offset + 1] = fail - (offset + 2)
+for offset in (36, 44):
+    assert program[offset] == 0x4C
+    address = PROGRAM_BASE + offset
+    program[offset + 1:offset + 3] = address.to_bytes(2, "little")
+PROGRAM = bytes(program)
 MARKER = 0x0300
 MAX_STEPS = 100_000
 

@@ -22,7 +22,7 @@ data. The kernel prints its banner on TX and echoes RX bytes on TX.
 
 ## System-call ABI v1
 
-Execute `BRK` with the call number in `A`. Arguments pass in `X` and `Y`;
+Execute `BRK` followed by a signature byte (`.byte $00` with LLVM-MOS), with the call number in `A`. W65C02S returns to the instruction after the signature byte. Arguments pass in `X` and `Y`;
 results return in `A` (and `X` for 16-bit values). The dispatcher
 distinguishes `BRK` from a hardware IRQ by the B flag in the stacked
 processor status.
