@@ -1176,3 +1176,6 @@ received 7 bytes (not exact expected HELLO match). Local listener closed.
 Manual HTTP send unsuccessful; built separate HTTPGET.BIN to automate
 connect/request/receive on the existing firmware. Model tests passed;
 physical HTTP not yet tested. Staged NET/HTTPGET.BIN; Y not mounted.
+
+HTTPGET.BIN installed on UUID-confirmed Y, exact SHA256 readback
+verified; NETCTL unchanged. Y safely ejected. Physical HTTP test pending.
