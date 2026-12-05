@@ -548,3 +548,24 @@ Physical boot, MSC enumeration, keyboard coexistence, `ls`/`stat`/`cat`
 over a real drive, removal and reinsertion remain **unverified**. VGA was
 unchanged. Recovery: `gizmo-ria-f99b6b9-standalone-pass.uf2`, or the
 pre-flash dump above.
+
+## First physical storage mount — December 5, 2026
+
+The keyboard-plus-storage candidate booted standalone on the physical
+RP6502 and the native shell reported a mounted volume: `mount` returned
+`GizmoOS storage v1.0: 7825400 sectors, FAT32, mounted read-only` (the
+owner transcribed it from the monitor).
+
+This is the first hardware evidence for the native storage path. It
+qualifies, for one 4 GB FAT32 medium:
+
+- boot and kernel entry with the keyboard and MSC host stacks both built in,
+- USB mass storage enumeration on the RIA host port,
+- FAT32 boot-sector parsing and mount on real media (the host tests used
+  synthetic images only),
+- the storage service mailbox running from the main loop without stalling
+  the console, since `mount` returned a prompt-ready line.
+
+Not yet observed: `ls`, `stat`, `cat` over real files, control-byte escaping
+on real data, removal and reinsertion, keyboard echo during a read, and
+sustained operation. No write path exists. VGA was unchanged.

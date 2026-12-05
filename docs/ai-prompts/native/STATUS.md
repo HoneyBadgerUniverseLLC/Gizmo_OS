@@ -38,10 +38,11 @@ Credentials come from a git-ignored `firmware/ria/net_credentials.h`; the
 build option is refused clearly when it is missing.
 
 **Flash state:** the keyboard-plus-storage candidate (`7236acbc…`) was
-written to the RIA with verification on 2026-12-05, then rebooted
-standalone by the owner. The device left BOOTSEL as expected. No boot
-transcript exists yet: the keyboard-host build exposes no USB serial
-console, so console evidence must come from the VGA monitor. The installed image
+written to the RIA with verification on 2026-12-05 and rebooted
+standalone. The owner confirmed a physical mount on a real 4 GB FAT32
+drive: `GizmoOS storage v1.0: 7825400 sectors, FAT32, mounted read-only`.
+That is the first hardware evidence for the native storage path. File
+access, removal/reinsertion and keyboard-during-read are still unobserved. The installed image
 before the flash was preserved as
 `~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (SHA-256 `f39d7c5a…`).
 
