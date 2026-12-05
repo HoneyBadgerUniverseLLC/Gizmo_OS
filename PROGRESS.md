@@ -891,3 +891,6 @@ shell's command set (three commands that answer `not supported`) and the
 service's raw `READ` command, so no new storage behaviour is claimed from
 this boot. No transcript was captured; the console remains VGA-only for
 this image.
+
+The owner then confirmed `del` answers `not supported`, which only the v1.3
+image does, so the flashed build is the one running.
