@@ -10,6 +10,7 @@
 .set line_len, $1e40
 .set overflow, $1e41
 .set last_cr, $1e42
+.set pkg_index, $1e4a
 .set ptr, $10
 .set remaining, $12
 .set stor_status, $13
@@ -228,6 +229,10 @@ not_run:
     bcc not_apps
     jmp apps_command
 not_apps:
+    MATCH cmd_pkg
+    bcc not_pkg
+    jmp pkg_command
+not_pkg:
     MATCH cmd_write
     bcc not_write_bare
     PRINT write_usage_text
@@ -384,7 +389,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME  apps\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -956,6 +961,7 @@ cmd_cat: .asciz "cat"
 cmd_stat: .asciz "stat"
 cmd_run: .asciz "run"
 cmd_apps: .asciz "apps"
+cmd_pkg: .asciz "pkg list"
 cmd_write: .asciz "write"
 cmd_del: .asciz "del"
 cmd_ren: .asciz "ren"
@@ -1140,12 +1146,16 @@ apps_read:
     beq apps_exit
     cmp #'1'
     bcc apps_read
-    cmp #'8'
+    cmp #'9'
     bcs apps_read
     sec
     sbc #'1'
     asl
     tax
+    jsr apps_copy_name
+    ldy #4
+    jmp run_command
+apps_copy_name:
     lda apps_names,x
     sta ptr
     lda apps_names+1,x
@@ -1159,13 +1169,12 @@ apps_copy:
     bra apps_copy
 apps_launch:
     sty line_len
-    ldy #4
-    jmp run_command
+    rts
 apps_exit:
     PRINT newline_text
     jmp prompt
-apps_menu: .asciz "Applications (USB root)\r\n1 Hello  2 Catalog  3 Hex  4 Nim\r\n5 Notes  6 Stack language  7 Editor\r\nChoose 1-7 or Esc: "
-apps_names: .word apps_hello, apps_catalog, apps_hex, apps_nim, apps_notes, apps_forth, apps_editor
+apps_menu: .asciz "Applications (USB root)\r\n1 Hello  2 Catalog  3 Hex  4 Nim\r\n5 Notes  6 Stack language  7 Editor  8 Save editor\r\nChoose 1-8 or Esc: "
+apps_names: .word apps_hello, apps_catalog, apps_hex, apps_nim, apps_notes, apps_forth, apps_editor, apps_pedit
 apps_hello: .asciz "run HELLO.BIN"
 apps_catalog: .asciz "run CATALOG.BIN"
 apps_hex: .asciz "run HEX.BIN"
@@ -1173,6 +1182,48 @@ apps_nim: .asciz "run NIM.BIN"
 apps_notes: .asciz "run NOTES.BIN"
 apps_forth: .asciz "run FORTH.BIN"
 apps_editor: .asciz "run EDITOR.BIN"
+apps_pedit: .asciz "run PEDIT.BIN"
+
+; Inventory of the supported starter applications, using actual FAT stat.
+pkg_command:
+    PRINT pkg_header
+    lda #0
+    sta pkg_index
+pkg_next:
+    ldx pkg_index
+    jsr apps_copy_name
+    lda #'p'
+    sta line
+    lda #'k'
+    sta line+1
+    lda #'g'
+    sta line+2
+    ldy #4
+    jsr stor_name
+    bcc pkg_done
+    lda #svc_stat
+    jsr stor_cmd
+    cmp #stor_ok
+    beq pkg_present
+    cmp #stor_not_found
+    beq pkg_missing
+    jsr stor_report
+    bra pkg_done
+pkg_missing:
+    jsr stor_report
+    bra pkg_advance
+pkg_present:
+    jsr stor_payload
+pkg_advance:
+    inc pkg_index
+    inc pkg_index
+    lda pkg_index
+    cmp #16
+    bcc pkg_next
+pkg_done:
+    jmp prompt
+pkg_header: .asciz "Starter package inventory (USB root)\r\n"
+
 
 run_command:
     jsr stor_name

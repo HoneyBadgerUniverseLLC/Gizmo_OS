@@ -35,16 +35,19 @@ def test_menu():
         s = Session(storage)
         for keys, expected in ((b"91", b"Hello from a native GizmoOS application!"),
                                (b"7", b"run EDITOR.BIN: not found"),
-                               (b"\x1b", b"Choose 1-7 or Esc: ")):
+                               (b"\x1b", b"Choose 1-8 or Esc: ")):
             before = len(s.machine.ria.tx)
             sp = s.cpu.sp
             s.machine.ria.feed_rx(b"apps\r")
-            assert run_until(s.cpu, s.machine, lambda: s.machine.ria.tx.endswith(b"Choose 1-7 or Esc: "))
+            assert run_until(s.cpu, s.machine, lambda: s.machine.ria.tx.endswith(b"Choose 1-8 or Esc: "))
             s.machine.ria.feed_rx(keys)
             assert run_until(s.cpu, s.machine, lambda: s.machine.ria.tx.endswith(PROMPT))
             assert expected in s.machine.ria.tx[before:]
             assert s.cpu.sp == sp
-        print("PASS application menu: launch, missing file, invalid choice, cancel")
+        s.command(b"pkg list\r", b"Starter package inventory (USB root)\r\n" +
+                  f"HELLO.BIN: {len(image)} bytes, file, attr 20\r\n".encode() +
+                  b"pkg CATALOG.BIN: not found\r\npkg HEX.BIN: not found\r\npkg NIM.BIN: not found\r\npkg NOTES.BIN: not found\r\npkg FORTH.BIN: not found\r\npkg EDITOR.BIN: not found\r\npkg PEDIT.BIN: not found\r\n")
+        print("PASS application menu and starter package inventory")
     finally:
         storage.close()
 
@@ -61,3 +64,44 @@ test_app("hex", b"Esc exits): ", b"F\x03", [b"1111\r\n"])
 test_app("nim", b"Esc exits): ", b"\x03", [b"7 left."])
 test_app("notes", b"exits).\r\n", b"abc\x03", [b"abc\r\n"])
 test_app("notes", b"exits).\r\n", b"abc\x08d\x1b", [b"abc\x08 \x08d", b"\r\nabd\r\n"])
+
+def test_pedit():
+    _, image = read_package(ROOT / "build/sdk/pedit.gpk")
+    for writable in (False, True):
+        storage = StorageModel(make_volume(app=image), writable=writable)
+        try:
+            s = Session(storage)
+            start = len(s.machine.ria.tx)
+            sp = s.cpu.sp
+            s.machine.ria.feed_rx(b"run APP.BIN\r")
+            assert run_until(s.cpu, s.machine, lambda: s.machine.ria.tx.endswith(b"Esc/Ctrl-C exits\r\n\r\n"))
+            s.machine.ria.feed_rx(b"hello\rworld\x131\x131\x1b")
+            assert run_until(s.cpu, s.machine, lambda: s.machine.ria.tx.endswith(PROMPT))
+            out = bytes(s.machine.ria.tx[start:])
+            if writable:
+                assert b"Saved." in out and b"File exists; not overwritten." in out, out
+                s.command(b"cat NOTE1.TXT\r", b"hello\rworld")
+                s.command(b"stat NOTE1.TXT\r", b"NOTE1.TXT: 11 bytes, file, attr 20\r\n")
+            else:
+                assert b"Save unavailable" in out and b"Saved." not in out, out
+                s.command(b"stat NOTE1.TXT\r", b"stat NOTE1.TXT: not found\r\n")
+            assert s.cpu.sp == sp
+            print("PASS persistent editor", "write-enabled" if writable else "read-only refusal")
+        finally:
+            storage.close()
+
+def test_create_range():
+    # LDX ptr low; LDY ptr high; BRK 4; STA $2fff; RTS.
+    for ptr in (0x1fff, 0x2f2a, 0xff00):
+        app = bytes((0xa2,ptr&255,0xa0,ptr>>8,0xa9,4,0,0,0x8d,0xff,0x2f,0x60))
+        storage = StorageModel(make_volume(app=app), writable=True)
+        try:
+            s = Session(storage)
+            s.command(b"run APP.BIN\r", b"\r\n")
+            assert s.machine.sram[0x2fff] == 5, ptr
+        finally:
+            storage.close()
+    print("PASS file-create ABI rejects pointers outside app slot")
+
+test_pedit()
+test_create_range()

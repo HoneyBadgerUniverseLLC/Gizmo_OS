@@ -18,7 +18,7 @@ bool keyboard_pop(keyboard_queue_t *q,uint8_t *byte) {
 static uint8_t translate(uint8_t key,uint8_t modifiers,bool caps) {
     bool shift=(modifiers&0x22)!=0, ctrl=(modifiers&0x11)!=0;
     if(modifiers&0xcc) return 0; /* Alt and GUI combinations are not text. */
-    if(ctrl) return key==6 ? 3 : 0; /* Ctrl-C cancels a shell line. */
+    if(ctrl) return key==6 ? 3 : key==22 ? 19 : 0; /* Ctrl-C, Ctrl-S */
     if(key>=4 && key<=29) return (uint8_t)((shift!=caps?'A':'a')+key-4);
     if(key>=30 && key<=39) return (uint8_t)(shift?"!@#$%^&*()"[key-30]:"1234567890"[key-30]);
     switch(key) {

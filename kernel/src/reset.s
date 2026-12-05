@@ -74,13 +74,63 @@ not_version:
     jmp irq_done
 not_putchar:
     cmp #$03
-    bne sys_unknown
+    bne not_getchar
 sys_getchar:
     lda $ffe0
     and #$40
     beq sys_getchar
     lda $ffe2
     sta $0103,x         ; return character in A
+    jmp irq_done
+not_getchar:
+    cmp #$04
+    bne sys_unknown
+    ; X:Y points to a complete 215-byte create request in app SRAM.
+    ; X is the interrupt frame pointer, not the caller's X.
+    lda $0102,x
+    sta $10
+    lda $0101,x
+    sta $11
+    cmp #$20
+    bcc file_range
+    cmp #$2f
+    bcc file_copy
+    bne file_range
+    lda $10
+    cmp #$2a
+    bcs file_range
+file_copy:
+    ldy #13
+    lda ($10),y
+    cmp #201
+    bcs file_range
+    iny
+    lda ($10),y
+    bne file_range
+    lda #1
+    sta $ffe5
+    lda #0
+    sta $ffe6
+    lda #$f0
+    sta $ffe7
+    ldy #0
+file_copy_loop:
+    lda ($10),y
+    sta $ffe4
+    iny
+    cpy #215
+    bne file_copy_loop
+    lda #6
+    sta $ffe3
+file_wait:
+    lda $ffe3
+    bmi file_wait
+    and #$7f
+    sta $0103,x
+    jmp irq_done
+file_range:
+    lda #5
+    sta $0103,x
     jmp irq_done
 sys_unknown:
     lda #$ff

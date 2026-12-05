@@ -3,6 +3,7 @@
 .set GIZMO_GET_VERSION, 0x01
 .set GIZMO_PUTCHAR, 0x02
 .set GIZMO_GETCHAR, 0x03
+.set GIZMO_FILE_CREATE, 0x04
 .macro GIZMO_CALL number
     lda #\number
     brk

@@ -1000,3 +1000,15 @@ Added the mapping and regression checks for press, hold and repeat after
 release. Added Ctrl-C as an alternate exit to all five interactive native
 applications. Keyboard and 65C02 application tests passed. Hardware
 verification remains pending; the previous loader image is recoverable.
+
+## File creation and starter inventory — December 5, 2026
+
+Added optional BRK call 4 for a bounded 215-byte create request, restricted
+to application SRAM and a maximum 200-byte payload. PEDIT uses Ctrl-S to
+create numbered notes without replacing existing files. The read-only
+model refuses saves; the write-enabled model saves and reads back the
+exact bytes, refuses a duplicate, and returns to shell. Invalid pointers
+are rejected. The eight-entry launcher and `pkg list` inventory query real
+FAT entries. The raw READ service now reports partial sector I/O failures
+instead of success, with a targeted regression. Physical write tests
+remain pending; no physical media was accessed in this development step.

@@ -31,6 +31,7 @@ processor status.
 | `GET_VERSION` | `0x01` | — | `X:A` = `0x0100` (version 1.0) |
 | `PUTCHAR` | `0x02` | `X` = character | — |
 | `GETCHAR` | `0x03` | — | `A` = next console byte (waits) |
+| `FILE_CREATE` | `0x04` | X:Y = low:high pointer to 215-byte app request | A = storage status |
 | unknown | other | — | `A` = `0xFF` |
 
 The reset entry exercises the ABI directly: it prints the banner, then runs
@@ -89,3 +90,15 @@ addition/subtraction), `nim` and the storage client. All run through the
 native console ABI and pass instruction-model tests; the storage commands
 have not been physically exercised. See the [native SDK](../sdk/README.md)
 for the provisional application slot.
+
+### File creation extension
+
+The optional call 4 accepts a request wholly within $2000-$2FFF (start
+$2000-$2F29). Bytes 0–12 are a NUL-terminated FAT 8.3 name, bytes 13–14
+are a little-endian length (0–200), and bytes 15–214 are the data buffer.
+The kernel copies the complete request into the storage mailbox and returns
+the service status in A; X and Y are preserved. Status 0 means created,
+5 means range error, 7 means unsupported, 11 means already exists, and
+255 means the running kernel predates this optional call. No existing
+file is overwritten. The write-enabled firmware is experimental; the
+read-only build rejects file creation.

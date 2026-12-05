@@ -430,9 +430,13 @@ static uint8_t cmd_read(storage_service_t *svc, writer_t *w)
         result = fat_ro_read(&svc->fs, &entry, offset + consumed,
                              svc->xram + STORAGE_RESP_ADDR + 1 + w->len,
                              w->cap - w->len, &got);
+        if (result != FAT_RO_OK)
+            return map_result(svc, result);
+        if (!got)
+            return STORAGE_IO;
         consumed += (uint32_t)got;
         w->len += got;
-        if (result != FAT_RO_OK || !got || offset + consumed >= entry.size)
+        if (offset + consumed >= entry.size)
             break;
     }
     uint8_t *header = svc->xram + STORAGE_RESP_ADDR + 1;

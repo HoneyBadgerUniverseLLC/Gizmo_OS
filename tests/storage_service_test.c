@@ -411,7 +411,15 @@ static void test_raw_read(void)
     set_name("NOPE.BIN");
     set_u32(13, 0);
     assert(run(STORAGE_CMD_READ) == STORAGE_NOT_FOUND);
-    printf("PASS raw read is verbatim, chunked and refuses directories\n");
+    /* A partial sector read must never be reported as a complete chunk. */
+    init_service();
+    set_name("HELLO.TXT");
+    set_u32(13, 500);
+    disk.fail_lba = true;
+    disk.bad_lba = DATA_LBA + 6;
+    assert(run(STORAGE_CMD_READ) == STORAGE_IO);
+    disk.fail_lba = false;
+    printf("PASS raw read is verbatim, chunked and reports partial I/O failure\n");
 }
 
 static void test_unknown_command(void)

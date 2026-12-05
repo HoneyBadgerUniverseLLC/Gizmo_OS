@@ -65,3 +65,10 @@ exercise the packages through the native storage loader. The catalog, hex
 converter, Nim game and console scratchpad use only the version 1 console
 ABI. Escape exits interactive programs; Notes is temporary, not a file
 editor. The catalog lists the separately exported 8.3 filenames.
+
+### Optional file creation service
+
+See [kernel ABI](../kernel/README.md) for call 4 and its 215-byte request.
+PEDIT demonstrates it. Use Ctrl-S and choose a new numbered filename;
+never infer a successful save from a nonzero status. Physical write
+qualification is pending and must use a disposable test drive.
