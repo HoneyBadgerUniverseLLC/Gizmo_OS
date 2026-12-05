@@ -14,6 +14,10 @@ cd "$(dirname "$0")"
 SDK=${PICO_SDK_PATH:-$HOME/PicoOS/picocalc/pico-sdk}
 TOOL=/Applications/ArmGNUToolchain/14.3.rel1/arm-none-eabi/bin
 
+# Build and embed the native kernel image the RIA loads into the 65C02.
+sh ../kernel/build.sh
+python3 embed_kernel.py ../build/kernel/gizmo-kernel.bin ria/kernel_image.c
+
 build_role() {
   role=$1
   dir="../build/firmware-rp2350-${role}"

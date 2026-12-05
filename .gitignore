@@ -11,3 +11,4 @@ __pycache__/
 *.pyc
 
 /tools/rp6502-*.zip
+/firmware/ria/kernel_image.c

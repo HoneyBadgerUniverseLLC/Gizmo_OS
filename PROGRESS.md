@@ -231,6 +231,24 @@ action-loop event wiring, then VGA scanvideo and a first flashable image.
 These remain hardware-timing-bound and are compile-verifiable here, not
 electrically validated.
 
+## 2026-12-04 full-system kickoff — increment 14: bootable RIA firmware image
+
+- Wrote the real RIA boot path [firmware/ria/main.c](firmware/ria/main.c):
+  safe start, slow PHI2, program the `$FFF0` copy loop, release RESB, serve
+  reads while patching operands (a `$FFF4` read triggers the next patch),
+  re-assert RESB, swap the reset vector to `$0200`, release, then serve the
+  register window and bridge the console over USB CDC.
+- Added [firmware/embed_kernel.py](firmware/embed_kernel.py) and wired the
+  kernel-image embedding into [firmware/build.sh](firmware/build.sh); the
+  generated [firmware/ria/kernel_image.c](firmware/ria/kernel_image.c) is
+  gitignored.
+- Evidence: RIA firmware builds clean on `pico2_w` with the 64 KiB kernel
+  image embedded (88 KiB `.bin`, 177 KiB `.uf2`, `rp2350-arm-s` per
+  `picotool`). This is compile-verified only; the PIO phase timing and the
+  `$FFF4` read-event detection are validated on hardware, not in the model.
+- Still no flash: the recovery UF2 files are not yet available, and the bus
+  timing must be validated on the board first.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.

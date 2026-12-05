@@ -56,7 +56,8 @@ if(GIZMO_ROLE STREQUAL "ria")
     common/action.c
     ria/phi2.c
     ria/bus.c
-    ria/bus_decode.c)
+    ria/bus_decode.c
+    ria/kernel_image.c)
   target_include_directories(gizmo_${GIZMO_ROLE} PRIVATE ria)
   pico_generate_pio_header(gizmo_${GIZMO_ROLE} ${CMAKE_CURRENT_LIST_DIR}/ria/phi2.pio)
   pico_generate_pio_header(gizmo_${GIZMO_ROLE} ${CMAKE_CURRENT_LIST_DIR}/ria/bus.pio)
