@@ -99,7 +99,7 @@ static void storage_poll(void)
         return;
     uint8_t command = core.svc_command;
 #ifdef GIZMO_NET_CLIENT
-    if(command>=NC_STATUS && command<=NC_CONNECTED) core.svc_status=net_client_service(xram,command);
+    if(command>=NC_STATUS && command<=NC_TLS_CONNECT) core.svc_status=net_client_service(xram,command);
     else
 #endif
 #ifdef GIZMO_COPROC

@@ -10,6 +10,10 @@
 #define NC_RECV 0x35u
 #define NC_CLOSE 0x36u
 #define NC_CONNECTED 0x37u
+#define NC_CLOCK 0x38u
+#define NC_TLS_CONNECT 0x39u
+#define NC_CLOCK_REQUIRED 22u
+#define NC_TLS_FAILED 23u
 #define NC_PENDING 17u
 #define NC_OFFLINE 18u
 #define NC_FAILED 19u

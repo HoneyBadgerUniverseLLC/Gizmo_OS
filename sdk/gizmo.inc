@@ -41,3 +41,7 @@
 .set GIZMO_NET_RECV, 0x35
 .set GIZMO_NET_CLOSE, 0x36
 .set GIZMO_NET_CONNECTED, 0x37
+
+; Optional TLS1 bench firmware only.
+.set GIZMO_NET_CLOCK, 0x38
+.set GIZMO_NET_TLS_CONNECT, 0x39

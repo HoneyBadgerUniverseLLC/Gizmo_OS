@@ -212,3 +212,52 @@ def test_httpget():
         finally:
             storage.close()
 test_httpget()
+
+def test_httpsget():
+    _, image=read_package(ROOT/"build/sdk/httpsget.gpk")
+    for scenario in ("success","bad_clock","clock_rejected","tls_rejected","old_firmware"):
+        storage=StorageModel(make_volume(app=image))
+        class Mailbox:
+            def __init__(self): self.calls=[]; self.polls=0; self.reads=0
+            def execute(self,ram,cmd):
+                if cmd<0x30: return storage.execute(ram,cmd)
+                self.calls.append(cmd); ram[0xf100]=0
+                if cmd==0x38:
+                    assert bytes(ram[0xf000:0xf00b])==bytes([10])+b"1796472000"
+                    return 6 if scenario in ("clock_rejected","old_firmware") else 0
+                if cmd==0x39:
+                    assert bytes(ram[0xf000:0xf010])==bytes([11,3])+b"example.com443"
+                    return 0
+                if cmd==0x37:
+                    self.polls+=1
+                    return 17 if self.polls==1 else 23 if scenario=="tls_rejected" else 0
+                if cmd==0x34:
+                    request=b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"
+                    assert bytes(ram[0xf000:0xf001+len(request)])==bytes([len(request)])+request
+                if cmd==0x35:
+                    self.reads+=1
+                    if self.reads==1:
+                        b=b"HTTP/1.1 200 OK\r\n\r\nSecure"
+                        ram[0xf100:0xf101+len(b)]=bytes([len(b)])+b
+                        return 0
+                    return 21
+                return 0
+        try:
+            s=Session(storage); m=Mailbox(); s.machine.ria.storage=m
+            before=len(s.machine.ria.tx); stack=s.cpu.sp
+            s.machine.ria.feed_rx(b"run APP.BIN\r")
+            assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(b"UTC epoch (10 digits): "))
+            keys=b"123\r" if scenario=="bad_clock" else b"1796472000\r"
+            if scenario in ("success","tls_rejected"): keys+=b"example.com\r"
+            s.machine.ria.feed_rx(keys)
+            assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(PROMPT))
+            out=bytes(s.machine.ria.tx[before:])
+            if scenario=="success":
+                assert b"TLS verified; request queued" in out and b"Secure" in out
+                assert m.calls==[0x36,0x38,0x39,0x37,0x37,0x34,0x35,0x35,0x36],m.calls
+            else:
+                assert 0x34 not in m.calls and b"TLS verified;" not in out
+            assert m.calls[-1]==0x36 and s.cpu.sp==stack
+            print("PASS HTTPSGET",scenario)
+        finally: storage.close()
+test_httpsget()

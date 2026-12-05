@@ -1187,3 +1187,7 @@ Wi-Fi, DHCP, DNS, outbound TCP and plain HTTP retrieval are now
 owner-confirmed. Mac independently observed ICMP and local TCP acceptance;
 exact HTTP response was not captured. HTTPS and SSH remain unimplemented.
 No new firmware or media changes for this documentation milestone.
+
+## HTTPS trial candidate
+
+Built optional TLS 1.2 firmware gizmo_ria_tls1 and native HTTPSGET.BIN. Actual Mbed TLS host loopback verified encryption and rejected incorrect hostname, unknown CA, expired certificate and missing clock. 65C02 app and existing regressions passed. Firmware hash b523d21a43016ce4eaba92f7f844b2a29b9e4f0bbf6bdf21b3a9d2674768ccff; app hash 808464ca9fe04016634cd567b07938cd4bcf1ccf852f3496fa86d475f50da256. Working netclient1 recovery preserved. Y absent; not installed or flashed. Hardware TLS, browser, SSH and cross-platform authenticated link remain pending. See docs/TLS-CLIENT.md.

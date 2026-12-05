@@ -10,6 +10,12 @@
 #include <lwip/netif.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef GIZMO_NET_TLS
+#include "tls_stream.h"
+static bool secure,secure_ready;
+static int secure_error;
+static uint32_t secure_flags;
+#endif
 typedef enum { W_OFF,W_JOINING,W_UP,W_FAILED } wifi_t;
 typedef enum { T_IDLE,T_DNS,T_CONNECTING,T_UP,T_EOF,T_FAILED } tcp_t;
 static wifi_t wifi;
@@ -24,6 +30,10 @@ static unsigned head,count;
 static uint32_t ms(void) { return to_ms_since_boot(get_absolute_time()); }
 static void stop(tcp_t next,bool discard) {
     ++epoch;
+#ifdef GIZMO_NET_TLS
+    if(secure) { discard=true; if(next==T_FAILED && !secure_error) secure_error=-1; }
+    tls_reset(); secure=secure_ready=false;
+#endif
     if(pcb) {
         struct tcp_pcb *p=pcb; pcb=NULL;
         tcp_arg(p,NULL); tcp_recv(p,NULL); tcp_err(p,NULL); tcp_abort(p);
@@ -61,6 +71,33 @@ static void dns_done(const char *name,const ip_addr_t *ip,void *arg) {
     if(state!=T_DNS || (uint32_t)(uintptr_t)arg!=epoch) return;
     if(!ip || !open_tcp(ip)) stop(T_FAILED,true);
 }
+#ifdef GIZMO_NET_TLS
+static int tls_tx(void *ctx,const unsigned char *b,size_t n) {
+    (void)ctx;
+    if(state!=T_UP || !pcb) return -2;
+    size_t avail=tcp_sndbuf(pcb);
+    if(n>avail) n=avail;
+    if(n>1024) n=1024;
+    if(!n) return -1;
+    err_t e=tcp_write(pcb,b,(u16_t)n,TCP_WRITE_FLAG_COPY);
+    if(e==ERR_MEM) return -1;
+    if(e!=ERR_OK) return -2;
+    tcp_output(pcb); return (int)n;
+}
+static int tls_rx(void *ctx,unsigned char *b,size_t n) {
+    (void)ctx;
+    if(n>count) n=count;
+    if(!n) return state==T_EOF?0:state==T_FAILED?-2:-1;
+    for(size_t i=0;i<n;i++) b[i]=rx[(head+i)%RX_CAP];
+    head=(head+n)%RX_CAP; count-=n;
+    if(pcb) tcp_recved(pcb,(u16_t)n);
+    return (int)n;
+}
+static uint8_t tls_failure(void) {
+    secure_error=tls_last_error(); secure_flags=tls_verify_flags();
+    stop(T_FAILED,true); return NC_TLS_FAILED;
+}
+#endif
 void net_client_poll(void) {
     if(!initialized) return;
     uint32_t now=ms();
@@ -76,17 +113,41 @@ void net_client_poll(void) {
         stop(T_FAILED,false); wifi=W_FAILED;
     }
     if((state==T_DNS || state==T_CONNECTING) && now-tcp_start>=15000u) stop(T_FAILED,true);
+#ifdef GIZMO_NET_TLS
+    if(secure && !secure_ready) {
+        if(state==T_UP) {
+            int r=tls_handshake();
+            if(r==1) secure_ready=true;
+            else if(r<0 || now-tcp_start>=60000u) tls_failure();
+        } else if(state==T_EOF || state==T_FAILED) tls_failure();
+    }
+#endif
 }
 uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     uint8_t *q=ram+STORAGE_REQ_ADDR,*r=ram+STORAGE_RESP_ADDR;
     r[0]=0;
+#ifdef GIZMO_NET_TLS
+    if(cmd==NC_CLOCK) {
+        if(q[0]!=10) return STORAGE_BAD_REQUEST;
+        uint64_t epoch_seconds=0;
+        for(unsigned i=1;i<=10;i++) {
+            if(q[i]<'0'||q[i]>'9') return STORAGE_BAD_REQUEST;
+            epoch_seconds=epoch_seconds*10+q[i]-'0';
+        }
+        return tls_set_clock(epoch_seconds)?0:STORAGE_BAD_REQUEST;
+    }
+#endif
     if(cmd==NC_STATUS) {
         static const char *const w[]={"off","joining","up","failed"};
         static const char *const t[]={"idle","DNS","connecting","connected","EOF","failed"};
         const char *ip="0.0.0.0";
         char addr[16];
         if(wifi==W_UP && netif_default) { ip4addr_ntoa_r(netif_ip4_addr(netif_default),addr,sizeof addr); ip=addr; }
+#ifdef GIZMO_NET_TLS
+        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; TCP %s; TLS %s err %d flags %lx\r\n",w[wifi],ip,t[state],secure?(secure_ready?"verified":"handshake"):"off",secure_error,(unsigned long)secure_flags);
+#else
         int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; TCP %s\r\n",w[wifi],ip,t[state]);
+#endif
         if(n<0 || n>=255) return STORAGE_IO;
         r[0]=(uint8_t)n; return 0;
     }
@@ -111,11 +172,28 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     }
     if(cmd==NC_CLOSE) { stop(T_IDLE,true); return 0; }
     if(cmd==NC_CONNECTED) {
+#ifdef GIZMO_NET_TLS
+        if(secure && !secure_ready) return NC_PENDING;
+        if(secure && secure_ready && (state==T_UP || state==T_EOF)) return 0;
+        if(secure && state==T_FAILED) return tls_failure();
+        if(state==T_FAILED && (secure_error || secure_flags)) return NC_TLS_FAILED;
+#endif
         if(state==T_UP) return 0;
         if(state==T_DNS||state==T_CONNECTING) return NC_PENDING;
         return state==T_EOF?NC_EOF:NC_FAILED;
     }
     if(cmd==NC_RECV) {
+#ifdef GIZMO_NET_TLS
+        if(state==T_FAILED && (secure_error || secure_flags)) return NC_TLS_FAILED;
+        if(secure) {
+            if(!secure_ready) return NC_AGAIN;
+            int n=tls_read(r+1,NC_CHUNK);
+            if(n==-2) return NC_AGAIN;
+            if(n<0) return tls_failure();
+            if(!n) { stop(T_EOF,true); return NC_EOF; }
+            r[0]=(uint8_t)n; return 0;
+        }
+#endif
         unsigned n=count<NC_CHUNK?count:NC_CHUNK;
         if(n) {
             for(unsigned i=0;i<n;i++) r[1+i]=rx[(head+i)%RX_CAP];
@@ -128,11 +206,24 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
         return NC_FAILED;
     }
     if(wifi!=W_UP) return NC_OFFLINE;
-    if(cmd==NC_CONNECT) {
+    if(cmd==NC_CONNECT
+#ifdef GIZMO_NET_TLS
+        || cmd==NC_TLS_CONNECT
+#endif
+    ) {
         nc_endpoint_t e;
         if(!nc_parse_endpoint(q,&e)) return STORAGE_BAD_REQUEST;
         if(state!=T_IDLE && state!=T_FAILED) return NC_FAILED;
-        stop(T_IDLE,true); port=e.port; tcp_start=ms(); state=T_DNS;
+        stop(T_IDLE,true);
+#ifdef GIZMO_NET_TLS
+        secure_error=0; secure_flags=0;
+        if(cmd==NC_TLS_CONNECT) {
+            if(!tls_clock_ready()) return NC_CLOCK_REQUIRED;
+            if(!tls_start(e.host,tls_tx,tls_rx,NULL)) return tls_failure();
+            secure=true;
+        }
+#endif
+        port=e.port; tcp_start=ms(); state=T_DNS;
         ip_addr_t ip;
         err_t rc=dns_gethostbyname(e.host,&ip,dns_done,(void*)(uintptr_t)epoch);
         if(rc==ERR_INPROGRESS) return 0;
@@ -141,8 +232,15 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     }
     if(cmd==NC_SEND) {
         unsigned n=q[0];
-        if(state!=T_UP||!pcb) return NC_FAILED;
         if(!n||n>NC_CHUNK) return STORAGE_BAD_REQUEST;
+#ifdef GIZMO_NET_TLS
+        if(secure) {
+            if(!secure_ready) return NC_AGAIN;
+            int r=tls_write(q+1,n);
+            return r<0?tls_failure():r==0?NC_AGAIN:0;
+        }
+#endif
+        if(state!=T_UP||!pcb) return NC_FAILED;
         if(tcp_sndbuf(pcb)<n) return NC_AGAIN;
         err_t e=tcp_write(pcb,q+1,(u16_t)n,TCP_WRITE_FLAG_COPY);
         if(e==ERR_MEM) return NC_AGAIN;
