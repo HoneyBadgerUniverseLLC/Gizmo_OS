@@ -102,7 +102,7 @@ static fat_rw_result_t fat_write(fat_rw_t *rw, uint32_t cluster,
         if (rw->fs.bits == 16)
             put16(p, (uint16_t)value);
         else
-            put32(p, value & 0x0FFFFFFFu);
+            put32(p, (le32(p) & 0xF0000000u) | (value & 0x0FFFFFFFu));
         r = flush_sector(rw, lba);
         if (r != FAT_RW_OK)
             return r;
@@ -248,6 +248,8 @@ static fat_rw_result_t scan_root(fat_rw_t *rw, const char *name,
                 }
                 continue;
             }
+            if (p[0] == 0)
+                return FAT_RW_NOT_FOUND;
             if (!entry_matches(p, short_name))
                 continue;
             out->lba = lba;
@@ -277,13 +279,22 @@ static fat_rw_result_t invalidate(fat_rw_t *rw)
 /* Collect `need` free clusters without modifying anything. */
 static fat_rw_result_t allocate(fat_rw_t *rw, uint32_t need)
 {
-    uint32_t found = 0;
+    uint32_t found = 0, cached = UINT32_MAX;
+    uint32_t bytes = rw->fs.bits / 8u;
     for (uint32_t c = 2; c - 2 < rw->fs.clusters && found < need; ++c)
     {
-        uint32_t value;
-        fat_rw_result_t r = fat_read(rw, c, &value);
-        if (r != FAT_RW_OK)
-            return r;
+        uint32_t pos = c * bytes, rel = pos / SECTOR;
+        if (rel >= rw->fs.fat_sectors)
+            return FAT_RW_FORMAT;
+        if (rel != cached)
+        {
+            fat_rw_result_t r = read_sector(rw, rw->fs.fat + rel);
+            if (r != FAT_RW_OK)
+                return r;
+            cached = rel;
+        }
+        const uint8_t *p = rw->sec + pos % SECTOR;
+        uint32_t value = bytes == 2 ? le16(p) : le32(p) & 0x0FFFFFFFu;
         if (value == 0)
             rw->chain[found++] = c;
     }

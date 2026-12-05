@@ -455,7 +455,7 @@ static bool sector_write(void *ctx, uint32_t lba, const uint8_t *in)
     return svc->media.write(svc->media.ctx, svc->mounted_generation, lba, in);
 }
 
-static uint8_t map_rw(fat_rw_result_t r)
+static uint8_t map_rw(const storage_service_t *svc, fat_rw_result_t r)
 {
     switch (r)
     {
@@ -463,7 +463,7 @@ static uint8_t map_rw(fat_rw_result_t r)
     case FAT_RW_EXISTS: return STORAGE_EXISTS;
     case FAT_RW_NOT_FOUND: return STORAGE_NOT_FOUND;
     case FAT_RW_FULL: return STORAGE_FULL;
-    case FAT_RW_IO: return STORAGE_IO;
+    case FAT_RW_IO: return svc->budget_hit ? STORAGE_BUDGET : STORAGE_IO;
     case FAT_RW_FORMAT: return STORAGE_NO_VOLUME;
     case FAT_RW_RANGE: return STORAGE_RANGE;
     case FAT_RW_IS_DIR: return STORAGE_IS_DIR;
@@ -495,7 +495,7 @@ static uint8_t require_rw(storage_service_t *svc)
         svc->rw_ready = true;
         return STORAGE_OK;
     }
-    return map_rw(r);
+    return map_rw(svc, r);
 }
 
 /* Any successful mutation invalidates the read mount and listing cursor so
@@ -522,7 +522,7 @@ static uint8_t cmd_write(storage_service_t *svc, writer_t *w)
     svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
     fat_rw_result_t r = fat_rw_create(&svc->rw, name, len ? data : NULL, len);
     if (r != FAT_RW_OK)
-        return map_rw(r);
+        return map_rw(svc, r);
     invalidate_reads(svc);
     wstr(svc, w, "created ");
     wstr(svc, w, name);
@@ -544,7 +544,7 @@ static uint8_t cmd_delete(storage_service_t *svc, writer_t *w)
     svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
     fat_rw_result_t r = fat_rw_delete(&svc->rw, name);
     if (r != FAT_RW_OK)
-        return map_rw(r);
+        return map_rw(svc, r);
     invalidate_reads(svc);
     wstr(svc, w, "deleted ");
     wstr(svc, w, name);
@@ -568,7 +568,7 @@ static uint8_t cmd_rename(storage_service_t *svc, writer_t *w)
     svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
     fat_rw_result_t r = fat_rw_rename(&svc->rw, from, to);
     if (r != FAT_RW_OK)
-        return map_rw(r);
+        return map_rw(svc, r);
     invalidate_reads(svc);
     wstr(svc, w, "renamed ");
     wstr(svc, w, from);

@@ -98,7 +98,8 @@ bool storage_host_write(void *ctx, uint32_t generation_token, uint32_t lba,
                         const uint8_t *in) {
     if (!in || (ctx && (uintptr_t)ctx != generation)) return false;
     if ((uintptr_t)generation_token != generation) return false;
-    /* Copy in first: the transfer helper owns the DMA buffer. */
+    /* Do not modify the shared DMA buffer while a timed-out transfer owns it. */
+    if (pending || !device || lba >= sectors || !tuh_msc_ready(device)) return false;
     memcpy(sector, in, sizeof sector);
     return transfer(lba, true);
 }

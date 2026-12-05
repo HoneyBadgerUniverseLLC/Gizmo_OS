@@ -1012,3 +1012,18 @@ are rejected. The eight-entry launcher and `pkg list` inventory query real
 FAT entries. The raw READ service now reports partial sector I/O failures
 instead of success, with a targeted regression. Physical write tests
 remain pending; no physical media was accessed in this development step.
+
+## First physical write trial — December 5, 2026
+
+Owner confirmed the read-only menu/Escape firmware worked. The original
+4 GB PICO6502 drive received PEDIT.BIN, with a root-file hash baseline
+saved outside the drive. Write candidate db8eab78 was installed and
+verified. Owner reported `write GZTST.TXT Hello Gizmo` returned read error.
+No physical write success claimed. Review identified a plausible cause:
+allocation reread the same FAT sector for every occupied cluster and
+could exhaust the 256-read service budget before any write. Changed to
+one read per FAT sector and distinguish budget exhaustion from I/O.
+Also stop name searches at the end marker, preserve FAT32 reserved high
+bits and do not modify a quarantined USB DMA buffer. A dense allocation
+regression with 2998 occupied clusters passes. Inspect the physical test
+volume on the Mac before retrying; Y must remain disconnected.

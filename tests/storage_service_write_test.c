@@ -229,8 +229,27 @@ static void test_unwritable_media(void)
     printf("PASS media without a write callback reports not supported\n");
 }
 
+static void test_dense_allocation(void)
+{
+    make_volume();
+    for (unsigned copy = 0; copy < FATS; ++copy)
+    {
+        uint8_t *fat = disk + (RESERVED + copy * FAT_SECTORS) * 512u;
+        for (unsigned c = 2; c < 3000; ++c)
+            put16(fat + c * 2u, 0xFFFF);
+    }
+    init_service();
+    assert(create("LATE.TXT", "payload") == STORAGE_OK);
+    expect_content("LATE.TXT", "payload");
+    init_service();
+    service.read_limit = 3;
+    assert(create("BUDGET.TXT", "x") == STORAGE_BUDGET);
+    puts("PASS dense allocation stays within budget; exhaustion reported distinctly");
+}
+
 int main(void)
 {
+    test_dense_allocation();
     test_create_and_read_back();
     test_refusals();
     test_delete_and_rename();
