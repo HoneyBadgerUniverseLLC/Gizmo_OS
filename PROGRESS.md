@@ -1224,7 +1224,7 @@ Added independent 320x240 indexed drawing engine and eight-voice 32 kHz stereo s
 
 ## VGA gfx1 candidate
 
-Owner confirmed TesseraGrid 0.2 runs on physical Gizmo (response transcript not captured). Added separate 320x240 indexed RGB dithered graphics firmware and native acknowledged drawing protocol, palette, geometry, sprites, bitmap text, present and console fallback. Added branded boot splash and native GFXDEMO. C raster tests, existing coprocessor and native 6502 model tests passed. Candidate SHA256 7a98a39fc35a8bcedcd1e21c6041b8b272d75a814c506fd74388aede921b7922. Prior coproc2 VGA verified and preserved. Actual scanout, colors and performance remain unqualified. RIA TLS4 unchanged.
+Owner confirmed the original 8x8 TesseraGrid runs on physical Gizmo. Later inspection of Y established that this was not the 36x22 build. Physical 0.2 testing remains pending. Added separate 320x240 indexed RGB dithered graphics firmware and native acknowledged drawing protocol, palette, geometry, sprites, bitmap text, present and console fallback. Added branded boot splash and native GFXDEMO. C raster tests, existing coprocessor and native 6502 model tests passed. Candidate SHA256 7a98a39fc35a8bcedcd1e21c6041b8b272d75a814c506fd74388aede921b7922. Prior coproc2 VGA verified and preserved. Actual scanout, colors and performance remain unqualified. RIA TLS4 unchanged.
 
 ## Persistent Wi-Fi candidate
 
@@ -1251,3 +1251,16 @@ retest. RIA media2 profile test is pending.
 ## media3 boot Wi-Fi timing
 
 Owner confirmed media2 saved profile survived reboot and manual saved-profile reconnect worked; initial automatic join failed. Deferred boot join and bounded backoff policy added; host network, profile, and multimedia tests passed. media3 UF2 SHA256 f01c01a94449ba83ec6a4a6b8192a6e63d2c2392f673e2d88da551fc8f3d4b9b. Cold-boot autojoin remains unverified.
+
+## Owner-approved media3 and gfx2 — 2026-12-05
+
+Owner reported successful automatic reconnection after media3 flash.
+Earlier media2 tests confirmed persistence and manual saved-profile reuse.
+Owner also approved the Pico/OS-style gfx2 splash for this stage, with
+further cosmetic improvements deferred. Reports are owner observations,
+not independently captured hardware logs. Physical reset splash replay
+and genuine progress stages are still pending.
+TESSERA2.BIN (3883 bytes, SHA256
+9ee5ea124976bdef464184ff8da6387c7de68c68819a0391cab69a24cc7b101d)
+was installed alongside the original 681-byte TESSERA.BIN on Y,
+verified and ejected. Next physical gate is the expanded native app.
