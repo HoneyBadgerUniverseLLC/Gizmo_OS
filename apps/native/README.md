@@ -39,3 +39,6 @@ TALLY.BIN 32-entry single-digit tally (hex display); BYTEVM.BIN
 80-character interpreted stack program, hex digits, + - * : ! .
 All use only the existing native console ABI; no firmware change.
 They do not save data. Esc or Ctrl-C returns to the shell.
+
+NETCTL.BIN is a raw TCP line console for the optional network trial only.
+See docs/NETWORK-CLIENT.md; current installed firmware does not support it.

@@ -33,14 +33,22 @@
 #define LWIP_UDP 1 /* DHCP needs UDP */
 #define LWIP_TCP 1
 #define LWIP_DHCP 1
+#ifdef GIZMO_NET_CLIENT
+#define LWIP_DNS 1
+#else
 #define LWIP_DNS 0
+#endif
 #define LWIP_AUTOIP 0
 #define LWIP_ALTCP 0
 #define LWIP_ALTCP_TLS 0
 #define LWIP_TCP_KEEPALIVE 1
 
 #define TCP_MSS 1460
+#ifdef GIZMO_NET_CLIENT
+#define TCP_WND 2048
+#else
 #define TCP_WND (4 * TCP_MSS)
+#endif
 #define TCP_SND_BUF (4 * TCP_MSS)
 #define TCP_SND_QUEUELEN ((4 * TCP_SND_BUF) / TCP_MSS)
 #define TCP_OVERSIZE TCP_MSS

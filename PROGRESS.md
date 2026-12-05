@@ -1149,3 +1149,16 @@ Y not mounted; no media changes. Local only pending license review.
 Owner authorized local installation of EHBACC.BIN to Y. Confirmed Y UUID,
 created LANG/EHBACC.BIN exclusively, read back exact bytes and verified the
 unchanged original interpreter hash. Ejected Y. Physical BASIC test pending.
+
+## Extended native application collection and networking trial
+
+Inventory: original PICO6502 4 GB drive read only, 251 visible files;
+Y pre-layout backup also inspected. See docs/LEGACY-PORTS.md.
+Six new standalone applications and NETCTL built and staged with SHA256
+manifest in build/extended-apps. All loader, application, mailbox UI,
+credential validation and coprocessor host regressions passed.
+Optional outbound-only Wi-Fi/DNS/TCP RIA candidate compiled, PIO1,
+coproc2, USB storage read-only; SHA256
+29757b91a17c79ea3f360ceb6ba88c89f7defc32ab09d79f0004501b916bbcfe.
+Physical network untested. No TLS/SSH implementation. Existing RIA
+recovery preserved. Y not mounted; no removable media changes made.

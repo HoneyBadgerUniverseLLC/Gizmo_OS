@@ -1,0 +1,27 @@
+#include "net_client_protocol.h"
+#include <string.h>
+void nc_wipe(void *p,unsigned n) { volatile uint8_t *b=p; while(n--) *b++=0; }
+bool nc_take_credentials(uint8_t q[256],nc_credentials_t *out) {
+    unsigned s=q[0],p=q[1];
+    nc_wipe(out,sizeof *out);
+    bool ok=s>=1 && s<=32 && p>=8 && p<=63;
+    if(ok) {
+        for(unsigned i=0;i<s+p;i++) if(q[2+i]<32 || q[2+i]>126) { ok=false; break; }
+        if(ok) { memcpy(out->ssid,q+2,s); memcpy(out->password,q+2+s,p); }
+    }
+    nc_wipe(q,256); return ok;
+}
+bool nc_parse_endpoint(const uint8_t q[256],nc_endpoint_t *out) {
+    unsigned h=q[0],p=q[1]; uint32_t port=0;
+    memset(out,0,sizeof *out);
+    if(!h || h>63 || !p || p>5) return false;
+    for(unsigned i=0;i<h;i++) {
+        uint8_t a=q[2+i];
+        if(!((a>='a'&&a<='z')||(a>='A'&&a<='Z')||(a>='0'&&a<='9')||a=='.'||a=='-')) return false;
+    }
+    for(unsigned i=0;i<p;i++) {
+        uint8_t a=q[2+h+i]; if(a<'0'||a>'9') return false; port=port*10u+a-'0';
+    }
+    if(!port || port>65535) return false;
+    memcpy(out->host,q+2,h); out->port=(uint16_t)port; return true;
+}

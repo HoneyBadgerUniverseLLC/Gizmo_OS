@@ -113,3 +113,46 @@ test_app('rule90',b'Step (any key) or Esc: ',b'xx\x1b',[b'....#...',b'...#.#..']
 test_app('paint',b'........\r\n',b' d\x1b',[b'@.......',b'#@......'])
 test_app('tally',b'0-9 add, c clear, Esc exits: ',b'985\x1b',[b'Total (hex): 0016 Count (hex): 03'])
 test_app('bytevm',b'VM> ',b'34*.\r+\r\x1b',[b'0C\r\n',b'Invalid token or stack range.'])
+
+test_app("netctl", b"x close Esc exit: ", b"i\x1b", [b"Status (hex): 06"])
+def test_network_ui():
+    _, image = read_package(ROOT / "build/sdk/netctl.gpk")
+    storage = StorageModel(make_volume(app=image))
+    class Mailbox:
+        def __init__(self): self.commands=[]
+        def execute(self,ram,cmd):
+            if cmd < 0x30: return storage.execute(ram,cmd)
+            self.commands.append(cmd)
+            ram[0xf100]=0
+            if cmd==0x31:
+                assert bytes(ram[0xf000:0xf00e])==bytes([4,8])+b"testpassword"
+                ram[0xf000:0xf100]=bytes(256)
+            elif cmd==0x33:
+                assert bytes(ram[0xf000:0xf00d])==bytes([9,2])+b"localhost80"
+            elif cmd==0x34:
+                assert bytes(ram[0xf000:0xf006])==bytes([5])+b"GET\r\n"
+            elif cmd==0x35:
+                data=b"hi\x1b[2J"
+                ram[0xf100:0xf101+len(data)]=bytes([len(data)])+data
+            elif cmd==0x30:
+                data=b"Wi-Fi up 192.0.2.1; TCP connected\r\n"
+                ram[0xf100:0xf101+len(data)]=bytes([len(data)])+data
+            return 0
+    try:
+        s=Session(storage); m=Mailbox(); s.machine.ria.storage=m
+        before=len(s.machine.ria.tx); stack=s.cpu.sp
+        s.machine.ria.feed_rx(b"run APP.BIN\r")
+        assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(b"x close Esc exit: "))
+        s.machine.ria.feed_rx(b"jtest\rpassword\riclocalhost\r80\rsGET\rrx\x1b")
+        assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(PROMPT))
+        out=bytes(s.machine.ria.tx[before:])
+        assert b"testpassword" not in out and b"password\r\n" not in out
+        assert b"********\r\n" in out
+        assert b"Wi-Fi up 192.0.2.1" in out and b"hi.[2J" in out
+        assert m.commands==[0x31,0x30,0x33,0x34,0x35,0x36,0x36],m.commands
+        assert bytes(s.machine.ria.xram[0xf000:0xf100])==bytes(256)
+        assert s.cpu.sp==stack
+        print("PASS NETCTL join, masked credential, TCP requests, display sanitization, cleanup")
+    finally:
+        storage.close()
+test_network_ui()

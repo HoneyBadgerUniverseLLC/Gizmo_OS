@@ -32,6 +32,10 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #include "keyboard_host.h"
 #endif
 #include "storage_service.h"
+#ifdef GIZMO_NET_CLIENT
+#include "net_client.h"
+#include "net_client_protocol.h"
+#endif
 #ifdef GIZMO_STORAGE_HOST
 #include "storage_host.h"
 #endif
@@ -94,6 +98,10 @@ static void storage_poll(void)
     if (!core.svc_pending)
         return;
     uint8_t command = core.svc_command;
+#ifdef GIZMO_NET_CLIENT
+    if(command>=NC_STATUS && command<=NC_CONNECTED) core.svc_status=net_client_service(xram,command);
+    else
+#endif
 #ifdef GIZMO_COPROC
     if(command==CP_SUBMIT) core.svc_status=coproc_submit(xram);
 #ifdef GIZMO_COPROC_RETURN
@@ -506,6 +514,9 @@ int main(void)
         coproc_poll();
 #endif
         storage_poll();
+#ifdef GIZMO_NET_CLIENT
+        net_client_poll();
+#endif
 #ifdef GIZMO_NET_DIAG
         net_link_task();
 #endif
