@@ -1,10 +1,6 @@
 # GizmoOS firmware
 
-Independent RIA and VGA firmware for the physical Picocomputer 6502. These
-are **bench-only** targets today: they bring up both RP2350/RP2040 cores,
-exercise the inter-core FIFO, and prove the toolchain and UF2 packaging. They
-do not drive the 65C02 bus, VGA output, storage, audio or any external GPIO,
-and must never be flashed or described as a working OS.
+Independent RIA and VGA firmware for the physical Picocomputer 6502. RIA implements an experimental native kernel loader and console; VGA is still a bench diagnostic. Neither image is a qualified release. Build and model results do not establish electrical timing or physical boot.
 
 ## Build
 

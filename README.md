@@ -3,22 +3,24 @@
 # Gizmo OS
 
 *Honey Badger Universe LLC*
-**Honey Badger Universe LLC · independent operating environment**
 
-A practical native 65C02 operating environment for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/), a homebrew computer pairing a physical 65C02 with dedicated microcontroller-based peripheral and video services. Gizmo OS is an independent Honey Badger Universe LLC project, not a port of Mellivora OS or Pico/OS, and it runs as an ordinary RP6502 program — it is not replacement RIA or VGA firmware.
+GizmoOS is an independent operating system for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/). It targets the physical W65C02 processor with its own kernel, system-call ABI, boot process and RIA/VGA firmware. It is not a port of Mellivora OS or Pico/OS.
 
-Status: 0.1.0-dev. Host regression tests, native cross-build, emulator regression tests and a resource budget check all pass. Hardware discovery and identity verification are implemented and tested; physical execution awaits maintainer approval.
+The standalone kernel boots in a host bus model and implements console system calls. The experimental RIA firmware builds for Pico 2 W; physical boot is not yet qualified. VGA firmware for Pico 2 is still a diagnostic target. The original stock-firmware shell and applications remain a development reference, not the final runtime.
 
-## Direction
+## Standalone development
 
-- Native 65C02 software using documented RP6502 interfaces.
-- A useful keyboard-driven shell, diagnostics and filesystem tools.
-- A readable Contemporary Classic interface adapted to the hardware.
-- Incremental graphics, audio and native application support.
-- Optional host interoperability, never a required companion application.
-- Local-first operation, transparent behavior and no telemetry.
+    sh kernel/build.sh
+    sh tests/busmodel.sh
+    sh tests/action.sh
+    python3 tests/pio_cycle_test.py
+    sh firmware/build.sh
 
-Existing RIA and VGA firmware remain intact.
+The firmware build produces experimental UF2 images. It does not flash hardware. Do not deploy until the board identity, recovery image and specific candidate are approved. See [hardware reference](docs/HARDWARE.md), [firmware](firmware/README.md) and [kernel ABI](kernel/README.md).
+
+## Reference userland
+
+The shell and applications below use the stock SDK while their migration to the independent ABI is developed. These builds do not qualify the standalone OS.
 
 ## Build
 Install CMake 3.28+, Python 3, and the LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.
@@ -57,7 +59,7 @@ The tool matches the exact USB vendor ID, product ID and serial number, and refu
 - [Release checklist](docs/RELEASING.md)
 - [Security](SECURITY.md)
 
-## Shell commands
+## Reference shell commands
 `help`, `version`, `about`, `sysinfo`, `pwd`, `ls [path]`, `cd [path]`, `stat <path>`, `cat <path>`, `df [path]`, `uptime`, `clear`, `date`, `xram`, `mkdir <path>`, `copy <src> <dst>`, `rename <src> <dst>`, `rm <path>`, `menu`, `browser`, `beep [off]`, `video [canvas]`, `run <path>`, `exit`.
 Paths may be quoted (`"a name.txt"`) and may carry an RP6502 drive prefix such as `FS:`. Directory listings are read-only and capped at 64 entries. `cat` prints at most 4096 bytes and escapes control characters, so file contents cannot inject terminal escapes. `sysinfo` labels observed readings separately from platform specifications. `copy` and `rename` never overwrite an existing destination, and `rm` asks for confirmation before deleting. `menu` and `browser` open a keyboard-first Contemporary Classic interface; `j`/`k` move the focus, Enter selects, and `q` returns to the shell. The emulator exposes its host working directory through FS:, so use synthetic test directories for validation.
 

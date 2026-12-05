@@ -1,5 +1,7 @@
 # Architecture
-Gizmo OS is an independent native 65C02 application environment, not a port of Mellivora OS or Pico/OS. The stock RIA and VGA firmware remain untouched. Use documented RP6502 APIs rather than inventing hardware registers. Keep the shell, platform adapters and applications separate as they grow.
+GizmoOS is an independent native operating system for the RP6502. The physical 65C02 executes the GizmoOS kernel and applications. The RIA owns board-level bus, clock, reset and peripheral services; the VGA coprocessor renders the display. The final runtime must not require the stock monitor, RIA firmware, VGA firmware or stock SDK service ABI. Stock firmware is a hardware reference and recovery option. The existing SDK shell is a migration reference.
+
+The independent system is under development. See [kernel ABI](../kernel/README.md), [firmware](../firmware/README.md) and [hardware reference](HARDWARE.md). Sections below describing stock APIs and measurements apply to the reference userland only.
 
 ## Boundaries
 - Native core: bounded buffers, explicit resource budgets, no host assumptions.

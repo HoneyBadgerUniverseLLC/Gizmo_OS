@@ -315,3 +315,12 @@ bus. Neither Pico was flashed or accessed.
 This remains the poll-served design; hardware-timed read service and
 physical validation are still required. Building the VGA target does not
 establish video output.
+
+## Standalone boot handoff — December 4, 2026
+
+- README, architecture and roadmap identify the standalone 65C02 kernel and independent RIA/VGA firmware as the product; the stock SDK userland is a reference only.
+- Fixed the embedded image length guard: the linked image is 0xFE00 bytes including vectors, while only 0xFD00 bytes are copied to the modeled SRAM region. Validate the reset entry before boot.
+- Wait for the branch fetch after the final store operand before handing off; install all six vector bytes and hold reset across multiple clock cycles. Physical SRAM readback remains unimplemented.
+- Fixed an out-of-bounds empty XSTACK read and added regression coverage.
+- Verified: RIA core and console, action event state machine, PIO cycle filter (3 tests), native modeled boot, full 64,768-byte modeled load and BRK ABI tests. Both RP2350 firmware targets compiled with the existing Pico SDK.
+- No hardware accessed or flashed in this increment. The firmware is experimental; poll-serving timing, data-bus direction and SRAM verification remain release gates. VGA is still a diagnostic target.

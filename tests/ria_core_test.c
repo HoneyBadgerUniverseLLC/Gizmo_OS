@@ -86,11 +86,15 @@ static void test_register_window(void)
     assert(ria_core_reg_read(&core, 0x04) == 0xAA);
     assert(ria_core_reg_read(&core, 0x04) == 0xBB);
 
-    /* XSTACK LIFO. */
+    /* XSTACK LIFO and empty-stack bounds. */
+    assert(ria_core_reg_read(&core, 0x0C) == 0);
+    assert(core.xstack_ptr == RIA_XSTACK_SIZE);
     ria_core_reg_write(&core, 0x0C, 0x11);
     ria_core_reg_write(&core, 0x0C, 0x22);
     assert(ria_core_reg_read(&core, 0x0C) == 0x22);
     assert(ria_core_reg_read(&core, 0x0C) == 0x11);
+    assert(ria_core_reg_read(&core, 0x0C) == 0);
+    assert(core.xstack_ptr == RIA_XSTACK_SIZE);
 
     /* IRQ: read acknowledges. */
     core.irq_pending = RIA_IRQ_SIGINT;

@@ -35,6 +35,8 @@ extern const size_t gizmo_kernel_image_len;
 
 #define SRAM_IMAGE_BASE 0x0200
 #define SRAM_IMAGE_LEN 0xFD00 /* $0200..$FEFF inclusive */
+#define KERNEL_IMAGE_LEN (0x10000u - SRAM_IMAGE_BASE)
+#define VECTOR_OFFSET (0xFFFAu - SRAM_IMAGE_BASE)
 #define BOOT_PHI2_KHZ 62u
 
 static ria_core_t core;
@@ -81,13 +83,15 @@ static uint8_t serve_reg(void *ctx, uint8_t reg)
     uint8_t value = ria_core_reg_serve(&core, reg);
     ria_core_reg_effect(&core, reg);
 
-    /* While the bootstrap loop runs, a read of the store-address high byte
-     * ($FFF4) means the loop completed a store: patch the next operands. */
-    if (loading && reg == 0x14)
+    /* The final operand fetch precedes the final STA. Wait until the
+     * following branch opcode fetch before handing off to the kernel. */
+    if (loading)
     {
-        if (!action_load_patch(&load, loop, loop_byte_off, loop_addr_off))
+        action_event_t event = action_load_read(&load, reg, loop,
+                                               loop_byte_off, loop_addr_off);
+        if (event == ACTION_COMPLETE)
             loading = false;
-        else
+        else if (event == ACTION_PATCHED)
             for (uint8_t i = 0; i < MEMLOAD_LEN; i++)
                 core.regs[0x10 + i] = loop[i];
     }
@@ -123,9 +127,11 @@ int main(void)
     stdio_init_all();
     sleep_ms(2000); /* let the USB CDC enumerate before the first output */
     printf("GizmoOS RIA boot\r\n");
-    if (gizmo_kernel_image_len != SRAM_IMAGE_LEN)
+    if (gizmo_kernel_image_len != KERNEL_IMAGE_LEN ||
+        gizmo_kernel_image[VECTOR_OFFSET + 2] != (SRAM_IMAGE_BASE & 0xFF) ||
+        gizmo_kernel_image[VECTOR_OFFSET + 3] != (SRAM_IMAGE_BASE >> 8))
     {
-        printf("BOOT FAILED: invalid embedded kernel length\r\n");
+        printf("BOOT FAILED: invalid embedded kernel image or reset vector\r\n");
         for (;;) sleep_ms(100); /* Do not release RESB on an invalid image. */
     }
     ria_core_init(&core, xram);
@@ -178,10 +184,20 @@ int main(void)
     }
 
     /* 5. Re-assert RESB, swap to the kernel entry, release. */
-    printf("kernel loaded, booting 65C02\r\n");
     ria_bus_assert_reset();
+    /* Copy all vectors, not only RESET: BRK needs the IRQ vector. Keep
+     * RESB asserted for multiple PHI2 cycles while servicing the window. */
+    for (uint8_t i = 0; i < 6; ++i)
+        core.regs[0x1A + i] = gizmo_kernel_image[VECTOR_OFFSET + i];
     core.action_active = false;
     ria_core_set_reset_vector(&core, SRAM_IMAGE_BASE);
+    uint32_t reset_start = time_us_32();
+    while (time_us_32() - reset_start < 1000u)
+    {
+        ria_bus_read_poll(serve_reg, NULL);
+        handle_writes();
+    }
+    printf("kernel transfer complete (readback unverified), booting 65C02\r\n");
     ria_bus_release_reset();
 
     /* 6. Serve the window and bridge the console. */

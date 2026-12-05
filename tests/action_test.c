@@ -38,6 +38,17 @@ int main(void)
     assert(!action_load_next(&a, &byte, &addr));
     assert(!action_load_patch(&a, loop, byte_off, addr_off));
 
+    /* Firmware event path: the last high operand fetch is not completion. */
+    action_load_init(&a, image, 2, 0x0200);
+    assert(action_load_patch(&a, loop, byte_off, addr_off));
+    assert(action_load_read(&a, 0x14, loop, byte_off, addr_off) == ACTION_PATCHED);
+    assert(loop[1] == image[1]);
+    assert(action_load_read(&a, 0x15, loop, byte_off, addr_off) == ACTION_NO_CHANGE);
+    assert(action_load_read(&a, 0x14, loop, byte_off, addr_off) == ACTION_NO_CHANGE);
+    assert(a.final_store_pending);
+    assert(action_load_read(&a, 0x16, loop, byte_off, addr_off) == ACTION_NO_CHANGE);
+    assert(action_load_read(&a, 0x15, loop, byte_off, addr_off) == ACTION_COMPLETE);
+
     puts("Action load state machine tests passed");
     return 0;
 }

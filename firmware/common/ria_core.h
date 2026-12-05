@@ -40,7 +40,7 @@ typedef struct {
     uint8_t rx_count;
 
     /* 512-byte XSTACK; xstack_ptr indexes the next byte a pop returns.
-     * Bytes above the top are never pushed, so xstack[512] stays zero. */
+     * An empty stack returns zero without accessing beyond the array. */
     uint8_t xstack[RIA_XSTACK_SIZE];
     uint16_t xstack_ptr;
 

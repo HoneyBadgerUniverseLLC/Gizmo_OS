@@ -87,7 +87,8 @@ void ria_core_publish(ria_core_t *core, uint8_t reg)
         core->regs[0x08] = core->xram[rw_addr(core, 0x0A)];
         return;
     case 0x0C: /* XSTACK */
-        core->regs[0x0C] = core->xstack[core->xstack_ptr];
+        core->regs[0x0C] = core->xstack_ptr < RIA_XSTACK_SIZE
+            ? core->xstack[core->xstack_ptr] : 0;
         return;
     case 0x10: /* IRQ */
         core->regs[0x10] = core->irq_pending;

@@ -10,6 +10,7 @@ void action_load_init(action_load_t *a, const uint8_t *image, size_t len,
     a->len = len;
     a->pos = 0;
     a->base = base;
+    a->final_store_pending = false;
 }
 
 bool action_load_next(action_load_t *a, uint8_t *byte, uint16_t *addr)
@@ -31,4 +32,18 @@ bool action_load_patch(action_load_t *a, uint8_t loop[7],
         return false;
     memload_patch(loop, byte, addr, byte_off, addr_off);
     return true;
+}
+
+action_event_t action_load_read(action_load_t *a, uint8_t reg,
+                                uint8_t loop[7], uint8_t byte_off,
+                                uint8_t addr_off)
+{
+    if (reg == 0x15 && a->final_store_pending)
+        return ACTION_COMPLETE;
+    if (reg != 0x14 || a->final_store_pending)
+        return ACTION_NO_CHANGE;
+    if (action_load_patch(a, loop, byte_off, addr_off))
+        return ACTION_PATCHED;
+    a->final_store_pending = true;
+    return ACTION_NO_CHANGE;
 }

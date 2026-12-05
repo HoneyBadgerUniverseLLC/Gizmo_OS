@@ -19,6 +19,7 @@ typedef struct {
     size_t len;
     size_t pos;
     uint16_t base;
+    bool final_store_pending;
 } action_load_t;
 
 void action_load_init(action_load_t *a, const uint8_t *image, size_t len,
@@ -32,5 +33,12 @@ bool action_load_next(action_load_t *a, uint8_t *byte, uint16_t *addr);
  * complete. */
 bool action_load_patch(action_load_t *a, uint8_t loop[7],
                        uint8_t byte_off, uint8_t addr_off);
+
+/* Advance on the high operand fetch; completion requires the subsequent
+ * BRA opcode fetch, after the final STA has finished. */
+typedef enum { ACTION_NO_CHANGE, ACTION_PATCHED, ACTION_COMPLETE } action_event_t;
+action_event_t action_load_read(action_load_t *a, uint8_t reg,
+                                uint8_t loop[7], uint8_t byte_off,
+                                uint8_t addr_off);
 
 #endif /* GIZMO_ACTION_H */
