@@ -15,5 +15,16 @@ int main(void) {
     q[2]=' '; assert(!nc_parse_endpoint(q,&e)); q[2]='e';
     q[1]=5;memcpy(q+13,"65536",5); assert(!nc_parse_endpoint(q,&e));
     memcpy(q+13,"65535",5); assert(nc_parse_endpoint(q,&e)&&e.port==65535);
-    puts("PASS credential limits, scrubbing, endpoint validation");
+    assert(nc_join_decide(NC_LINK_NOIP,20000,1)==NC_JOIN_WAIT);
+    assert(nc_join_decide(NC_LINK_JOIN,59999,1)==NC_JOIN_WAIT);
+    assert(nc_join_decide(NC_LINK_NOIP,60000,1)==NC_JOIN_RETRY);
+    assert(nc_join_decide(NC_LINK_NOIP,60000,2)==NC_JOIN_FAIL);
+    assert(nc_join_decide(NC_LINK_UP,60000,2)==NC_JOIN_OK);
+    assert(nc_join_decide(NC_LINK_AUTH,0,1)==NC_JOIN_FAIL);
+    assert(nc_join_decide(NC_LINK_NONET,0,1)==NC_JOIN_RETRY);
+    assert(nc_join_decide(NC_LINK_FAIL,0,2)==NC_JOIN_FAIL);
+    assert(nc_join_decide(NC_LINK_DOWN,59999,2)==NC_JOIN_WAIT);
+    assert(!strcmp(nc_link_reason(NC_LINK_NOIP),"waiting for DHCP"));
+    assert(!strcmp(nc_link_reason(NC_LINK_AUTH),"authentication rejected"));
+    puts("PASS credential limits, scrubbing, endpoint validation, join timing, bounded retries and diagnostics");
 }

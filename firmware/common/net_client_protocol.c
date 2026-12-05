@@ -25,3 +25,22 @@ bool nc_parse_endpoint(const uint8_t q[256],nc_endpoint_t *out) {
     if(!port || port>65535) return false;
     memcpy(out->host,q+2,h); out->port=(uint16_t)port; return true;
 }
+
+nc_join_action_t nc_join_decide(int link,uint32_t elapsed,unsigned attempt) {
+    if(link==NC_LINK_UP) return NC_JOIN_OK;
+    if(link==NC_LINK_AUTH) return NC_JOIN_FAIL;
+    if(link>=NC_LINK_DOWN && elapsed<NC_JOIN_TIMEOUT_MS) return NC_JOIN_WAIT;
+    return attempt<NC_JOIN_ATTEMPTS?NC_JOIN_RETRY:NC_JOIN_FAIL;
+}
+const char *nc_link_reason(int link) {
+    switch(link) {
+    case NC_LINK_AUTH: return "authentication rejected";
+    case NC_LINK_NONET: return "SSID not found";
+    case NC_LINK_FAIL: return "association failed";
+    case NC_LINK_DOWN: return "associating";
+    case NC_LINK_JOIN: return "associated, waiting for IP";
+    case NC_LINK_NOIP: return "waiting for DHCP";
+    case NC_LINK_UP: return "DHCP complete";
+    default: return "unknown link status";
+    }
+}

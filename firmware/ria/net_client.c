@@ -1,5 +1,5 @@
-/* Experimental outbound TCP. One poll context, no server, no automatic
- * connection, no credentials persisted. Backpressure via TCP window. */
+/* Experimental outbound TCP. One poll context, no server, no automatic reconnect after a successful join.
+ * Credentials held only during an explicitly requested bounded join. Backpressure via TCP window. */
 #include "net_client.h"
 #include "net_client_protocol.h"
 #include "storage_service.h"
@@ -16,11 +16,19 @@ static bool secure,secure_ready;
 static int secure_error;
 static uint32_t secure_flags;
 #endif
-typedef enum { W_OFF,W_JOINING,W_UP,W_FAILED } wifi_t;
+typedef enum { W_OFF,W_JOINING,W_RETRY,W_UP,W_FAILED } wifi_t;
 typedef enum { T_IDLE,T_DNS,T_CONNECTING,T_UP,T_EOF,T_FAILED } tcp_t;
 static wifi_t wifi;
 static tcp_t state;
 static bool initialized;
+static nc_credentials_t join_credentials;
+static unsigned join_attempt;
+static int join_link,join_rc;
+static const char *join_reason="not requested";
+_Static_assert(CYW43_LINK_DOWN==NC_LINK_DOWN && CYW43_LINK_JOIN==NC_LINK_JOIN &&
+    CYW43_LINK_NOIP==NC_LINK_NOIP && CYW43_LINK_UP==NC_LINK_UP &&
+    CYW43_LINK_FAIL==NC_LINK_FAIL && CYW43_LINK_NONET==NC_LINK_NONET &&
+    CYW43_LINK_BADAUTH==NC_LINK_AUTH,"CYW43 link status mapping changed");
 static uint32_t wifi_start,tcp_start,epoch,last_poll;
 static uint16_t port;
 static struct tcp_pcb *pcb;
@@ -28,6 +36,19 @@ static struct tcp_pcb *pcb;
 static uint8_t rx[RX_CAP];
 static unsigned head,count;
 static uint32_t ms(void) { return to_ms_since_boot(get_absolute_time()); }
+static void forget_join(void) { nc_wipe(&join_credentials,sizeof join_credentials); }
+static bool start_join(void) {
+    ++join_attempt;
+    join_link=NC_LINK_DOWN;
+    join_reason="associating";
+    join_rc=cyw43_arch_wifi_connect_async(join_credentials.ssid,join_credentials.password,CYW43_AUTH_WPA2_AES_PSK);
+    wifi_start=ms();
+    if(join_rc) {
+        join_reason="driver rejected join";
+        forget_join(); wifi=W_FAILED; return false;
+    }
+    wifi=W_JOINING; return true;
+}
 static void stop(tcp_t next,bool discard) {
     ++epoch;
 #ifdef GIZMO_NET_TLS
@@ -105,12 +126,23 @@ void net_client_poll(void) {
     last_poll=now; cyw43_arch_poll();
     int link=cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA);
     if(wifi==W_JOINING) {
-        if(link==CYW43_LINK_UP) wifi=W_UP;
-        else if(link<0 || now-wifi_start>=20000u) {
-            cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA); wifi=W_FAILED;
+        join_link=link;
+        join_reason=nc_link_reason(link);
+        nc_join_action_t action=nc_join_decide(link,now-wifi_start,join_attempt);
+        if(action==NC_JOIN_OK) {
+            forget_join(); wifi=W_UP;
+        } else if(action==NC_JOIN_RETRY || action==NC_JOIN_FAIL) {
+            if(link>=NC_LINK_DOWN) join_reason=link==NC_LINK_NOIP || link==NC_LINK_JOIN?
+                "DHCP timeout":"association timeout";
+            cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
+            if(action==NC_JOIN_RETRY) { wifi_start=ms(); wifi=W_RETRY; }
+            else { forget_join(); wifi=W_FAILED; }
         }
+    } else if(wifi==W_RETRY) {
+        if(now-wifi_start>=NC_JOIN_RETRY_MS) start_join();
     } else if(wifi==W_UP && link!=CYW43_LINK_UP) {
-        stop(T_FAILED,false); wifi=W_FAILED;
+        join_link=link; join_reason="link lost";
+        stop(T_FAILED,true); wifi=W_FAILED;
     }
     if((state==T_DNS || state==T_CONNECTING) && now-tcp_start>=15000u) stop(T_FAILED,true);
 #ifdef GIZMO_NET_TLS
@@ -138,15 +170,16 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     }
 #endif
     if(cmd==NC_STATUS) {
-        static const char *const w[]={"off","joining","up","failed"};
+        static const char *const w[]={"off","joining","retrying","up","failed"};
         static const char *const t[]={"idle","DNS","connecting","connected","EOF","failed"};
         const char *ip="0.0.0.0";
         char addr[16];
+        unsigned long elapsed=(wifi==W_JOINING || wifi==W_RETRY)?(unsigned long)((ms()-wifi_start)/1000u):0;
         if(wifi==W_UP && netif_default) { ip4addr_ntoa_r(netif_ip4_addr(netif_default),addr,sizeof addr); ip=addr; }
 #ifdef GIZMO_NET_TLS
-        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; TCP %s; TLS %s err %d flags %lx\r\n",w[wifi],ip,t[state],secure?(secure_ready?"verified":"handshake"):"off",secure_error,(unsigned long)secure_flags);
+        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s; TLS %s err %d flags %lx\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,NC_JOIN_ATTEMPTS,elapsed,t[state],secure?(secure_ready?"verified":"handshake"):"off",secure_error,(unsigned long)secure_flags);
 #else
-        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; TCP %s\r\n",w[wifi],ip,t[state]);
+        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,NC_JOIN_ATTEMPTS,elapsed,t[state]);
 #endif
         if(n<0 || n>=255) return STORAGE_IO;
         r[0]=(uint8_t)n; return 0;
@@ -154,21 +187,21 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     if(cmd==NC_JOIN) {
         nc_credentials_t c;
         if(!nc_take_credentials(q,&c)) return STORAGE_BAD_REQUEST;
-        if(wifi==W_JOINING || wifi==W_UP) { nc_wipe(&c,sizeof c); return NC_FAILED; }
+        if(wifi==W_JOINING || wifi==W_RETRY || wifi==W_UP) { nc_wipe(&c,sizeof c); return NC_FAILED; }
+        join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0;
         if(!initialized) {
-            if(cyw43_arch_init()!=0) { nc_wipe(&c,sizeof c); wifi=W_FAILED; return NC_FAILED; }
+            join_rc=cyw43_arch_init();
+            if(join_rc!=0) { nc_wipe(&c,sizeof c); forget_join(); join_reason="radio init failed"; wifi=W_FAILED; return NC_FAILED; }
             initialized=true; cyw43_arch_enable_sta_mode();
         }
         stop(T_IDLE,true);
-        int rc=cyw43_arch_wifi_connect_async(c.ssid,c.password,CYW43_AUTH_WPA2_AES_PSK);
-        nc_wipe(&c,sizeof c);
-        if(rc) { wifi=W_FAILED; return NC_FAILED; }
-        wifi_start=ms(); wifi=W_JOINING; return 0;
+        join_credentials=c; nc_wipe(&c,sizeof c);
+        return start_join()?0:NC_FAILED;
     }
     if(cmd==NC_LEAVE) {
-        stop(T_IDLE,true);
+        stop(T_IDLE,true); forget_join();
         if(initialized) cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
-        wifi=W_OFF; return 0;
+        wifi=W_OFF; join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0; join_reason="left by user"; return 0;
     }
     if(cmd==NC_CLOSE) { stop(T_IDLE,true); return 0; }
     if(cmd==NC_CONNECTED) {

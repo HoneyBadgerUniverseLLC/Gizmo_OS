@@ -20,6 +20,14 @@
 #define NC_AGAIN 20u
 #define NC_EOF 21u
 #define NC_CHUNK 128u
+#define NC_JOIN_TIMEOUT_MS 60000u
+#define NC_JOIN_RETRY_MS 2000u
+#define NC_JOIN_ATTEMPTS 2u
+/* CYW43 link values, checked against the SDK by the RIA. */
+typedef enum { NC_LINK_AUTH=-3,NC_LINK_NONET=-2,NC_LINK_FAIL=-1,NC_LINK_DOWN=0,NC_LINK_JOIN=1,NC_LINK_NOIP=2,NC_LINK_UP=3 } nc_link_t;
+typedef enum { NC_JOIN_WAIT,NC_JOIN_OK,NC_JOIN_RETRY,NC_JOIN_FAIL } nc_join_action_t;
+nc_join_action_t nc_join_decide(int link,uint32_t elapsed,unsigned attempt);
+const char *nc_link_reason(int link);
 typedef struct { char ssid[33],password[64]; } nc_credentials_t;
 typedef struct { char host[64]; uint16_t port; } nc_endpoint_t;
 bool nc_take_credentials(uint8_t request[256],nc_credentials_t *out);
