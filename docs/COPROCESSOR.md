@@ -47,3 +47,29 @@ malformed requests, and the actual 65C02 shell request bytes. Both images
 compiled. Physical dual-core operation, display stability and the wire
 protocol still require testing. Keep Y disconnected during flashing.
 Recovery images for VGA and PIO1 RIA are preserved in Gizmo-recovery.
+
+## Return trial 2
+
+The pinned upstream RIA and VGA com/manifold.h definitions both identify
+UART1 TX4 and RX5; VGA's sys/ria.h describes the *additional* reversed RX5
+backchannel used by stock firmware. This trial uses only the conventional
+crossed UART pair, leaving the forward console wire unchanged. Reference
+source is evidence of the intended wiring, not electrical verification on
+this board. Never reverse either console pin in this build.
+
+GIZMO_COPROC_RETURN=ON adds a result frame (type 08) with id LE16, op,
+worker status and up to 32 result bytes. One job at a time is retained on
+RIA until collected. Submit remains command 20 hex; fetch is 21 hex.
+Fetch status 13=pending, 14=expired (1 s), 15=occupied (submit), 16=empty;
+0 returns length, id LE16, op, worker status, data at XRAM F100. Timeout
+must be collected before another submission. No automatic retry; stale
+or mismatched replies are discarded. IDs wrap at 16 bits. The existing
+IPC checksum detects common errors, not all corruptions; long USB stalls
+may cause receive overrun and timeout. Use coproc then cpget; expected
+first result is 01000200B16C150900000000. The reply is printed by the
+65C02 shell, not the VGA worker. Verify repeated jobs and storage access.
+
+Paired images live in build/firmware-rp2350-{vga,ria}-coproc2. Both compiled
+and host protocol/timeout/shell tests passed. No reverse hardware test
+performed yet. Preserve coproc1 images and keep Y disconnected while
+flashing. PIO1 unchanged, storage read-only.

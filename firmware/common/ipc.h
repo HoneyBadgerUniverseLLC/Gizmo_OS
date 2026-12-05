@@ -34,6 +34,7 @@ typedef enum {
     IPC_ACK = 0x05,
     IPC_NAK = 0x06,
     IPC_COPROC_JOB = 0x07,
+    IPC_COPROC_RESULT = 0x08,
 } ipc_type_t;
 
 typedef struct {

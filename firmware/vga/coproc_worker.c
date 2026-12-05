@@ -1,9 +1,12 @@
 /* Core 0 owns renderer and UART; core 1 owns compute jobs and arena.
- * No reverse UART output until electrical link is qualified. */
+ * Optional conventional reverse UART trial; default remains forward only. */
 #include "coproc_worker.h"
 #include <pico/multicore.h>
 #include <pico/util/queue.h>
 #include <stdio.h>
+#ifdef GIZMO_COPROC_RETURN
+#include <hardware/uart.h>
+#endif
 static queue_t jobs,results;
 static cp_worker_t worker;
 static bool dropped;
@@ -21,10 +24,18 @@ bool vga_cp_submit(const ipc_frame_t *f) {
 void vga_cp_poll(vgatext_t *t) {
     if(dropped) { static const uint8_t msg[]="\r\n[VGA coproc queue full]\r\n"; vgatext_write(t,msg,sizeof msg-1); dropped=false; }
     cp_result_t r; if(!queue_try_remove(&results,&r)) return;
+#ifdef GIZMO_COPROC_RETURN
+    ipc_frame_t frame; uint8_t wire[IPC_MAX_PAYLOAD+5];
+    if(cp_result_encode(&r,&frame)) {
+        size_t n=ipc_encode(&frame,wire,sizeof wire);
+        if(n) uart_write_blocking(uart1,wire,n);
+    }
+#else
     char buf[104];
     int n=snprintf(buf,sizeof buf,"\r\n[CP %u op%u s%u] ",(unsigned)r.id,(unsigned)r.op,(unsigned)r.status);
     if(n<0 || n>(int)sizeof buf-3) return;
     static const char hex[]="0123456789ABCDEF";
     for(unsigned i=0;i<r.len && n+2<(int)sizeof buf-2;i++) { buf[n++]=hex[r.data[i]>>4]; buf[n++]=hex[r.data[i]&15]; }
     buf[n++]='\r'; buf[n++]='\n'; vgatext_write(t,(const uint8_t *)buf,(size_t)n);
+#endif
 }

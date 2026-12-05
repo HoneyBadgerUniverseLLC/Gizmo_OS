@@ -180,6 +180,10 @@ not_sysinfo:
     bcc not_coproc
     jmp coproc_command
 not_coproc:
+    MATCH cmd_cpget
+    bcc not_cpget
+    jmp cpget_command
+not_cpget:
     MATCH cmd_clear
     bcc not_clear
     PRINT clear_text
@@ -409,7 +413,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\ncoproc\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -420,6 +424,7 @@ cmd_about: .asciz "about"
 cmd_sysinfo: .asciz "sysinfo"
 cmd_clear: .asciz "clear"
 cmd_coproc: .asciz "coproc"
+cmd_cpget: .asciz "cpget"
 cmd_echo: .asciz "echo"
 echo_prefix: .asciz "echo "
 
@@ -665,10 +670,61 @@ cp_demo_loop:
     PRINT cp_sent
     jmp prompt
 cp_demo_error:
+    cmp #15
+    bne cp_demo_report
+    PRINT cp_occupied
+    jmp prompt
+cp_demo_report:
     jsr stor_report
     jmp prompt
 cp_demo_req: .byte 2,8,$39,$30,0,0,$39,$30,0,0
-cp_sent: .asciz "Sent VGA compute request; result on display.\r\n"
+cp_sent: .asciz "Sent VGA compute request; use cpget on return-enabled firmware.\r\n"
+cp_occupied: .asciz "Previous job not collected; use cpget.\r\n"
+cp_wait: .asciz "Job pending.\r\n"
+cp_timeout: .asciz "Coprocessor response timed out.\r\n"
+cp_empty: .asciz "No coprocessor job.\r\n"
+cp_bad: .asciz "Invalid coprocessor response.\r\n"
+cp_result_text: .asciz "Result (id, op, status, data in hex): "
+cpget_command:
+    lda #$21
+    jsr stor_cmd
+    beq cpget_ok
+    cmp #13
+    beq cpget_wait
+    cmp #14
+    beq cpget_timeout
+    cmp #16
+    beq cpget_empty
+    jsr stor_report
+    jmp prompt
+cpget_wait:
+    PRINT cp_wait
+    jmp prompt
+cpget_timeout:
+    PRINT cp_timeout
+    jmp prompt
+cpget_empty:
+    PRINT cp_empty
+    jmp prompt
+cpget_ok:
+    jsr resp_begin
+    lda rw0_data
+    cmp #4
+    bcc cpget_bad
+    cmp #37
+    bcs cpget_bad
+    sta remaining
+    PRINT cp_result_text
+cpget_loop:
+    lda rw0_data
+    jsr print_hex
+    dec remaining
+    bne cpget_loop
+    PRINT newline_text
+    jmp prompt
+cpget_bad:
+    PRINT cp_bad
+    jmp prompt
 
 ; ---- Read-only storage commands (storage ABI v1) -----------------------
 ; All access goes through the RIA service; the kernel never reads USB or

@@ -222,7 +222,7 @@ def main():
                  b"ascii  calc HH+HH  nim\r\n"
                  b"ls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\n"
                  b"run NAME  apps  pkg list\r\n"
-                 b"write NAME text  del NAME  ren OLD NEW\r\ncoproc\r\n")
+                 b"write NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\n")
     command(b"help\r", help_text)
 
     listing = (b"HELLO.TXT    700 F\r\n"
@@ -274,15 +274,40 @@ def main():
     command(b"df\r", b"df: not supported\r\n")
 
     command(b"coproc\r", b"coproc: not supported\r\n")
-    class ForwardOnly:
+    class ReturnModel:
+        def __init__(self):
+            self.state = 0
         def execute(self, ram, command):
-            assert command == 0x20
-            assert bytes(ram[0xf000:0xf00a]) == bytes([2,8,0x39,0x30,0,0,0x39,0x30,0,0])
-            ram[0xf100:0xf103] = bytes([2,1,0])
+            ram[0xf100]=0
+            if command == 0x20:
+                assert bytes(ram[0xf000:0xf00a]) == bytes([2,8,0x39,0x30,0,0,0x39,0x30,0,0])
+                if self.state: return 15
+                self.state=1
+                ram[0xf100:0xf103] = bytes([2,1,0])
+                return 0
+            assert command==0x21
+            if self.state==0: return 16
+            if self.state==1:
+                self.state=2
+                return 13
+            if self.state==3:
+                self.state=0
+                return 14
+            self.state=0
+            payload=bytes([1,0,2,0])+(12345**2).to_bytes(8,"little")
+            ram[0xf100:0xf101+len(payload)]=bytes([len(payload)])+payload
             return 0
-    machine.ria.storage = ForwardOnly()
-    command(b"coproc\r", b"Sent VGA compute request; result on display.\r\n")
-    print("PASS coprocessor shell request bytes, refusal and transmission status")
+    model=ReturnModel()
+    machine.ria.storage=model
+    command(b"cpget\r", b"No coprocessor job.\r\n")
+    command(b"coproc\r", b"Sent VGA compute request; use cpget on return-enabled firmware.\r\n")
+    command(b"coproc\r", b"Previous job not collected; use cpget.\r\n")
+    command(b"cpget\r", b"Job pending.\r\n")
+    command(b"cpget\r", b"Result (id, op, status, data in hex): 01000200B16C150900000000\r\n")
+    command(b"cpget\r", b"No coprocessor job.\r\n")
+    model.state=3
+    command(b"cpget\r", b"Coprocessor response timed out.\r\n")
+    print("PASS coprocessor shell request, pending, occupied, return, empty and timeout")
     storage.close()
     test_writable_session()
     test_run_session()

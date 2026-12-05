@@ -1121,3 +1121,14 @@ and PIO1 RIA images compiled. The reverse link is not yet electrically
 qualified, so results are shown on VGA only. No physical test or writes to Y.
 RIA SHA256 707958399cb6bc5392e67f5d33012c547d398869d22a506926552b75f75c69f6.
 VGA SHA256 f26cf96266066060a2878ef96705c6f89ed8eb4bf29eca1b12284b4cfbe6d186.
+
+## Coprocessor return trial 2
+
+Owner reported the coproc1 hardware demo good; firmware readback deferred.
+Saved both coproc1 recovery images. Implemented conventional TX4/RX5
+reverse UART result framing, one outstanding job, matching and timeout,
+SDK fetch and cpget shell command. Reference pin definitions checked;
+physical return link still unqualified. Host tests and native kernel
+regression passed, both images compiled. RIA uses PIO1 and read-only Y.
+RIA 977b553df720d548a58978a05dde16ab698654056d0bb9f3f7453ac91a4089f4.
+VGA 198499221794dea03a852f33ba582af51f74a458cfb85deae2cccd5148066b42.

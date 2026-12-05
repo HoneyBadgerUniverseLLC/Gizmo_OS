@@ -14,6 +14,10 @@ int main(void) {
     uart_init(uart1,115200);
     gpio_set_function(5,GPIO_FUNC_UART);
     gpio_pull_up(5);
+#ifdef GIZMO_COPROC_RETURN
+    /* Conventional UART TX4 -> RIA RX5; do not reverse console RX5. */
+    gpio_set_function(4,GPIO_FUNC_UART);
+#endif
     ipc_decoder_t decoder;
     ipc_decoder_init(&decoder);
     bool linked=false;

@@ -62,3 +62,41 @@ void cp_execute(cp_worker_t *w,const cp_job_t *j,cp_result_t *r) {
     }
     r->status=CP_OK;
 }
+
+bool cp_result_encode(const cp_result_t *r,ipc_frame_t *f) {
+    if(r->len>sizeof r->data || r->status>CP_UNKNOWN || (r->status && r->len)) return false;
+    memset(f,0,sizeof *f); f->version=IPC_PROTOCOL_VERSION; f->type=IPC_COPROC_RESULT; f->len=r->len+4;
+    f->payload[0]=(uint8_t)r->id; f->payload[1]=(uint8_t)(r->id>>8);
+    f->payload[2]=r->op; f->payload[3]=r->status;
+    memcpy(f->payload+4,r->data,r->len); return true;
+}
+bool cp_result_decode(const ipc_frame_t *f,cp_result_t *r) {
+    if(f->version!=IPC_PROTOCOL_VERSION || f->type!=IPC_COPROC_RESULT || f->len<4 ||
+       f->len>4+sizeof r->data || f->payload[3]>CP_UNKNOWN || (f->payload[3] && f->len!=4)) return false;
+    memset(r,0,sizeof *r); r->id=get16(f->payload); r->op=f->payload[2];
+    r->status=f->payload[3]; r->len=f->len-4;
+    memcpy(r->data,f->payload+4,r->len); return true;
+}
+bool cp_client_begin(cp_client_t *c,const cp_job_t *j,uint32_t now) {
+    if(c->state!=CP_IDLE || j->len>CP_ARGS_MAX) return false;
+    c->state=CP_INFLIGHT; c->id=j->id; c->op=j->op; c->started=now; return true;
+}
+void cp_client_expire(cp_client_t *c,uint32_t now) {
+    if(c->state==CP_INFLIGHT && (uint32_t)(now-c->started)>=CP_TIMEOUT_MS) c->state=CP_EXPIRED;
+}
+bool cp_client_receive(cp_client_t *c,const ipc_frame_t *f,uint32_t now) {
+    cp_client_expire(c,now);
+    cp_result_t r;
+    if(c->state!=CP_INFLIGHT || !cp_result_decode(f,&r) || r.id!=c->id || r.op!=c->op) return false;
+    c->result=r; c->state=CP_COMPLETE; return true;
+}
+uint8_t cp_client_fetch(cp_client_t *c,uint32_t now,uint8_t response[256]) {
+    cp_client_expire(c,now); response[0]=0;
+    if(c->state==CP_IDLE) return CP_EMPTY;
+    if(c->state==CP_INFLIGHT) return CP_WAIT;
+    if(c->state==CP_EXPIRED) { c->state=CP_IDLE; return CP_TIMEOUT; }
+    const cp_result_t *r=&c->result;
+    response[0]=r->len+4; response[1]=(uint8_t)r->id; response[2]=(uint8_t)(r->id>>8);
+    response[3]=r->op; response[4]=r->status;
+    memcpy(response+5,r->data,r->len); c->state=CP_IDLE; return 0;
+}

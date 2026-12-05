@@ -22,3 +22,12 @@
 .set GIZMO_CP_CRC32, 6
 .set GIZMO_CP_RAM_WRITE, 7
 .set GIZMO_CP_RAM_READ, 8
+
+; Optional return-capable mailbox: fetch after submit, without overwriting
+; other callers' pending jobs. 13 pending,14 expired,15 occupied,16 empty.
+; Fetch success response: length,id low,id high,op,worker status,data.
+.set GIZMO_CP_FETCH, 0x21
+.set GIZMO_CP_WAIT, 13
+.set GIZMO_CP_TIMEOUT, 14
+.set GIZMO_CP_OCCUPIED, 15
+.set GIZMO_CP_EMPTY, 16

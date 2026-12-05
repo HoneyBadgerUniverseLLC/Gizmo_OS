@@ -15,6 +15,12 @@
 #include "coproc.h"
 static uint16_t coproc_id;
 static uint8_t coproc_submit(uint8_t *ram);
+#ifdef GIZMO_COPROC_RETURN
+static cp_client_t cp_client;
+static ipc_decoder_t cp_rx;
+static void coproc_poll(void);
+static uint8_t coproc_fetch(uint8_t *ram);
+#endif
 #endif
 #include <hardware/uart.h>
 
@@ -90,6 +96,9 @@ static void storage_poll(void)
     uint8_t command = core.svc_command;
 #ifdef GIZMO_COPROC
     if(command==CP_SUBMIT) core.svc_status=coproc_submit(xram);
+#ifdef GIZMO_COPROC_RETURN
+    else if(command==CP_FETCH) core.svc_status=coproc_fetch(xram);
+#endif
     else
 #endif
 #ifdef GIZMO_STORAGE_HOST
@@ -173,6 +182,12 @@ static void console_tx(void *ctx, uint8_t byte)
     uint8_t wire[IPC_MAX_PAYLOAD+5];
     size_t n=ipc_encode(&frame,wire,sizeof wire);
     if(n) uart_write_blocking(uart1,wire,n);
+#ifdef GIZMO_COPROC_RETURN
+    /* Drain reverse traffic between short console frames, including while
+     * the console FIFO is being drained. Long USB stalls may still cause
+     * a timeout; never silently treat an incomplete reply as a result. */
+    coproc_poll();
+#endif
 }
 
 #ifdef GIZMO_COPROC
@@ -181,17 +196,38 @@ static uint8_t coproc_submit(uint8_t *ram) {
     const uint8_t *p=ram+STORAGE_REQ_ADDR;
     ram[STORAGE_RESP_ADDR]=0;
     if(p[1]>CP_ARGS_MAX) return STORAGE_BAD_REQUEST;
+#ifdef GIZMO_COPROC_RETURN
+    if(cp_client.state!=CP_IDLE) return CP_OCCUPIED;
+#endif
     cp_job_t j={.id=++coproc_id,.op=p[0],.len=p[1]};
     for(unsigned i=0;i<j.len;i++) j.args[i]=p[2+i];
     ipc_frame_t f; if(!cp_encode(&j,&f)) return STORAGE_BAD_REQUEST;
     uint8_t wire[IPC_MAX_PAYLOAD+5]; size_t n=ipc_encode(&f,wire,sizeof wire);
     if(!n) return STORAGE_IO;
+#ifdef GIZMO_COPROC_RETURN
+    if(!cp_client_begin(&cp_client,&j,to_ms_since_boot(get_absolute_time()))) return CP_OCCUPIED;
+#endif
     uart_write_blocking(uart1,wire,n);
     ram[STORAGE_RESP_ADDR]=2;
     ram[STORAGE_RESP_ADDR+1]=(uint8_t)j.id;
     ram[STORAGE_RESP_ADDR+2]=(uint8_t)(j.id>>8);
     return STORAGE_OK;
 }
+#ifdef GIZMO_COPROC_RETURN
+static void coproc_poll(void) {
+    uint32_t now=to_ms_since_boot(get_absolute_time());
+    cp_client_expire(&cp_client,now);
+    for(unsigned i=0;i<64 && uart_is_readable(uart1);i++) {
+        ipc_frame_t f;
+        if(ipc_decoder_feed(&cp_rx,(uint8_t)uart_getc(uart1),&f))
+            cp_client_receive(&cp_client,&f,now);
+    }
+}
+static uint8_t coproc_fetch(uint8_t *ram) {
+    coproc_poll();
+    return cp_client_fetch(&cp_client,to_ms_since_boot(get_absolute_time()),ram+STORAGE_RESP_ADDR);
+}
+#endif
 #endif
 
 static bool console_rx(void *ctx, uint8_t *byte)
@@ -368,6 +404,13 @@ int main(void)
 #endif
     uart_init(uart1,115200);
     gpio_set_function(4,GPIO_FUNC_UART);
+#ifdef GIZMO_COPROC_RETURN
+    /* Reference manifold uses separate TX4/RX5 on both boards. Never
+     * reverse the existing console TX or VGA RX pin. */
+    gpio_set_function(5,GPIO_FUNC_UART);
+    gpio_pull_up(5);
+    ipc_decoder_init(&cp_rx);
+#endif
     /* USB need not be present to boot; state is replayed when it connects. */
     sleep_ms(2000);
     set_stage("initializing");
@@ -458,6 +501,9 @@ int main(void)
         ria_bus_pio_burst(32, serve_reg, handle_write, NULL);
 #else
         bus_step();
+#endif
+#ifdef GIZMO_COPROC_RETURN
+        coproc_poll();
 #endif
         storage_poll();
 #ifdef GIZMO_NET_DIAG
