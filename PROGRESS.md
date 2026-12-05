@@ -373,3 +373,7 @@ Owner authorized the VGA trial and connected its BOOTSEL port. `picotool` identi
 ## First physical independent VGA output
 
 After the c1f3df4 VGA flash, the owner reported readable monitor text: `Gizmo VGA`, `Waiting for native RIA console...`, and an underscore cursor. This confirms visible independent scanout on the physical monitor. The reported first line differs slightly from the programmed `GizmoOS VGA` string; no pixel-level capture was made. Saved the exact flashed candidate alongside the verified stock recovery image. UART console forwarding and sustained timing remain to be qualified. The paired RIA candidate is built but not installed.
+
+## First paired independent RIA/VGA qualification
+
+The paired c1f3df4 RIA candidate was flashed and verified on the identified RIA. All 64,768 SRAM bytes passed physical readback. Four USB shell tests passed (help, version, about and echo HB-VGA-LINK-OK). The owner confirmed the monitor showed exactly the expected native shell transcript, including HB-VGA-LINK-OK. Both independent firmware images are now preserved as a matched known-good pair outside the repository. This qualifies the native console output path to the monitor; input remains USB on the RIA, and local keyboard, storage, and production bus speed remain open.
