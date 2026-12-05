@@ -246,9 +246,18 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
         uint8_t rc;
 #ifdef GIZMO_NET_PERSIST
         if(cmd==NC_JOIN_SAVE&&profile_status==PROFILE_BLOCKED)rc=STORAGE_IO;
-        else
+        else {
+            /* Explicit save of newly entered credentials can replace an
+             * active association. Never save unless the new join succeeds. */
+            if(cmd==NC_JOIN_SAVE&&wifi==W_UP) {
+                stop(T_IDLE,true);cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
+                forget_join();wifi=W_OFF;
+            }
+            rc=begin_join(&c,cmd==NC_JOIN_SAVE);
+        }
+#else
+        rc=begin_join(&c,false);
 #endif
-        rc=begin_join(&c,cmd==NC_JOIN_SAVE);
         nc_wipe(&c,sizeof c);return rc;
     }
     if(cmd==NC_LEAVE

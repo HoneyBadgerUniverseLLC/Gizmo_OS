@@ -2,7 +2,7 @@
 
 Honey Badger Universe LLC
 
-The Pico 2 W persist1 candidate adds a local, optional Wi-Fi profile.
+The Pico 2 W persist2/media2 candidate adds a local, optional Wi-Fi profile.
 Use NET/NETPREF.BIN from the USB volume. Existing NETCTL and HTTPSGET
 remain compatible. The Pico 2 offline edition never initializes Wi-Fi.
 
@@ -29,8 +29,13 @@ new manual join. No repeated automatic flash writes. TLS still requires
 accurate UTC from a trusted clock; timestamps are not saved as a substitute
 for a real-time clock.
 
-The 4 MiB RP2350 flash uses the last two sectors only if erased or recognized
-as GizmoOS profile sectors, with no image overlap. Page encoding uses a
+The 4 MiB RP2350 flash uses sectors 0x103fd000 and 0x103fe000 only if erased or recognized
+as GizmoOS profile sectors, with no image overlap. The final sector at
+0x103ff000 is reserved for legacy RIA data; the original recovery snapshot
+contains 256 occupied bytes there. media1/persist1 correctly refused to
+write when that sector was occupied. The replacement layout preserves it.
+The two new sectors were erased in the original recovery snapshot, but
+current contents will still be checked by the firmware. Page encoding uses a
 sequence, bounds and CRC32, not cryptographic authentication. Readback and
 tombstone ordering tested against injected flash faults. Foreign or torn
 records fail closed rather than overwriting unknown data. Flash programming

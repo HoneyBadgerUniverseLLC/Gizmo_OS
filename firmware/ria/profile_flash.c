@@ -7,10 +7,11 @@
 #include <pico/flash.h>
 #include <pico/stdlib.h>
 #include <string.h>
-/* Pico 2 / 2 W have 4 MiB flash. Reserve last two sectors, refuse any
+/* Pico 2 / 2 W have 4 MiB flash. Reserve the two sectors preceding the last sector, refuse any
  * nonempty foreign data and never touch an overlapping firmware image.
  * RIA uses only core 0; writes occur outside a PIO bus phase. */
-#define SLOT_BASE (PICO_FLASH_SIZE_BYTES-2u*FLASH_SECTOR_SIZE)
+#define SLOT_BASE (PICO_FLASH_SIZE_BYTES-3u*FLASH_SECTOR_SIZE)
+/* Last sector is reserved: stock RIA recovery snapshot contains data there. */
 _Static_assert(PROFILE_BYTES==FLASH_PAGE_SIZE,"page size");
 _Static_assert(PICO_FLASH_SIZE_BYTES==4*1024*1024,"profile layout requires 4MiB");
 extern const uint8_t __flash_binary_end;
