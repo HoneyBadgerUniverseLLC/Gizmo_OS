@@ -53,6 +53,7 @@ if(GIZMO_ROLE STREQUAL "ria")
     common/ria_console.c
     common/boot.c
     common/memload.c
+    common/action.c
     ria/phi2.c
     ria/bus.c
     ria/bus_decode.c)
