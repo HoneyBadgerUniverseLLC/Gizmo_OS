@@ -7,6 +7,7 @@ import argparse, hashlib, pathlib, re, subprocess
 p=argparse.ArgumentParser()
 p.add_argument("bundle",type=pathlib.Path)
 p.add_argument("header",type=pathlib.Path)
+p.add_argument("--extra-bundle",type=pathlib.Path,action="append",default=[],help="Additional locally trusted CA bundle; all selected roots still fingerprint-pinned")
 a=p.parse_args()
 pins={
  # Exclude the older SHA-1 self-signed DigiCert Global Root CA.
@@ -15,9 +16,13 @@ pins={
  "GTS Root R4":"71cca5391f9e794b04802530b363e121da8a3043bb26662fea4dca7fc951a4bd",
  "ISRG Root X1":"96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
 }
+pins["SSL.com TLS ECC Root CA 2022"]="c32ffd9f46f936d16c3673990959434b9ad60aafbb9e7cf33654f144cc1ba143"
 wanted=set(pins)
 roots={}
-for pem in re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",a.bundle.read_bytes(),re.S):
+bundle=b"\n".join(p.read_bytes() for p in [a.bundle,*a.extra_bundle])
+if not a.extra_bundle and pathlib.Path("/System/Library/Keychains/SystemRootCertificates.keychain").exists():
+    bundle+=b"\n"+subprocess.check_output(["security","find-certificate","-a","-c","SSL.com TLS ECC Root CA 2022","-p","/System/Library/Keychains/SystemRootCertificates.keychain"])
+for pem in re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",bundle,re.S):
     pem+=b"\n"
     subject=subprocess.check_output(["openssl","x509","-noout","-subject","-nameopt","RFC2253"],input=pem).decode().strip()
     name=next((n for n in wanted if re.search(r"(?:subject=|,)CN="+re.escape(n)+r"(?:,|$)",subject)),None)

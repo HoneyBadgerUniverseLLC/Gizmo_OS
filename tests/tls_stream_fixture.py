@@ -56,3 +56,8 @@ subprocess.run([sys.executable,"tools/generate_tls_roots.py",os.environ.get("GIZ
 actual_exe=work/"actual-client"
 subprocess.run([os.environ.get("CC","cc"),"-D_POSIX_C_SOURCE=200809L",'-DMBEDTLS_CONFIG_FILE="'+str(cfg)+'"','-I'+str(src/"include"),"-Itests/mock_tls","-Ifirmware/ria","-I"+str(actual),"tests/tls_stream_test.c","firmware/ria/tls_stream.c",str(lib/"libmbedtls.a"),str(lib/"libmbedx509.a"),str(lib/"libmbedcrypto.a"),"-o",str(actual_exe)],check=True)
 subprocess.run([str(actual_exe),"example.com","0",str(now),"roots"],check=True)
+
+# Opt-in Internet test with the exact firmware TLS configuration and roots.
+# Keep ordinary unit tests local and deterministic.
+if os.environ.get("GIZMO_TLS_PUBLIC_TEST")=="1":
+    subprocess.run([str(actual_exe),"example.com","443",str(now),"public"],timeout=20,check=True)

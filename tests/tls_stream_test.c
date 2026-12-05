@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <poll.h>
 #include <assert.h>
 #include "pico/stdlib.h"
@@ -49,17 +50,44 @@ int main(int argc,char **argv) {
         }
         tls_reset(); puts("PASS bundled trust anchor parsing and TLS setup"); return 0;
     }
-    int fd=socket(AF_INET,SOCK_STREAM,0);
-    struct sockaddr_in addr={0};
-    addr.sin_family=AF_INET; addr.sin_port=htons((unsigned short)atoi(argv[2]));
-    inet_pton(AF_INET,"127.0.0.1",&addr.sin_addr);
-    if(fd<0||connect(fd,(struct sockaddr*)&addr,sizeof addr)<0) return 2;
+    bool public_test=!strcmp(mode,"public");
+    struct addrinfo hints={0},*addresses=NULL;
+    hints.ai_family=AF_INET; hints.ai_socktype=SOCK_STREAM;
+    if(getaddrinfo(public_test?host:"127.0.0.1",argv[2],&hints,&addresses)) return 2;
+    int fd=-1;
+    for(struct addrinfo *a=addresses;a;a=a->ai_next) {
+        fd=socket(a->ai_family,a->ai_socktype,a->ai_protocol);
+        if(fd<0) continue;
+        if(!connect(fd,a->ai_addr,a->ai_addrlen)) break;
+        close(fd); fd=-1;
+    }
+    freeaddrinfo(addresses);
+    if(fd<0) return 2;
     fcntl(fd,F_SETFL,fcntl(fd,F_GETFL,0)|O_NONBLOCK);
     if(!tls_start(host,send_cb,recv_cb,&fd)) {
         fprintf(stderr,"TLS setup error %d\n",tls_last_error()); return 2;
     }
     int r=0; uint64_t deadline=time_us_64()+5000000u;
     while(!r&&time_us_64()<deadline) { r=tls_handshake(); if(!r) pause_ms(); }
+    if(public_test) {
+        if(r!=1) { fprintf(stderr,"Public handshake failed err=%d flags=%x\n",tls_last_error(),tls_verify_flags()); return 1; }
+        char request[128];
+        int n=snprintf(request,sizeof request,"GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",host);
+        if(n<=0 || (size_t)n>=sizeof request) return 2;
+        r=0; deadline=time_us_64()+5000000u;
+        while(!r&&time_us_64()<deadline) { r=tls_write((const uint8_t*)request,(size_t)n); if(!r) pause_ms(); }
+        if(r!=n) return 1;
+        uint8_t prefix[5]; size_t count=0; deadline=time_us_64()+5000000u;
+        while(count<sizeof prefix&&time_us_64()<deadline) {
+            r=tls_read(prefix+count,sizeof prefix-count);
+            if(r==-2) { pause_ms(); continue; }
+            if(r<=0) return 1;
+            count+=(size_t)r;
+        }
+        if(count!=sizeof prefix||memcmp(prefix,"HTTP/",sizeof prefix)) return 1;
+        printf("PASS public TLS 1.2 hostname/chain verified and encrypted HTTP response: %s\n",host);
+        tls_reset(); close(fd); return 0;
+    }
     if(strcmp(mode,"ok")) {
         if(r!=-1 || !tls_verify_flags()) {
             fprintf(stderr,"FAIL expected cert verification rejection r=%d flags=%x err=%d\n",r,tls_verify_flags(),tls_last_error()); return 1;
