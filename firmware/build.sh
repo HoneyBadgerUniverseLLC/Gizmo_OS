@@ -1,32 +1,27 @@
 #!/bin/sh
-# Build GizmoOS independent RIA and VGA bench firmware.
+# Build GizmoOS independent RIA and VGA firmware.
 #
-# Usage: firmware/build.sh [rp2350|rp2040]
+# Usage: firmware/build.sh
 #
-# Produces one build tree per role under build/firmware-<mcu>-<role> so each
-# role compiles against its own PICO_BOARD. No image is flashed by this
-# script. Verify the board revision and recovery before flashing anything.
+# The physical RP6502 is a Pico 2 W (RP2350) RIA and a Pico 2 (RP2350) VGA,
+# confirmed 2026-12-04. One build tree per role lives under
+# build/firmware-rp2350-<role>. No image is flashed by this script; verify the
+# board identity and recovery before flashing anything.
 set -eu
 
 cd "$(dirname "$0")"
-
-MCU=${1:-rp2350}
-case "$MCU" in
-  rp2350|rp2040) ;;
-  *) echo "usage: $0 [rp2350|rp2040]" >&2; exit 2 ;;
-esac
 
 SDK=${PICO_SDK_PATH:-$HOME/PicoOS/picocalc/pico-sdk}
 TOOL=/Applications/ArmGNUToolchain/14.3.rel1/arm-none-eabi/bin
 
 build_role() {
   role=$1
-  dir="../build/firmware-${MCU}-${role}"
+  dir="../build/firmware-rp2350-${role}"
   mkdir -p "$dir"
   cmake -S . -B "$dir" \
     -DPICO_SDK_PATH="$SDK" \
     -DGIZMO_ROLE="$role" \
-    -DGIZMO_MCU="$MCU" \
+    -DGIZMO_MCU=rp2350 \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$TOOL/arm-none-eabi-gcc" \
     -DCMAKE_ASM_COMPILER="$TOOL/arm-none-eabi-gcc" \

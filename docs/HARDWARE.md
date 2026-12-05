@@ -196,14 +196,13 @@ Reference reset sequence (to be re-implemented independently):
 
 ## Build variants
 
-GizmoOS builds independent RIA and VGA firmware for both board revisions so
-no UF2 is produced or flashed without an explicit board match:
+The physical board is RP2350 only (confirmed 2026-12-04), so GizmoOS builds
+one variant per role:
 
-| Role | RP2040 board | RP2350 board |
-| --- | --- | --- |
-| RIA | `pico` | `pico2_w` |
-| VGA | `pico` | `pico2` |
+| Role | Board |
+| --- | --- |
+| RIA | `pico2_w` (Pico 2 W, RP2350) |
+| VGA | `pico2` (Pico 2, RP2350) |
 
 See [firmware/README.md](../firmware/README.md) for build commands. Do not
-flash any image until the board revision and identity are confirmed and
-recovery is verified.
+flash any image until the USB identity is verified and recovery is in place.

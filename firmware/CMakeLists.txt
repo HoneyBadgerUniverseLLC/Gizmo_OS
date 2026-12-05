@@ -13,22 +13,23 @@ cmake_minimum_required(VERSION 3.21)
 # An explicit -DPICO_BOARD=... always wins. Build with firmware/build.sh.
 
 set(GIZMO_ROLE "ria" CACHE STRING "Firmware role to build: ria or vga")
-set(GIZMO_MCU "rp2350" CACHE STRING "MCU generation: rp2350 or rp2040")
+set(GIZMO_MCU "rp2350" CACHE STRING "MCU generation (rp2350 only; the physical board is a Pico 2 W RIA + Pico 2 VGA)")
 set_property(CACHE GIZMO_ROLE PROPERTY STRINGS ria vga)
-set_property(CACHE GIZMO_MCU PROPERTY STRINGS rp2350 rp2040)
+set_property(CACHE GIZMO_MCU PROPERTY STRINGS rp2350)
 
 if(NOT GIZMO_ROLE STREQUAL "ria" AND NOT GIZMO_ROLE STREQUAL "vga")
   message(FATAL_ERROR "GIZMO_ROLE must be 'ria' or 'vga'")
 endif()
-if(NOT GIZMO_MCU STREQUAL "rp2350" AND NOT GIZMO_MCU STREQUAL "rp2040")
-  message(FATAL_ERROR "GIZMO_MCU must be 'rp2350' or 'rp2040'")
+if(NOT GIZMO_MCU STREQUAL "rp2350")
+  message(FATAL_ERROR
+    "GIZMO_MCU must be 'rp2350': the physical RP6502 is a Pico 2 W RIA + "
+    "Pico 2 VGA (confirmed 2026-12-04), and its stock firmware and the bus "
+    "PIO (mov pindirs) are RP2350-only.")
 endif()
 
 # Resolve the board before pico_sdk_import, which otherwise defaults to pico.
 if(NOT DEFINED PICO_BOARD)
-  if(GIZMO_MCU STREQUAL "rp2040")
-    set(PICO_BOARD "pico" CACHE STRING "Pico board" FORCE)
-  elseif(GIZMO_ROLE STREQUAL "ria")
+  if(GIZMO_ROLE STREQUAL "ria")
     set(PICO_BOARD "pico2_w" CACHE STRING "Pico board" FORCE)
   else()
     set(PICO_BOARD "pico2" CACHE STRING "Pico board" FORCE)
