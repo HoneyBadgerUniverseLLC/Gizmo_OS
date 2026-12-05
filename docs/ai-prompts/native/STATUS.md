@@ -1,7 +1,6 @@
 # Native development handoff status
 
-**Baseline:** 35737e4 (previous tip); this increment's code commit is
-recorded in PROGRESS.md.
+**Baseline:** 35737e4. N01 storage increment: commit `3b2f2c1`.
 **Date:** 2026-12-05
 **Owner gate:** no physical access, flash, reset, tags or releases.
 

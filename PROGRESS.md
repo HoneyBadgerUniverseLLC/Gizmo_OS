@@ -418,6 +418,8 @@ Owner authorized the f99b6b9 keyboard-only RIA candidate. Verified the installed
 
 ## N01 native storage service and shell client — December 5, 2026
 
+Implemented in commit `3b2f2c1`.
+
 Connected the read-only USB MSC transport to a versioned storage service
 (storage ABI v1) and the native 65C02 shell. `$FFE3` queues a command; the
 RIA main loop executes it outside every bus phase and publishes a busy flag
