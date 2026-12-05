@@ -70,5 +70,6 @@ Kernel text starts at `$0200` and the linker prevents overlap with the
 shell workspace at `$0800-$0842`. The shell owns zero-page `$10-$11`; the
 stack occupies page one. This is a provisional kernel memory map.
 
-Physical boot of the previous echo-only kernel passed. The new shell
-passes the host bus model; physical shell testing remains pending.
+The native shell passed nine physical RP6502 USB console tests, following
+complete SRAM verification. Host model coverage also includes 13 command
+and input scenarios. VGA and full-speed bus qualification remain pending.

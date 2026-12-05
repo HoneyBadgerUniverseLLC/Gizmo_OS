@@ -357,3 +357,7 @@ Final firmware counters at kernel release: loaded=64768, verified=64768, reads=1
 ## Native USB shell
 
 Preserved the byte-identical, physically proven RIA image outside the repository before rebuilding. The native 65C02 kernel now starts a bounded command shell using its own BRK ABI, with help, version, about, sysinfo, echo and clear. Input supports 63 printable characters, CR/LF/CRLF, backspace/DEL and Ctrl-C; overlong input is refused. Added a linker guard for the shell workspace and moved the syscall fixture outside kernel text. The host bus model passed 13 shell scenarios and stable stack checks, all ABI tests, full image readback and three corruption rejection cases. The 128-case GPIO regression and RIA core/action tests passed. Both firmware targets compiled. New candidate not flashed; the physical RP6502 still has the previous verified echo kernel. VGA remains unchanged.
+
+## Physical native shell qualification
+
+The owner authorized the 8e8c08a shell candidate. Verified the RIA identity and candidate hash; flashed and verified the device. Observed physical load and readback of all 64,768 bytes, native kernel banner and shell prompt. Nine USB console tests passed: help, mixed-case version with CRLF, about, sysinfo, echo, backspace, Ctrl-C, unknown command and clear. Transcript preserved at `~/Gizmo-recovery/ria-8e8c08a-shell.log`; exact passing UF2 preserved locally alongside the previous kernel and stock recovery images. RIA is running the shell; VGA unchanged. Independent display, storage and full-speed bus remain unqualified.
