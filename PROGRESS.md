@@ -569,3 +569,32 @@ qualifies, for one 4 GB FAT32 medium:
 Not yet observed: `ls`, `stat`, `cat` over real files, control-byte escaping
 on real data, removal and reinsertion, keyboard echo during a read, and
 sustained operation. No write path exists. VGA was unchanged.
+
+## Physical listing and FAT32 geometry coverage — December 5, 2026
+
+The owner then ran `ls` at the physical shell and reported that it worked:
+the FAT32 root directory listed over real USB mass storage and the prompt
+returned. Combined with the earlier `mount`, enumeration, FAT32 boot-sector
+parsing, the root cluster chain and the service mailbox are now confirmed
+on hardware.
+
+The exact listing was not transcribed, so entry formatting and the
+empty-directory case are still unobserved on real media.
+
+To de-risk the remaining file path, added `tests/fat_ro_geometry_test.c`
+(`sh tests/fat_ro_geometry.sh`, part of `tests/native_host.sh`). It
+synthesises a volume with the same dimensions as the owner's drive
+(7,825,400 sectors, 8-sector/4 KiB clusters, 977,196 clusters, a
+998,400-entry FAT) and checks:
+
+- mount arithmetic at that scale,
+- a root directory that spans two clusters, with the target entry in the
+  second one,
+- random access across cluster boundaries in a 3-cluster fragmented file,
+- a whole-file read to the exact end, an empty read at EOF and a range
+  error one byte past it,
+- 71 sector reads for the entire mount/listing/read sequence.
+
+The previous fixtures used single-sector clusters and tiny volumes, so this
+arithmetic was untested until now. These remain host results; the physical
+observations are the `mount` and `ls` above.

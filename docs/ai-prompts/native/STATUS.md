@@ -41,8 +41,15 @@ build option is refused clearly when it is missing.
 written to the RIA with verification on 2026-12-05 and rebooted
 standalone. The owner confirmed a physical mount on a real 4 GB FAT32
 drive: `GizmoOS storage v1.0: 7825400 sectors, FAT32, mounted read-only`.
-That is the first hardware evidence for the native storage path. File
-access, removal/reinsertion and keyboard-during-read are still unobserved. The installed image
+That is the first hardware evidence for the native storage path. The owner
+then reported that `ls` listed the root directory successfully, so enumera-
+tion, FAT32 parsing, the root cluster chain and the service mailbox are
+confirmed on hardware. Entry formatting, file reads, removal/reinsertion
+and keyboard-during-read are still unobserved.
+
+Host coverage now includes `tests/fat_ro_geometry_test.c`, which reproduces
+the drive's dimensions (4 KiB clusters, 977,196 clusters, multi-cluster
+root, fragmented file) with synthesised sectors. The installed image
 before the flash was preserved as
 `~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (SHA-256 `f39d7c5a…`).
 
