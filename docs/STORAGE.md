@@ -135,6 +135,12 @@ drive. It is the first image that can modify media.
 | `$06` | WRITE (create) | name at +0, u16 length at +13, data at +15 (max 200 bytes) |
 | `$07` | DELETE | name at +0 |
 | `$08` | RENAME | old name at +0, new name at +16 |
+| `$09` | READ | name at +0, u32 offset at +13; raw bytes, no escaping |
+
+`READ` is the loader prerequisite: `CAT` escapes control bytes, which would
+corrupt a binary image. Its response is `u16` bytes consumed followed by up
+to 253 verbatim bytes; `END` returns a header with zero consumed. It refuses
+directories and the volume label.
 
 Responses are short confirmations (`created NAME, N bytes`, `deleted NAME`,
 `renamed OLD to NEW`). New results: `11` target exists, `12` no free

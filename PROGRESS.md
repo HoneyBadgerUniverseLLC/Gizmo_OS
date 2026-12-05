@@ -844,3 +844,24 @@ device still runs `bd6db7d8…`; a reflash would align it again.
 
 The writable build (113,016 text / 76,196 BSS) must not be flashed without
 owner approval and a throwaway drive. No physical write has been attempted.
+
+## Raw read command for loaders — December 5, 2026
+
+`CAT` escapes control bytes, so it cannot fetch a binary image. Added
+storage command `READ` (`$09`): same request layout as `CAT` (8.3 name at
++0, u32 offset at +13), response `u16` bytes consumed followed by up to 253
+verbatim bytes, and `END` with a zero header at end of file. Directories
+and the volume label are refused.
+
+One defect found while testing: the service's generic "drop the payload on
+error" rule also cleared the `END` reply, so the last chunk reported a
+negative length. `READ` is now exempt, like `CAT`.
+
+Verified by `tests/storage_service.sh` (verbatim control bytes, 700-byte
+chunk reassembly, end-of-data, directory and missing-name cases) plus
+`tests/native_host.sh` and `tests/busmodel.sh`. Candidates now
+`a0bab5f1…` (read-only) and `d7df4802…` (writable); the device still runs
+`bd6db7d8…`, so one reflash will align it whenever convenient.
+
+No loader is implemented yet; this removes the obstacle that would have
+corrupted binary payloads.

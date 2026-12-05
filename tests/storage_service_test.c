@@ -362,6 +362,58 @@ static void test_budget_is_distinct(void)
     printf("PASS exhausted read budget is reported distinctly\n");
 }
 
+static void test_raw_read(void)
+{
+    init_service();
+
+    /* Control bytes come back verbatim: no escaping on this path. */
+    set_name("CTRL.BIN");
+    set_u32(13, 0);
+    assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+    {
+        unsigned len = payload_len();
+        assert(len == STORAGE_READ_HEADER + 12);
+        const uint8_t *p = payload();
+        assert(p[0] == 12 && p[1] == 0);
+        static const uint8_t control[] = {
+            0x01, 0x1B, '[', '3', '1', 'm', 'r', 'e', 'd', 0x00, 0x7F, 0x0A
+        };
+        assert(memcmp(p + STORAGE_READ_HEADER, control, 12) == 0);
+    }
+
+    /* Chunked read of a 700-byte file reassembles exactly. */
+    set_name("HELLO.TXT");
+    uint32_t offset = 0;
+    uint8_t image[800];
+    size_t total = 0;
+    for (;;)
+    {
+        set_u32(13, offset);
+        uint8_t status = run(STORAGE_CMD_READ);
+        assert(status == STORAGE_OK || status == STORAGE_END);
+        const uint8_t *p = payload();
+        uint16_t consumed = (uint16_t)(p[0] | (uint16_t)p[1] << 8);
+        unsigned produced = payload_len() - STORAGE_READ_HEADER;
+        assert(consumed == produced);
+        memcpy(image + total, p + STORAGE_READ_HEADER, produced);
+        total += produced;
+        offset += consumed;
+        if (status == STORAGE_END) break;
+        assert(consumed > 0 && consumed <= 253);
+    }
+    assert(total == 700);
+    for (size_t i = 0; i < total; ++i)
+        assert(image[i] == (i < 512 ? 'A' : 'B'));
+
+    set_name("SUBDIR");
+    set_u32(13, 0);
+    assert(run(STORAGE_CMD_READ) == STORAGE_IS_DIR);
+    set_name("NOPE.BIN");
+    set_u32(13, 0);
+    assert(run(STORAGE_CMD_READ) == STORAGE_NOT_FOUND);
+    printf("PASS raw read is verbatim, chunked and refuses directories\n");
+}
+
 static void test_unknown_command(void)
 {
     init_service();
@@ -384,6 +436,7 @@ int main(void)
     test_io_failure();
     test_directory_scan_cost();
     test_budget_is_distinct();
+    test_raw_read();
     test_unknown_command();
     puts("storage service v1 tests passed");
     return 0;

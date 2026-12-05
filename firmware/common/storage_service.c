@@ -391,6 +391,56 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
     return STORAGE_OK;
 }
 
+/* Raw read for loaders: same request layout as CAT (name at +0, u32 offset
+ * at +13) but the bytes are copied verbatim, because escaping would corrupt
+ * a binary image. */
+static uint8_t cmd_read(storage_service_t *svc, writer_t *w)
+{
+    char name[STORAGE_NAME_MAX];
+    if (!valid_name(svc, name))
+        return STORAGE_BAD_REQUEST;
+    uint8_t status = require_volume(svc);
+    if (status != STORAGE_OK)
+        return status;
+
+    fat_ro_entry_t entry;
+    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
+    if (result != FAT_RO_OK)
+        return map_result(svc, result);
+    if (entry.attr & 0x10)
+        return STORAGE_IS_DIR;
+    if (entry.attr & 0x08)
+        return STORAGE_UNSUPPORTED;
+
+    uint32_t offset = req32(svc, 13);
+    if (offset > entry.size)
+        return STORAGE_RANGE;
+    w->len = STORAGE_READ_HEADER;
+    if (offset == entry.size)
+    {
+        uint8_t *p = svc->xram + STORAGE_RESP_ADDR + 1;
+        p[0] = p[1] = 0;
+        return STORAGE_END;
+    }
+
+    uint32_t consumed = 0;
+    while (w->len < w->cap)
+    {
+        size_t got = 0;
+        result = fat_ro_read(&svc->fs, &entry, offset + consumed,
+                             svc->xram + STORAGE_RESP_ADDR + 1 + w->len,
+                             w->cap - w->len, &got);
+        consumed += (uint32_t)got;
+        w->len += got;
+        if (result != FAT_RO_OK || !got || offset + consumed >= entry.size)
+            break;
+    }
+    uint8_t *header = svc->xram + STORAGE_RESP_ADDR + 1;
+    header[0] = (uint8_t)(consumed & 0xFF);
+    header[1] = (uint8_t)(consumed >> 8);
+    return STORAGE_OK;
+}
+
 #ifdef GIZMO_STORAGE_WRITE
 static bool sector_write(void *ctx, uint32_t lba, const uint8_t *in)
 {
@@ -540,6 +590,7 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
     case STORAGE_CMD_LS: status = cmd_ls(svc, &writer); break;
     case STORAGE_CMD_CAT: status = cmd_cat(svc, &writer); break;
     case STORAGE_CMD_STAT: status = cmd_stat(svc, &writer); break;
+    case STORAGE_CMD_READ: status = cmd_read(svc, &writer); break;
 #ifdef GIZMO_STORAGE_WRITE
     case STORAGE_CMD_WRITE: status = cmd_write(svc, &writer); break;
     case STORAGE_CMD_DELETE: status = cmd_delete(svc, &writer); break;
@@ -557,7 +608,8 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
      * payload, so stale text cannot be mistaken for output. CAT keeps its
      * header-only payload for the same reason: the kernel stops on status. */
     if (status != STORAGE_OK && command != STORAGE_CMD_INFO &&
-        command != STORAGE_CMD_MOUNT && command != STORAGE_CMD_CAT)
+        command != STORAGE_CMD_MOUNT && command != STORAGE_CMD_CAT &&
+        command != STORAGE_CMD_READ)
         writer.len = 0;
     if (writer.len > STORAGE_PAYLOAD_MAX)
         writer.len = STORAGE_PAYLOAD_MAX;

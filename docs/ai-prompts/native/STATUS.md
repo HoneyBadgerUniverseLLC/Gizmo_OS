@@ -126,6 +126,14 @@ Candidates: read-only `f180848f…` and writable `67a46c0f…` (113,016 text /
 and a throwaway drive. The device still runs `bd6db7d8…`; the read-only image
 hash moved only because the shell gained the new commands.
 
+## Loader prerequisite: raw READ
+
+`READ` (`$09`) returns verbatim file bytes in bounded chunks (u16 consumed,
+then up to 253 bytes), because `CAT` escapes control bytes and would corrupt
+a binary image. Host-tested for byte fidelity, chunk reassembly of a 700-byte
+file, end-of-data, directory refusal and missing names. No loader exists yet;
+this only removes the escaping obstacle.
+
 ## Verification (host only)
 
 - `sh tests/native_host.sh` — all portable components pass, including

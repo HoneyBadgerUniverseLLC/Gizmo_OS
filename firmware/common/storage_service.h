@@ -41,6 +41,7 @@
 #define STORAGE_NAME_MAX 13u
 #define STORAGE_PAYLOAD_MAX (STORAGE_BLOCK_SIZE - 1)
 #define STORAGE_CAT_HEADER 3u
+#define STORAGE_READ_HEADER 2u /* u16 bytes consumed, then raw payload */
 #define STORAGE_MAX_ENTRIES 512u
 #define STORAGE_MAX_SECTOR_READS 256u
 #define STORAGE_VERSION_MAJOR 1u
@@ -70,7 +71,8 @@ typedef enum {
     STORAGE_CMD_STAT = 5,
     STORAGE_CMD_WRITE = 6,  /* create a file from inline data */
     STORAGE_CMD_DELETE = 7,
-    STORAGE_CMD_RENAME = 8
+    STORAGE_CMD_RENAME = 8,
+    STORAGE_CMD_READ = 9   /* raw bytes, no escaping: application loading */
 } storage_command_t;
 
 /* Inline payload for WRITE: name at +0, u16 length at +13, data at +15. */
