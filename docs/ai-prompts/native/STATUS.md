@@ -102,8 +102,10 @@ failure at every write of a create and a delete and require existing files
 to stay byte-identical.
 
 It is not linked into firmware and the MSC transport has no write command,
-so the device remains read-only. Source builds now differ from the flashed
-image only by the `cat`-on-directory message and two struct fields.
+so the device remains read-only. Source and device now match: storage v1.2
+`bd6db7d8…` is flashed and verified, differing from the qualified v1.1 only
+by the `cat`-on-directory message and two device-unused struct fields.
+Boot on v1.2 is not yet observed.
 
 ## Verification (host only)
 

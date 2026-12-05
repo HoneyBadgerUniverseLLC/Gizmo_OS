@@ -791,3 +791,18 @@ versus the device's `214feabf…`. The functional difference is only the
 Limitations: no truncation, seek handles, directories, long names, FSInfo
 maintenance, filesystem repair, or transport-level write. Nothing has
 written to real media.
+
+## Storage v1.2 flashed — December 5, 2026
+
+Wrote the aligned build so the device matches the tree again, closing the
+gap left when the write layer added fields to `fat_ro_t`.
+
+- Candidate: `bd6db7d81db994ee15c4ee459b06b738ee6f3a896f2c6cc3652b423ad371a5a6`
+- Write and both verifications reported OK; `picotool info` now ends at
+  `0x100191f4`, distinct from the previous build's `0x100191dc`.
+- Preserved as `~/Gizmo-recovery/gizmo-ria-bd6db7d8-storage-v12.uf2`.
+
+Functional delta from the qualified v1.1 is only the `cat`-on-directory
+message plus two struct fields unused by the device. The device stayed in
+BOOTSEL; boot on v1.2 is not yet observed. Expected: `df` reports
+`GizmoOS storage v1.2`.
