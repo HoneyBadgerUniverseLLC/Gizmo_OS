@@ -1103,3 +1103,11 @@ decode, core, console and storage host-service tests. Separate compiled
 read-only candidate SHA256
 8398fa83a2ce9f4571c3d25524fde782ce7ad3d915ac2e678873a9ed21e213a9.
 Not flashed or hardware-qualified; no changes to Y.
+
+## PIO profile 2
+
+Owner reports PIO1 ran EhBASIC. PIO2 doubles SM rate to 16 MHz,
+with the same instruction stream and nominal 500 ns minimum waits.
+Model: 611.0 kcycles/s SRAM-only, excluding host stalls. Tests passed;
+built candidate 57fa8fece907daedeba169737ebdf52e8687bde2fb7a3e045761d294645e144c,
+not installed. PIO1 recovery preserved.
