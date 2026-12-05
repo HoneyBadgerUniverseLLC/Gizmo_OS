@@ -26,5 +26,15 @@ int main(void) {
     assert(nc_join_decide(NC_LINK_DOWN,59999,2)==NC_JOIN_WAIT);
     assert(!strcmp(nc_link_reason(NC_LINK_NOIP),"waiting for DHCP"));
     assert(!strcmp(nc_link_reason(NC_LINK_AUTH),"authentication rejected"));
+    assert(nc_boot_join_decide(NC_LINK_AUTH,100,1)==NC_JOIN_WAIT);
+    assert(nc_boot_join_decide(NC_LINK_AUTH,1500,1)==NC_JOIN_RETRY);
+    assert(nc_boot_join_decide(NC_LINK_AUTH,1500,2)==NC_JOIN_FAIL);
+    assert(nc_boot_join_decide(NC_LINK_NONET,100,3)==NC_JOIN_WAIT);
+    assert(nc_boot_join_decide(NC_LINK_NONET,1500,3)==NC_JOIN_RETRY);
+    assert(nc_boot_join_decide(NC_LINK_NOIP,59999,4)==NC_JOIN_WAIT);
+    assert(nc_boot_join_decide(NC_LINK_NOIP,60000,4)==NC_JOIN_FAIL);
+    assert(nc_boot_join_decide(NC_LINK_UP,0,4)==NC_JOIN_OK);
+    assert(nc_boot_retry_delay(1)==5000&&nc_boot_retry_delay(2)==10000&&nc_boot_retry_delay(3)==20000);
+    puts("PASS deferred boot policy: transient errors, bounded auth retry, DHCP window, backoff");
     puts("PASS credential limits, scrubbing, endpoint validation, join timing, bounded retries and diagnostics");
 }

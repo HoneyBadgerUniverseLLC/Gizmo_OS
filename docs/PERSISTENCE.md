@@ -47,3 +47,16 @@ may affect profile retention.
 Dual-processor support and graphics service availability are build-time
 defaults, not volatile user settings. Persistent volume, display preferences
 and a trusted clock source are subsequent integration work.
+
+### media3 startup timing
+
+Physical media2 testing confirmed a saved profile survives reboot and
+manually reconnects with NETPREF `u`. Initial automatic association failed.
+The precise driver failure was not captured. media3 schedules automatic
+join four seconds after kernel release, grants a short transient-error
+grace interval, and retries up to four times with 5/10/20-second backoff
+and a 60-second per-attempt association/DHCP window. Authentication
+rejection is retried only on the first automatic attempt. Manual joins
+retain their previous policy; leave cancels pending startup. The flash
+layout and format are unchanged. Radio initialization itself remains
+synchronous; boot association timing needs physical qualification.

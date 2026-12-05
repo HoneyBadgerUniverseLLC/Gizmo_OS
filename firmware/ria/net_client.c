@@ -21,13 +21,13 @@ static bool secure,secure_ready;
 static int secure_error;
 static uint32_t secure_flags;
 #endif
-typedef enum { W_OFF,W_JOINING,W_RETRY,W_UP,W_FAILED } wifi_t;
+typedef enum { W_OFF,W_JOINING,W_RETRY,W_UP,W_FAILED,W_STARTING } wifi_t;
 typedef enum { T_IDLE,T_DNS,T_CONNECTING,T_UP,T_EOF,T_FAILED } tcp_t;
 static wifi_t wifi;
 static tcp_t state;
-static bool initialized;
+static bool initialized,boot_join;
 static nc_credentials_t join_credentials;
-static unsigned join_attempt;
+static unsigned join_attempt,join_limit=NC_JOIN_ATTEMPTS;
 static int join_link,join_rc;
 static const char *join_reason="not requested";
 _Static_assert(CYW43_LINK_DOWN==NC_LINK_DOWN && CYW43_LINK_JOIN==NC_LINK_JOIN &&
@@ -42,6 +42,7 @@ static uint8_t rx[RX_CAP];
 static unsigned head,count;
 static uint32_t ms(void) { return to_ms_since_boot(get_absolute_time()); }
 static void forget_join(void) {
+    boot_join=false;
     nc_wipe(&join_credentials,sizeof join_credentials);
 #ifdef GIZMO_NET_PERSIST
     remember_pending=false;
@@ -55,6 +56,10 @@ static bool start_join(void) {
     wifi_start=ms();
     if(join_rc) {
         join_reason="driver rejected join";
+        if(boot_join&&join_attempt<NC_BOOT_ATTEMPTS) {
+            cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
+            wifi=W_RETRY;return true;
+        }
         forget_join(); wifi=W_FAILED; return false;
     }
     wifi=W_JOINING; return true;
@@ -72,16 +77,16 @@ static void stop(tcp_t next,bool discard) {
     state=next;
     if(discard) head=count=0;
 }
-static uint8_t begin_join(const nc_credentials_t *c,bool remember) {
+static uint8_t begin_join(const nc_credentials_t *c,bool remember,bool automatic) {
     if(wifi==W_JOINING || wifi==W_RETRY || wifi==W_UP)return NC_FAILED;
-    join_attempt=0; join_link=NC_LINK_DOWN; join_rc=0;
+    join_attempt=0;join_limit=automatic?NC_BOOT_ATTEMPTS:NC_JOIN_ATTEMPTS; join_link=NC_LINK_DOWN; join_rc=0;
     if(!initialized) {
         join_rc=cyw43_arch_init();
         if(join_rc!=0) { forget_join();join_reason="radio init failed";wifi=W_FAILED;return NC_FAILED; }
         initialized=true;cyw43_arch_enable_sta_mode();
     }
     stop(T_IDLE,true);
-    join_credentials=*c;
+    join_credentials=*c;boot_join=automatic;
 #ifdef GIZMO_NET_PERSIST
     remember_pending=remember;profile_error=false;
 #else
@@ -90,16 +95,22 @@ static uint8_t begin_join(const nc_credentials_t *c,bool remember) {
     return start_join()?0:NC_FAILED;
 }
 #ifdef GIZMO_NET_PERSIST
-static uint8_t use_profile(void) {
+static uint8_t use_profile(bool automatic) {
     net_profile_t p;
     profile_status=profile_flash_load(&p);profile_error=false;
-    uint8_t rc=profile_status==PROFILE_SAVED?begin_join(&p.credentials,false):
+    uint8_t rc=profile_status==PROFILE_SAVED?begin_join(&p.credentials,false,automatic):
         profile_status==PROFILE_BLOCKED?STORAGE_IO:NC_OFFLINE;
     nc_wipe(&p,sizeof p);return rc;
 }
 void net_client_autostart(void) {
-    /* Only an explicitly saved profile is eligible. No secrets in logs. */
-    (void)use_profile();
+    /* Defer the first join until USB, CPU shell and radio power have
+     * settled. No sleep in the normal service loop. */
+    net_profile_t p;
+    profile_status=profile_flash_load(&p);nc_wipe(&p,sizeof p);
+    if(profile_status==PROFILE_SAVED) {
+        wifi=W_STARTING;wifi_start=ms();boot_join=true;join_limit=NC_BOOT_ATTEMPTS;
+        join_reason="startup settling";
+    }
 }
 #endif
 static void failed(void *arg,err_t err) {
@@ -160,15 +171,25 @@ static uint8_t tls_failure(void) {
 }
 #endif
 void net_client_poll(void) {
-    if(!initialized) return;
     uint32_t now=ms();
+#ifdef GIZMO_NET_PERSIST
+    if(wifi==W_STARTING) {
+        if(now-wifi_start>=NC_BOOT_SETTLE_MS) {
+            wifi=W_OFF;
+            (void)use_profile(true);
+            if(wifi==W_OFF)boot_join=false;
+        }
+        return;
+    }
+#endif
+    if(!initialized) return;
     if(now-last_poll<2) return;
     last_poll=now; cyw43_arch_poll();
     int link=cyw43_tcpip_link_status(&cyw43_state,CYW43_ITF_STA);
     if(wifi==W_JOINING) {
         join_link=link;
         join_reason=nc_link_reason(link);
-        nc_join_action_t action=nc_join_decide(link,now-wifi_start,join_attempt);
+        nc_join_action_t action=boot_join?nc_boot_join_decide(link,now-wifi_start,join_attempt):nc_join_decide(link,now-wifi_start,join_attempt);
         if(action==NC_JOIN_OK) {
 #ifdef GIZMO_NET_PERSIST
             if(remember_pending) {
@@ -185,7 +206,7 @@ void net_client_poll(void) {
             else { forget_join(); wifi=W_FAILED; }
         }
     } else if(wifi==W_RETRY) {
-        if(now-wifi_start>=NC_JOIN_RETRY_MS) start_join();
+        if(now-wifi_start>=(boot_join?nc_boot_retry_delay(join_attempt):NC_JOIN_RETRY_MS)) start_join();
     } else if(wifi==W_UP && link!=CYW43_LINK_UP) {
         join_link=link; join_reason="link lost";
         stop(T_FAILED,true); wifi=W_FAILED;
@@ -216,16 +237,16 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     }
 #endif
     if(cmd==NC_STATUS) {
-        static const char *const w[]={"off","joining","retrying","up","failed"};
+        static const char *const w[]={"off","joining","retrying","up","failed","starting"};
         static const char *const t[]={"idle","DNS","connecting","connected","EOF","failed"};
         const char *ip="0.0.0.0";
         char addr[16];
-        unsigned long elapsed=(wifi==W_JOINING || wifi==W_RETRY)?(unsigned long)((ms()-wifi_start)/1000u):0;
+        unsigned long elapsed=(wifi==W_JOINING || wifi==W_RETRY || wifi==W_STARTING)?(unsigned long)((ms()-wifi_start)/1000u):0;
         if(wifi==W_UP && netif_default) { ip4addr_ntoa_r(netif_ip4_addr(netif_default),addr,sizeof addr); ip=addr; }
 #ifdef GIZMO_NET_TLS
-        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s; TLS %s err %d flags %lx\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,NC_JOIN_ATTEMPTS,elapsed,t[state],secure?(secure_ready?"verified":"handshake"):"off",secure_error,(unsigned long)secure_flags);
+        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s; TLS %s err %d flags %lx\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,join_limit,elapsed,t[state],secure?(secure_ready?"verified":"handshake"):"off",secure_error,(unsigned long)secure_flags);
 #else
-        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,NC_JOIN_ATTEMPTS,elapsed,t[state]);
+        int n=snprintf((char*)r+1,255,"Wi-Fi %s %s; %s (link %d rc %d, try %u/%u, %lus); TCP %s\r\n",w[wifi],ip,join_reason,join_link,join_rc,join_attempt,join_limit,elapsed,t[state]);
 #endif
         if(n<0 || n>=255) return STORAGE_IO;
 #ifdef GIZMO_NET_PERSIST
@@ -253,10 +274,10 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
                 stop(T_IDLE,true);cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
                 forget_join();wifi=W_OFF;
             }
-            rc=begin_join(&c,cmd==NC_JOIN_SAVE);
+            rc=begin_join(&c,cmd==NC_JOIN_SAVE,false);
         }
 #else
-        rc=begin_join(&c,false);
+        rc=begin_join(&c,false,false);
 #endif
         nc_wipe(&c,sizeof c);return rc;
     }
@@ -267,7 +288,7 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     ) {
         stop(T_IDLE,true);forget_join();
         if(initialized)cyw43_wifi_leave(&cyw43_state,CYW43_ITF_STA);
-        wifi=W_OFF;join_attempt=0;join_link=NC_LINK_DOWN;join_rc=0;join_reason="left by user";
+        wifi=W_OFF;join_attempt=0;join_limit=NC_JOIN_ATTEMPTS;join_link=NC_LINK_DOWN;join_rc=0;join_reason="left by user";
 #ifdef GIZMO_NET_PERSIST
         if(cmd==NC_FORGET){
             profile_error=!profile_flash_forget();
@@ -278,7 +299,7 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
         return 0;
     }
 #ifdef GIZMO_NET_PERSIST
-    if(cmd==NC_USE_SAVED)return use_profile();
+    if(cmd==NC_USE_SAVED)return use_profile(false);
 #endif
     if(cmd==NC_CLOSE) { stop(T_IDLE,true); return 0; }
     if(cmd==NC_CONNECTED) {

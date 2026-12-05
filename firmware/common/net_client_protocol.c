@@ -32,6 +32,18 @@ nc_join_action_t nc_join_decide(int link,uint32_t elapsed,unsigned attempt) {
     if(link>=NC_LINK_DOWN && elapsed<NC_JOIN_TIMEOUT_MS) return NC_JOIN_WAIT;
     return attempt<NC_JOIN_ATTEMPTS?NC_JOIN_RETRY:NC_JOIN_FAIL;
 }
+/* Saved-profile startup only: let transient link states settle, retry
+ * one early authentication failure, and bound all other retries. */
+nc_join_action_t nc_boot_join_decide(int link,uint32_t elapsed,unsigned attempt) {
+    if(link==NC_LINK_UP)return NC_JOIN_OK;
+    if(link<NC_LINK_DOWN&&elapsed<NC_BOOT_ERROR_GRACE_MS)return NC_JOIN_WAIT;
+    if(link==NC_LINK_AUTH)return attempt==1?NC_JOIN_RETRY:NC_JOIN_FAIL;
+    if(link>=NC_LINK_DOWN&&elapsed<NC_JOIN_TIMEOUT_MS)return NC_JOIN_WAIT;
+    return attempt<NC_BOOT_ATTEMPTS?NC_JOIN_RETRY:NC_JOIN_FAIL;
+}
+uint32_t nc_boot_retry_delay(unsigned attempt) {
+    return attempt<=1?5000u:attempt==2?10000u:20000u;
+}
 const char *nc_link_reason(int link) {
     switch(link) {
     case NC_LINK_AUTH: return "authentication rejected";

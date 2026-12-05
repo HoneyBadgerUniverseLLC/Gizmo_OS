@@ -1247,3 +1247,7 @@ Host raster and native GFXDEMO tests passed; separate gfx2 UF2 built,
 SHA256 f79e35f859583f839bbfa2607c0ff7ec778bfb317165686e9fd6e3f8e999fdaa.
 Known-good gfx1 preserved. Physical splash and screen flashing need
 retest. RIA media2 profile test is pending.
+
+## media3 boot Wi-Fi timing
+
+Owner confirmed media2 saved profile survived reboot and manual saved-profile reconnect worked; initial automatic join failed. Deferred boot join and bounded backoff policy added; host network, profile, and multimedia tests passed. media3 UF2 SHA256 f01c01a94449ba83ec6a4a6b8192a6e63d2c2392f673e2d88da551fc8f3d4b9b. Cold-boot autojoin remains unverified.
