@@ -21,3 +21,27 @@ Run `sh tests/multimedia.sh`.
 5. Applications: upgrade TesseraGrid to palette graphics, scalable cells, mouse editing, optional sonification, saved patterns when safe writable storage is available, and authenticated TesseraLink peer exchange. Add sprite and audio demos, games, GUI widgets and editor support. Preserve the text-mode version for offline and recovery use.
 
 The proposed hardware ABI is not yet implemented. No new RIA/VGA firmware was flashed or deployed.
+
+## VGA gfx1 hardware candidate
+
+Separate RP2350 VGA firmware. Uses synchronized PIO state machines and
+eight DMA channels for three 1-bit RGB planes and two-bit sync, at the
+existing 640x480 timing. RGB555 palette entries are approximated using
+2x2 ordered dithering, not full 15-bit pixel output. 320x240 indexed
+double-buffered logical canvas; physical scanout is continuously updated
+row by row, not a guaranteed tear-free page flip. The color channel order,
+synchronization, DMA starvation and actual frame behavior require physical
+test. GPIO11 remains input. VGA core1 coprocessor operations unchanged.
+
+Graphics jobs use the existing acknowledged coprocessor transport:
+0x40 caps, 0x41 mode (0 text, 1 graphics), 0x42 clear, 0x43 pixel,
+0x44 rectangle, 0x45 line, 0x46 palette, 0x47 sprite, 0x48 present,
+0x49 text. Coordinates signed little-endian 16-bit; dimensions unsigned.
+Text args x,y,scale (1..3),color,printable ASCII. Console output automatically
+restores text mode. A branded boot splash is shown until first console bytes.
+No simulated loading percentage. Native GFXDEMO.BIN exercises this service
+and returns on a key; tests include older VGA refusal and matched ACKs.
+
+Host graphics/raster tests and RP2350 firmware build passed. Physical
+qualification is pending. Keep the known-good coproc2 VGA recovery image,
+and do not reflash RIA for the VGA trial.

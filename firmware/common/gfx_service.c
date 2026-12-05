@@ -1,0 +1,93 @@
+#include "gfx_service.h"
+#include "vga_raster.h"
+#include "fonts/font8x8_basic.h"
+#include <string.h>
+static unsigned u16(const uint8_t *p){return p[0]|((unsigned)p[1]<<8);}
+static int s16(const uint8_t *p){unsigned n=u16(p);return n<32768?(int)n:(int)n-65536;}
+void gfx_service_init(gfx_service_t *g){gfx_init(&g->draw);gfx_init(&g->shown);g->active=false;}
+void gfx_service_text(gfx_service_t *g){g->active=false;}
+static void label(gfx_canvas_t *c,int x,int y,const uint8_t *str,unsigned n,unsigned scale,uint8_t color){
+    for(unsigned k=0;k<n;k++){
+        unsigned ch=str[k];if(ch<32||ch>126)ch='?';
+        for(unsigned r=0;r<8;r++)for(unsigned b=0;b<8;b++)
+            if(font8x8_basic[ch][r]&(1u<<b))
+                gfx_rect(c,x+(int)((k*8+b)*scale),y+(int)(r*scale),scale,scale,color);
+    }
+}
+#define LABEL(c,x,y,s,scale,color) label(c,x,y,(const uint8_t *)(s),sizeof(s)-1,scale,color)
+void gfx_service_splash(gfx_service_t *g){
+    gfx_canvas_t *c=&g->draw;
+    gfx_clear(c,0);
+    gfx_rect(c,16,14,288,212,1);gfx_rect(c,18,16,284,208,0);
+    gfx_rect(c,18,16,284,5,10);
+    /* Original block-art honey badger emblem. */
+    gfx_rect(c,112,38,96,62,7);
+    gfx_rect(c,116,42,88,54,0);
+    gfx_rect(c,132,52,56,12,15);gfx_rect(c,124,64,72,24,15);
+    gfx_rect(c,126,60,14,32,0);gfx_rect(c,180,60,14,32,0);
+    gfx_rect(c,140,66,8,7,0);gfx_rect(c,172,66,8,7,0);
+    gfx_rect(c,152,80,16,8,0);gfx_rect(c,155,88,10,4,0);
+    LABEL(c,96,112,"Gizmo OS",2,15);
+    LABEL(c,64,140,"Honey Badger Universe LLC",1,10);
+    LABEL(c,80,163,"RP2350 / W65C02",1,7);
+    gfx_rect(c,40,190,240,2,10);
+    LABEL(c,72,200,"Starting native system",1,15);
+    memcpy(&g->shown,c,sizeof *c);g->active=true;
+}
+bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
+    if(j->op<GFX_CAPS||j->op>GFX_TEXT)return false;
+    memset(r,0,sizeof *r);r->id=j->id;r->op=j->op;r->status=CP_BAD_ARGS;
+    if(j->len>CP_ARGS_MAX)return true;
+    const uint8_t *a=j->args;unsigned n=j->len;
+    if(j->op==GFX_CAPS){
+        if(n)return true;
+        /* version, width LE, height LE, palette entries, flags (RGB dither) */
+        const uint8_t caps[]={1,64,1,240,0,16,1};
+        memcpy(r->data,caps,sizeof caps);r->len=sizeof caps;r->status=CP_OK;return true;
+    }
+    if(j->op==GFX_MODE){
+        if(n!=1||a[0]>1)return true;
+        if(a[0]){gfx_clear(&g->draw,0);gfx_clear(&g->shown,0);}
+        g->active=a[0]!=0;r->status=CP_OK;return true;
+    }
+    if(!g->active)return true;
+    switch(j->op){
+    case GFX_CLEAR:if(n!=1||a[0]>15)return true;gfx_clear(&g->draw,a[0]);break;
+    case GFX_PIXEL:if(n!=5||!gfx_pixel(&g->draw,s16(a),s16(a+2),a[4]))return true;break;
+    case GFX_RECT:if(n!=9||a[8]>15)return true;gfx_rect(&g->draw,s16(a),s16(a+2),u16(a+4),u16(a+6),a[8]);break;
+    case GFX_LINE:if(n!=9||!gfx_line(&g->draw,s16(a),s16(a+2),s16(a+4),s16(a+6),a[8]))return true;break;
+    case GFX_PALETTE:if(n!=3||!gfx_palette(&g->draw,a[0],u16(a+1)))return true;break;
+    case GFX_SPRITE:if(n<8||!gfx_sprite(&g->draw,s16(a),s16(a+2),a[4],a[5],a+7,n-7,a[6]))return true;break;
+    case GFX_PRESENT:if(n)return true;memcpy(&g->shown,&g->draw,sizeof g->shown);break;
+    case GFX_TEXT:
+        /* x,y,scale,color, ASCII bytes. Limit work and coordinates. */
+        if(n<7||a[4]<1||a[4]>3||a[5]>15)return true;
+        label(&g->draw,s16(a),s16(a+2),a+6,n-6,a[4],a[5]);break;
+    default:return true;
+    }
+    r->status=CP_OK;return true;
+}
+/* Three independent 1-bit planes at the existing 640x480 timing.
+ * Ordered dither uses the 2x2 physical pixels of each logical pixel.
+ * Blanking stays black, bit order matches the existing PIO pixel stream. */
+void gfx_raster_rgb(const gfx_service_t *g,unsigned y,uint8_t *red,uint8_t *green,uint8_t *blue){
+    memset(red,0,VGA_HTOTAL/8);memset(green,0,VGA_HTOTAL/8);memset(blue,0,VGA_HTOTAL/8);
+    if(y>=VGA_HEIGHT||!g->active)return;
+    static const unsigned threshold[2][2]={{4,20},{28,12}};
+    unsigned t0=threshold[y&1][0],t1=threshold[y&1][1];
+    uint8_t lut[3][16];
+    for(unsigned i=0;i<16;i++){
+        unsigned c=g->shown.palette[i];
+        for(unsigned ch=0;ch<3;ch++){
+            unsigned level=(c>>(10-5*ch))&31u;
+            lut[ch][i]=(uint8_t)((level>t0?1:0)|(level>t1?2:0));
+        }
+    }
+    const uint8_t *src=g->shown.pixels+(y/2)*(GFX_W/2);
+    for(unsigned i=0;i<VGA_WIDTH/8;i++){
+        unsigned a=src[2*i],b=src[2*i+1];
+        unsigned c0=a&15,c1=a>>4,c2=b&15,c3=b>>4;
+        uint8_t *planes[]={red,green,blue};
+        for(unsigned ch=0;ch<3;ch++)planes[ch][i]=(uint8_t)(lut[ch][c0]|lut[ch][c1]<<2|lut[ch][c2]<<4|lut[ch][c3]<<6);
+    }
+}

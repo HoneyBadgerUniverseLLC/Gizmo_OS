@@ -7,8 +7,25 @@
 #include <hardware/uart.h>
 #include <pico/stdlib.h>
 static vgatext_t text;
+#ifdef GIZMO_VGA_GFX
+static gfx_service_t graphics;
+static bool graphics_job(const ipc_frame_t *f){
+    cp_job_t j;cp_result_t r;
+    if(!cp_decode(f,&j)||!gfx_service_job(&graphics,&j,&r))return false;
+    ipc_frame_t reply;uint8_t wire[IPC_MAX_PAYLOAD+5];
+    if(cp_result_encode(&r,&reply)){
+        size_t n=ipc_encode(&reply,wire,sizeof wire);
+        if(n)uart_write_blocking(uart1,wire,n);
+    }
+    return true;
+}
+#endif
 int main(void) {
     vgatext_init(&text);
+#ifdef GIZMO_VGA_GFX
+    gfx_service_init(&graphics);
+    gfx_service_splash(&graphics);
+#endif
     static const uint8_t intro[]="GizmoOS VGA\r\nWaiting for native RIA console...\r\n";
     vgatext_write(&text,intro,sizeof intro-1);
     uart_init(uart1,115200);
@@ -22,6 +39,9 @@ int main(void) {
     ipc_decoder_init(&decoder);
     bool linked=false;
     scanout_init(&text);
+#ifdef GIZMO_VGA_GFX
+    for(unsigned y=0;y<VGA_HEIGHT;y++)scanout_render_graphics(&graphics,y);
+#endif
 #ifdef GIZMO_COPROC
     vga_cp_init();
 #endif
@@ -34,15 +54,27 @@ int main(void) {
                frame.version==IPC_PROTOCOL_VERSION) {
                 if(frame.type==IPC_CONSOLE && frame.len) {
                     if(!linked) { vgatext_clear(&text); linked=true; }
+#ifdef GIZMO_VGA_GFX
+                    gfx_service_text(&graphics); /* shell output restores text */
+#endif
                     vgatext_write(&text,frame.payload,frame.len);
                 }
 #ifdef GIZMO_COPROC
-                else if(frame.type==IPC_COPROC_JOB) vga_cp_submit(&frame);
+                else if(frame.type==IPC_COPROC_JOB) {
+#ifdef GIZMO_VGA_GFX
+                    if(!graphics_job(&frame))
+#endif
+                    vga_cp_submit(&frame);
+                }
 #endif
             }
         }
 #ifdef GIZMO_COPROC
         vga_cp_poll(&text);
+#endif
+#ifdef GIZMO_VGA_GFX
+        if(graphics.active)scanout_render_graphics(&graphics,row);
+        else
 #endif
         scanout_render_row(&text,row);
         if(++row==VGA_HEIGHT) row=0;

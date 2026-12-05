@@ -59,4 +59,8 @@ Native 36x22 cellular automata laboratory for GizmoOS, running directly on the 6
 | T / H | Toggle topology / rule |
 | Q / Esc / Ctrl-C | Return to shell |
 
-Build with `sh sdk/build-app.sh apps/native/tessera.s tessera 0.2.0`. Install the verified staged binary in APPS on the identified USB volume; preserve the old version before replacing. Run `run /APPS/TESSERA.BIN`. Supports both RP2350 RIA editions; no firmware update needed. Native CPU-model tests compare generations to a Python reference, including edge/corner wrap, patterns, editing, random seeds, counters and continuous mode. The prior 8x8 version ran on physical hardware; 0.2 hardware test pending. Color/pixel graphics, sound, persistent pattern files, pointer input and network tile exchange remain future work.
+Build with `sh sdk/build-app.sh apps/native/tessera.s tessera 0.2.0`. Install the verified staged binary in APPS on the identified USB volume; preserve the old version before replacing. Run `run /APPS/TESSERA.BIN`. Supports both RP2350 RIA editions; no firmware update needed. Native CPU-model tests compare generations to a Python reference, including edge/corner wrap, patterns, editing, random seeds, counters and continuous mode. The owner confirmed both the earlier 8x8 version and 0.2 worked on physical Gizmo. Color/pixel graphics, sound, persistent pattern files, pointer input and network tile exchange remain future work.
+
+## GFXDEMO.BIN
+
+Native graphics trial via the existing coprocessor mailbox. Requires VGA gfx1, no RIA firmware change. Draws a color-bar and geometry test at 320x240 logical resolution; any key restores text mode. Unsupported VGA firmware is detected and refused.

@@ -45,3 +45,15 @@
 ; Optional TLS1 bench firmware only.
 .set GIZMO_NET_CLOCK, 0x38
 .set GIZMO_NET_TLS_CONNECT, 0x39
+
+; Graphics service jobs use CP_SUBMIT/FETCH, not direct GPIO.
+.set GIZMO_GFX_CAPS, 0x40
+.set GIZMO_GFX_MODE, 0x41
+.set GIZMO_GFX_CLEAR, 0x42
+.set GIZMO_GFX_PIXEL, 0x43
+.set GIZMO_GFX_RECT, 0x44
+.set GIZMO_GFX_LINE, 0x45
+.set GIZMO_GFX_PALETTE, 0x46
+.set GIZMO_GFX_SPRITE, 0x47
+.set GIZMO_GFX_PRESENT, 0x48
+.set GIZMO_GFX_TEXT, 0x49

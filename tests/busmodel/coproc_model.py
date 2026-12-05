@@ -10,17 +10,24 @@ class Result(c.Structure):
     _fields_=[("id",c.c_uint16),("op",c.c_uint8),("status",c.c_uint8),("len",c.c_uint8),("data",c.c_uint8*32)]
 
 class CoprocModel:
-    def __init__(self, storage):
+    def __init__(self, storage, graphics=False):
         self.storage=storage
+        self.graphics=graphics
         self.tmp=tempfile.TemporaryDirectory()
         root=Path(__file__).resolve().parents[2]/"firmware/common"
         lib=Path(self.tmp.name)/"worker.so"
         subprocess.run(["cc","-shared","-fPIC","-std=c11","-I",str(root),
-                        str(root/"coproc.c"),str(root/"sha256.c"),"-o",str(lib)],check=True)
+                        str(root/"coproc.c"),str(root/"sha256.c"),str(root/"gfx_service.c"),str(root/"gfx_canvas.c"),"-o",str(lib)],check=True)
         self.lib=c.CDLL(str(lib))
         self.lib.cp_execute.argtypes=[c.c_void_p,c.POINTER(Job),c.POINTER(Result)]
         self.lib.cp_execute.restype=None
         self.worker=(c.c_uint8*65536)()
+        self.gfx=(c.c_uint32*20000)()
+        self.lib.gfx_service_init.argtypes=[c.c_void_p]
+        self.lib.gfx_service_job.argtypes=[c.c_void_p,c.POINTER(Job),c.POINTER(Result)]
+        self.lib.gfx_service_job.restype=c.c_bool
+        self.lib.gfx_service_init(self.gfx)
+        self.jobs=[]
         self.result=None
         self.id=0
         self.completed=0
@@ -37,7 +44,9 @@ class CoprocModel:
             j=Job(id=self.id,op=op,len=n)
             j.args[:n]=ram[0xf002:0xf002+n]
             r=Result()
-            self.lib.cp_execute(self.worker,c.byref(j),c.byref(r))
+            self.jobs.append((op,bytes(j.args[:n])))
+            if not self.graphics or not self.lib.gfx_service_job(self.gfx,c.byref(j),c.byref(r)):
+                self.lib.cp_execute(self.worker,c.byref(j),c.byref(r))
             self.result=r; self.wait=True
             ram[0xf100:0xf103]=bytes([2,self.id&255,self.id>>8])
             return 0

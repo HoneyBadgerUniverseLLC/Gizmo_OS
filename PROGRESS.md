@@ -1221,3 +1221,7 @@ Expanded from 8x8 to 36x22, with two rules, two boundaries, editable cells, cont
 ## Multimedia foundations
 
 Added independent 320x240 indexed drawing engine and eight-voice 32 kHz stereo synthesizer with host tests. Native RP2350 object compilation and sanitized host tests passed. See docs/MULTIMEDIA.md for resource and hardware integration gates. No new physical graphics/audio service, firmware image or device change yet.
+
+## VGA gfx1 candidate
+
+Owner confirmed TesseraGrid 0.2 runs on physical Gizmo (response transcript not captured). Added separate 320x240 indexed RGB dithered graphics firmware and native acknowledged drawing protocol, palette, geometry, sprites, bitmap text, present and console fallback. Added branded boot splash and native GFXDEMO. C raster tests, existing coprocessor and native 6502 model tests passed. Candidate SHA256 7a98a39fc35a8bcedcd1e21c6041b8b272d75a814c506fd74388aede921b7922. Prior coproc2 VGA verified and preserved. Actual scanout, colors and performance remain unqualified. RIA TLS4 unchanged.

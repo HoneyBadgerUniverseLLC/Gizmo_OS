@@ -11,7 +11,14 @@
 #define SYNC_PIN 26u
 static alignas(4) uint8_t pixels[VGA_PIX_BYTES];
 static alignas(4) uint8_t syncs[VGA_SYNC_BYTES];
+#ifdef GIZMO_VGA_GFX
+#define RED_PIN 21u
+#define BLUE_PIN 10u
+static alignas(4) uint8_t red_pixels[VGA_PIX_BYTES],blue_pixels[VGA_PIX_BYTES];
+static uintptr_t restart_address[4];
+#else
 static uintptr_t restart_address[2];
+#endif
 static unsigned configure_dma(unsigned sm, unsigned index, uint8_t *data, unsigned size) {
     unsigned stream=dma_claim_unused_channel(true), reload=dma_claim_unused_channel(true);
     restart_address[index]=(uintptr_t)data;
@@ -41,8 +48,20 @@ static void configure_sm(unsigned sm, unsigned offset, pio_sm_config config, uns
     pio_sm_set_consecutive_pindirs(pio0,sm,pin,count,true);
 }
 void scanout_render_row(const vgatext_t *text,unsigned y) {
-    if (y<VGA_HEIGHT) vga_raster_row(text,y,pixels+y*(VGA_HTOTAL/8u));
+    if (y<VGA_HEIGHT) {
+        vga_raster_row(text,y,pixels+y*(VGA_HTOTAL/8u));
+#ifdef GIZMO_VGA_GFX
+        for(unsigned x=0;x<VGA_HTOTAL/8u;x++) {
+            red_pixels[y*(VGA_HTOTAL/8u)+x]=0;blue_pixels[y*(VGA_HTOTAL/8u)+x]=0;
+        }
+#endif
+    }
 }
+#ifdef GIZMO_VGA_GFX
+void scanout_render_graphics(const gfx_service_t *g,unsigned y) {
+    if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,red_pixels+y*(VGA_HTOTAL/8u),pixels+y*(VGA_HTOTAL/8u),blue_pixels+y*(VGA_HTOTAL/8u));
+}
+#endif
 void scanout_init(const vgatext_t *text) {
     for (unsigned pin=6;pin<=21;++pin) {
         if(pin==11 || pin==GREEN_PIN) continue;
@@ -56,7 +75,16 @@ void scanout_init(const vgatext_t *text) {
     configure_sm(ps,po,gizmo_vga_pixel_program_get_default_config(po),GREEN_PIN,1);
     configure_sm(ss,so,gizmo_vga_sync_program_get_default_config(so),SYNC_PIN,2);
     unsigned pd=configure_dma(ps,0,pixels,sizeof pixels), sd=configure_dma(ss,1,syncs,sizeof syncs);
-    dma_start_channel_mask((1u<<pd)|(1u<<sd));
-    while (!pio_sm_is_tx_fifo_full(pio0,ps) || !pio_sm_is_tx_fifo_full(pio0,ss)) tight_loop_contents();
-    pio_enable_sm_mask_in_sync(pio0,(1u<<ps)|(1u<<ss));
+    uint32_t dma_mask=(1u<<pd)|(1u<<sd),sm_mask=(1u<<ps)|(1u<<ss);
+#ifdef GIZMO_VGA_GFX
+    unsigned rs=pio_claim_unused_sm(pio0,true),bs=pio_claim_unused_sm(pio0,true);
+    configure_sm(rs,po,gizmo_vga_pixel_program_get_default_config(po),RED_PIN,1);
+    configure_sm(bs,po,gizmo_vga_pixel_program_get_default_config(po),BLUE_PIN,1);
+    unsigned rd=configure_dma(rs,2,red_pixels,sizeof red_pixels),bd=configure_dma(bs,3,blue_pixels,sizeof blue_pixels);
+    dma_mask|=(1u<<rd)|(1u<<bd);sm_mask|=(1u<<rs)|(1u<<bs);
+#endif
+    dma_start_channel_mask(dma_mask);
+    for(unsigned sm=0;sm<4;sm++)if(sm_mask&(1u<<sm))
+        while(!pio_sm_is_tx_fifo_full(pio0,sm))tight_loop_contents();
+    pio_enable_sm_mask_in_sync(pio0,sm_mask);
 }
