@@ -294,3 +294,24 @@ then re-validate. No emulator result is claimed as hardware success.
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.
+
+## Independent RIA: selected-cycle gate
+
+The first physical RIA attempt reached the bootstrap at $FFF0, but did not
+boot the kernel. This increment fixes two sources of avoidable bus traffic:
+the write capture now compares CS/RWB explicitly, and the read server queues
+only selected reads. The selected register is taken from the same pin
+snapshot. The 32-instruction PIO0 budget still fits. The boot code holds
+reset before USB setup, rejects unexpected kernel length, and derives the
+slow bring-up clock from the configured system clock.
+
+Verified on the development host: assembled PIO, both RP2350 firmware
+builds, ten host regression entry points including the 65C02 bus model,
+and the new PIO cycle-gate test (all CS/RWB states and all read registers).
+The bus model reached the kernel banner and exercised console echo and
+ABI v1. The new cycle-filter test does not model PIO timing or the electrical
+bus. Neither Pico was flashed or accessed.
+
+This remains the poll-served design; hardware-timed read service and
+physical validation are still required. Building the VGA target does not
+establish video output.

@@ -12,12 +12,13 @@
 ; times, and pushed only for window writes so the core is not flooded by
 ; ordinary SRAM cycles.
 .program ria_write_capture
+    set y, 1               ; selected write: CS=1, RWB=0
 .wrap_target
     wait 1 gpio 21          ; PHI2 high: CS/RWB/address valid
     mov osr, pins          ; full pin word, CS=bit6, RWB=bit7
     out x, 6               ; discard GPIO 0-5
     out x, 2               ; X = (RWB<<1)|CS
-    jmp x--, skip          ; X==1 (write) -> 0, fall through; else skip
+    jmp x!=y, skip         ; capture only a selected write
     wait 0 gpio 21          ; PHI2 low: write data valid
     in pins, 32            ; capture the full word with D0-D7
     push
@@ -43,16 +44,21 @@ drive:
     mov pindirs, !y        ; assert the data-bus direction
 .wrap
 
-; Poll-served 65C02 read. Captures A0-A4 (pins 16-20) while PHI2 is high and
-; drives D0-D7 (pins 8-15) with the register byte the core returns. The
-; direction machine owns the data-bus direction; this machine only sources
-; the data. DMA chaining can replace the poll later.
+; Poll-served 65C02 read. Use a single bus snapshot so CS, RWB and
+; A0-A4 are from the same cycle. The direction SM still controls output enable.
 .program ria_read_serve
+    set y, 3               ; selected read: CS=1, RWB=1
 .wrap_target
-    wait 1 gpio 21          ; PHI2 high: address is valid
-    in pins, 5             ; capture A0-A4 (in_base = 16)
+    wait 1 gpio 21
+    mov osr, pins          ; absolute GPIO word (IN base 0)
+    out x, 6               ; discard GPIO 0-5
+    out x, 2               ; X = (RWB<<1)|CS
+    jmp x!=y, read_done
+    out null, 8            ; discard D0-D7
+    out isr, 5             ; A0-A4 from the same snapshot
     push                   ; -> core
     pull                   ; <- register byte
-    out pins, 8            ; drive D0-D7 (out_base = 8)
-    wait 0 gpio 21          ; hold until PHI2 falls
+    out pins, 8
+read_done:
+    wait 0 gpio 21
 .wrap

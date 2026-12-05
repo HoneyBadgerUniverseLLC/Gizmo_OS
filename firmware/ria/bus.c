@@ -1,5 +1,4 @@
-/* GizmoOS RIA bus implementation. Safe startup plus the write-capture
- * machine; the read-serve and direction machines are the next increment. */
+/* GizmoOS RIA bus startup, read, write, and data-direction state machines. */
 #include "bus.h"
 #include "phi2.h"
 #include "phi2.pio.h"
@@ -81,6 +80,7 @@ void ria_bus_write_capture_init(void)
     pio_sm_config config = ria_write_capture_program_get_default_config(offset);
     sm_config_set_in_pins(&config, 0);
     sm_config_set_in_shift(&config, true, false, 32);
+    sm_config_set_out_shift(&config, true, false, 32);
     pio_sm_init(WRITE_PIO, WRITE_SM, offset, &config);
     pio_sm_set_enabled(WRITE_PIO, WRITE_SM, true);
 }
@@ -117,8 +117,8 @@ void ria_bus_read_serve_init(void)
 {
     uint offset = pio_add_program(READ_PIO, &ria_read_serve_program);
     pio_sm_config config = ria_read_serve_program_get_default_config(offset);
-    sm_config_set_in_pins(&config, RIA_ADDR_PIN_BASE);
-    sm_config_set_in_shift(&config, false, false, 5);
+    sm_config_set_in_pins(&config, 0);
+    sm_config_set_in_shift(&config, true, false, 32);
     sm_config_set_out_pins(&config, RIA_DATA_PIN_BASE, 8);
     sm_config_set_out_shift(&config, true, false, 0);
     sm_config_set_out_pin_count(&config, 8);

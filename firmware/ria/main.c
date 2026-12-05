@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <hardware/structs/pio.h>
 #include <hardware/pio.h>
+#include <hardware/clocks.h>
 #include <pico/stdio.h>
 
 extern const unsigned char gizmo_kernel_image[];
@@ -34,6 +35,7 @@ extern const size_t gizmo_kernel_image_len;
 
 #define SRAM_IMAGE_BASE 0x0200
 #define SRAM_IMAGE_LEN 0xFD00 /* $0200..$FEFF inclusive */
+#define BOOT_PHI2_KHZ 62u
 
 static ria_core_t core;
 static uint8_t xram[0x10000];
@@ -117,10 +119,15 @@ static void program_loop(void)
 
 int main(void)
 {
+    ria_bus_safe_start(); /* Hold reset before USB setup. */
     stdio_init_all();
-    ria_bus_safe_start(); /* Hold reset before USB enumeration. */
     sleep_ms(2000); /* let the USB CDC enumerate before the first output */
     printf("GizmoOS RIA boot\r\n");
+    if (gizmo_kernel_image_len != SRAM_IMAGE_LEN)
+    {
+        printf("BOOT FAILED: invalid embedded kernel length\r\n");
+        for (;;) sleep_ms(100); /* Do not release RESB on an invalid image. */
+    }
     ria_core_init(&core, xram);
     ria_console_t console;
     ria_console_init(&console, console_tx, console_rx, NULL);
@@ -130,9 +137,9 @@ int main(void)
     ria_bus_read_serve_init();
     ria_bus_write_capture_init();
 
-    /* 2. Slow, safe PHI2 (250 kHz: divider 32 from 256 MHz). */
-    ria_bus_start_phi2(256000, 62);
-    core.phi2_khz = 62;
+    /* 2. Slow experimental PHI2; use the measured SDK clock configuration. */
+    ria_bus_start_phi2(clock_get_hz(clk_sys) / 1000u, BOOT_PHI2_KHZ);
+    core.phi2_khz = BOOT_PHI2_KHZ;
 
     /* 3. Bootstrap loop at $FFF0, reset vector points at it. */
     action_load_init(&load, gizmo_kernel_image, SRAM_IMAGE_LEN, SRAM_IMAGE_BASE);
@@ -161,7 +168,7 @@ int main(void)
                    first_regs[4], first_regs[5], first_regs[6], first_regs[7],
                    first_regs[8], first_regs[9], first_regs[10], first_regs[11],
                    first_regs[12], first_regs[13], first_regs[14], first_regs[15]);
-            printf("read SM pio1/sm0: fdebug=0x%08x tx_level=%d rx_level=%d pinctrl=%08x\r\n",
+            printf("read SM pio0/sm3: fdebug=0x%08x tx_level=%d rx_level=%d pinctrl=%08x\r\n",
                    pio0_hw->fdebug,
                    pio_sm_get_tx_fifo_level(pio0, 3),
                    pio_sm_get_rx_fifo_level(pio0, 3),

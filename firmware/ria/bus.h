@@ -23,9 +23,10 @@
 /* Enter the safe state: RESB low, every other bus line high impedance. */
 void ria_bus_safe_start(void);
 
-/* Start the free-running PHI2 clock at the default rate. Called only after
- * the board configuration is verified. */
-void ria_bus_start_phi2(uint32_t sys_khz);
+/* Start the free-running PHI2 clock at the requested rate. Called only after
+ * the board configuration is verified. The poll-served read machine needs a
+ * slow bring-up rate until a hardware-timed service replaces polling. */
+void ria_bus_start_phi2(uint32_t sys_khz, uint16_t freq_khz);
 
 /* RESB control. assert = hold the 65C02 in reset (safe default). */
 void ria_bus_assert_reset(void);
