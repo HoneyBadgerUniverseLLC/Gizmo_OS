@@ -59,3 +59,30 @@ tasks exist; actual on-device app loading/install not yet implemented.
 - **Recovery:** Local copy outside git, SHA-256: 4c9d3a29...
 - **PicoCalc:** Untouched, separate entity
 - **Host Tools:** Optional, not forcing boot
+
+## N01 Verification Results
+
+- **Host Shell:** 37K host shell binary built, POSIX dual-layer with 24 commands
+- **File Ops:** `cat` (8.3, 4K bounded), `mkdir` (O_EXCL), `copy` (256-byte chunks),
+  `rename` (pre-check), `stat` (8.3 metadata), `df` (statvfs), `date` (localtime)
+- **Mock Tests:** Bounds, failure, residue, timeout, removal, reattach coverage
+- **Resource Budget:** ~26K ROM, ~25K RAM, 208-byte zero page, 37K free RAM
+
+## N02 Direct Connect — Next Milestone
+
+- **Candidate:** Pico 2 W network-capable RIA
+- **Stack:** Pico SDK + CYW43/lwIP
+- **Protocol:** Wi-Fi association, DHCP, backoff
+- **Security:** Authenticated encryption (to be implemented)
+
+## Physical Gate (USB Serial)
+
+- **Device:** RP6502 Console
+- **VID:PID:** 0x2E8A : 0x4001
+- **Path:** `/dev/cu.usbmodem113201` (discoverable)
+
+## Preservations
+
+- **Firmware Variants:** Keyboard, VGA, Network isolated
+- **Recovery:** Local copy outside git, SHA-256: 4c9d3a29...
+- **Host Tools:** Optional, not forcing boot
