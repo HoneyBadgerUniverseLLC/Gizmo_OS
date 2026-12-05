@@ -1,5 +1,33 @@
 # Repository instructions
 
+## Active native development handoff (supersedes historical reference build guidance)
+
+Read [native kickoff](docs/ai-prompts/00-NATIVE-KICKOFF.md) and the staged
+prompts under docs/ai-prompts/native/. Current target is standalone W65C02
+kernel plus independent RIA/VGA firmware. The stock SDK build and legacy
+prompts below are reference-only, not native qualification. The verified
+keyboard-only candidate must remain recoverable. The VS Code agent owns
+implementation; the scheduled readiness monitor is read-only.
+
+Native checks (inspect current scripts and environment first):
+
+    sh tests/native_host.sh
+    sh tests/busmodel.sh
+    python3 tests/pkg_test.py
+    sh sdk/build-example.sh
+    python3 tests/busmodel/sdk_test.py
+    sh firmware/build.sh
+
+No automatic physical execution, flashing, device reset, media access,
+configuration changes, live connections, tags or releases. Use exact
+identity and fresh maintainer approval for hardware. USB IDs in historical
+notes describe older firmware; validate the actual firmware/device against
+the trusted recovery image and documented identity, not an assumed port.
+Do not access the separate PicoCalc. Preserve existing changes and use
+non-force synchronization only. No network access by default; remote
+diagnostics must be explicit, authenticated, restricted to local network
+and tested. No credentials in source, logs or test fixtures.
+
 - Keep data local by default. Make network and AI integrations explicit and opt-in.
 - Document data locations and export formats. Preserve compatibility with existing user data and test upgrades when storage changes.
 - Keep secrets and personal data out of version control and test fixtures. Use synthetic examples.

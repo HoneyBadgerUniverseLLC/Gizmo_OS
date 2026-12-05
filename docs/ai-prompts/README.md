@@ -1,3 +1,9 @@
+# Active native development
+
+Start with [00-NATIVE-KICKOFF.md](00-NATIVE-KICKOFF.md), then read the N01–N10 prompts in [native/](native/) and [STATUS.md](native/STATUS.md). These supersede the reference-SDK prompts below for the native OS.
+
+## Historical reference SDK prompts
+
 # Gizmo OS AI development prompts
 
 Run one prompt at a time in VS Code/DeepSeek. Review changes and tests before moving on.
