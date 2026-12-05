@@ -969,3 +969,16 @@ through the actual FAT storage loader in the 65C02 model, with interactive
 input cases and return-to-shell checks. The bus-model suite now builds and
 tests the applications automatically. Physical transfer and qualification
 remain pending: the current recorded device image predates the loader.
+
+## Physical native application trial — December 5, 2026
+
+The maintainer moved the 4 GB FAT32 USB drive to the Mac. All five starter
+BIN files were copied without overwriting existing files, and each copied
+payload matched its SHA-256 manifest. The drive was safely ejected and
+returned to Gizmo; the maintainer confirmed the files were visible.
+The prior storage v1.3 image was verified on the identified RIA before
+flashing read-only loader candidate `b65d8c6ca75c9dfb8862682c812aa070b580709ae796a5033e8c893a863006a4`.
+Flash verification passed; the recovery copy was preserved and VGA was
+untouched. The maintainer then reported `run HELLO.BIN` worked on the
+physical machine. This is owner-reported acceptance, not a captured
+console transcript. Interactive applications still require physical tests.
