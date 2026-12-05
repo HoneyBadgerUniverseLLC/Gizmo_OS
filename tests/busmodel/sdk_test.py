@@ -11,14 +11,14 @@ machine.load_image((ROOT / "build/kernel/gizmo-kernel.bin").read_bytes())
 base = meta["load"]
 machine.sram[base:base+len(image)] = image
 # Model-only loader trampoline: JSR $2000 followed by a return marker.
-machine.sram[0x1000:0x1006] = bytes.fromhex("20 00 20 8d 00 0f")
-machine.sram[0x0f00] = 0xff
-machine.ria.set_reset_vector(0x1000)
+machine.sram[0x1f00:0x1f06] = bytes.fromhex("20 00 20 8d f0 1f")
+machine.sram[0x1ff0] = 0xff
+machine.ria.set_reset_vector(0x1f00)
 cpu = Cpu(machine.read, machine.write)
 cpu.reset()
 for _ in range(10000):
     cpu.step()
-    if machine.sram[0x0f00] == 0:
+    if machine.sram[0x1ff0] == 0:
         break
 else:
     raise AssertionError("SDK application did not return")

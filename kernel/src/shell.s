@@ -1,15 +1,15 @@
 ; Native line-oriented shell, using only GizmoOS BRK console services.
-; Workspace: $1000-$1049 (line, counters, built-in state). Zero page $10-$1C is kernel-owned:
+; Workspace: $1E00-$1E49 (line, counters, built-in state). Zero page $10-$1C is kernel-owned:
 ;   $10-$11 string pointer, $12 payload counter, $13 result,
 ;   $14-$15 listing index, $16-$19 file offset, $1a-$1b bytes consumed,
 ;   $1c bytes produced.
 .section .text.shell,"ax",@progbits
 .global shell_start
 
-.set line, $1000
-.set line_len, $1040
-.set overflow, $1041
-.set last_cr, $1042
+.set line, $1e00
+.set line_len, $1e40
+.set overflow, $1e41
+.set last_cr, $1e42
 .set ptr, $10
 .set remaining, $12
 .set stor_status, $13
@@ -19,6 +19,8 @@
 .set cat_count, $1c
 .set wtmp, $1d
 .set wtmp2, $1e
+.set app_base, $2000
+.set app_max, $1000
 
 ; Storage service v1 through the RIA register window. $FFE3 takes the
 ; command and reports bit 7 busy / bits 6..0 result. The request block lives
@@ -52,6 +54,7 @@
 .set svc_write, 6
 .set svc_delete, 7
 .set svc_rename, 8
+.set svc_read, 9
 
 .macro PRINT msg
     ldx #<\msg
@@ -210,6 +213,17 @@ not_stat_bare:
     bcc not_stat
     jmp stat_command
 not_stat:
+    MATCH cmd_run
+    bcc not_run_bare
+    PRINT run_usage_text
+    jmp prompt
+not_run_bare:
+    ldx #<run_prefix
+    ldy #>run_prefix
+    jsr match_prefix
+    bcc not_run
+    jmp run_command
+not_run:
     MATCH cmd_write
     bcc not_write_bare
     PRINT write_usage_text
@@ -366,7 +380,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nrun NAME\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -386,13 +400,13 @@ calc_prefix: .asciz "calc "
 
 ; Built-in utilities and game use only the native console ABI.
 ; Work area is private to the shell; no application loader dependency.
-.set calc_left, $1043
-.set calc_right, $1044
-.set calc_high, $1045
-.set calc_op, $1046
-.set stones, $1047
-.set take, $1048
-.set ascii_char, $1049
+.set calc_left, $1e43
+.set calc_right, $1e44
+.set calc_high, $1e45
+.set calc_op, $1e46
+.set stones, $1e47
+.set take, $1e48
+.set ascii_char, $1e49
 
 ; A = byte, Y preserved, X clobbered.
 print_hex:
@@ -936,6 +950,7 @@ mp_fail:
 cmd_ls: .asciz "ls"
 cmd_cat: .asciz "cat"
 cmd_stat: .asciz "stat"
+cmd_run: .asciz "run"
 cmd_write: .asciz "write"
 cmd_del: .asciz "del"
 cmd_ren: .asciz "ren"
@@ -943,6 +958,7 @@ cmd_mount: .asciz "mount"
 cmd_df: .asciz "df"
 cmd_pwd: .asciz "pwd"
 cat_prefix: .asciz "cat "
+run_prefix: .asciz "run "
 write_prefix: .asciz "write "
 del_prefix: .asciz "del "
 ren_prefix: .asciz "ren "
@@ -954,6 +970,9 @@ bad_name_text: .asciz ": invalid 8.3 name\r\n"
 ls_usage_text: .asciz "ls: no arguments; root directory only.\r\n"
 cat_usage_text: .asciz "cat: usage: cat <8.3 name>\r\n"
 write_usage_text: .asciz "write: usage: write <8.3 name> <text>\r\n"
+run_usage_text: .asciz "run: usage: run <8.3 name>\r\n"
+run_empty_text: .asciz "run: file is empty\r\n"
+run_big_text: .asciz "run: file too large for the app slot\r\n"
 del_usage_text: .asciz "del: usage: del <8.3 name>\r\n"
 ren_usage_text: .asciz "ren: usage: ren <old> <new>\r\n"
 stat_usage_text: .asciz "stat: usage: stat <8.3 name>\r\n"
@@ -1087,3 +1106,119 @@ ren_failed:
     jmp prompt
 ren_bad:
     jmp bad_name
+
+; ---- run NAME: load an application at $2000 and call it -----------------
+; The app is entered with JSR and must return with RTS, leaving the stack
+; balanced. It may use the console ABI; the shell resets its own state after
+; the call. Maximum image size is app_max bytes.
+
+resp_at:
+    clc
+    adc #<resp_blk
+    sta rw0_addr
+    lda #>resp_blk
+    adc #0
+    sta rw0_addr+1
+    lda #1
+    sta rw0_step
+    rts
+
+run_command:
+    jsr stor_name
+    bcs run_named
+    jmp bad_name
+run_named:
+    lda #0
+    sta cat_off
+    sta cat_off+1
+    sta cat_off+2
+    sta cat_off+3
+    sta cat_got
+    sta cat_got+1
+    lda #<app_base
+    sta ls_index
+    lda #>app_base
+    sta ls_index+1
+run_chunk:
+    lda #13
+    jsr req_at
+    lda cat_off
+    sta rw0_data
+    lda cat_off+1
+    sta rw0_data
+    lda cat_off+2
+    sta rw0_data
+    lda cat_off+3
+    sta rw0_data
+    lda #svc_read
+    jsr stor_cmd
+    cmp #stor_end
+    beq run_start
+    cmp #stor_ok
+    beq run_have_chunk
+    jmp run_failed
+run_have_chunk:
+    jsr resp_begin
+    lda rw0_data            ; payload length (consumed + 2)
+    lda rw0_data            ; consumed low
+    sta wtmp
+    lda rw0_data            ; consumed high
+    sta wtmp2
+    clc
+    lda cat_got
+    adc wtmp
+    sta cat_got
+    lda cat_got+1
+    adc wtmp2
+    sta cat_got+1
+    lda cat_got+1
+    cmp #>app_max
+    bcc run_size_ok
+    bne run_too_big
+    lda cat_got
+    bne run_too_big
+run_size_ok:
+    lda #3
+    jsr resp_at
+run_copy:
+    lda wtmp
+    ora wtmp2
+    beq run_advance
+    lda rw0_data
+    sta (ls_index)
+    inc ls_index
+    bne run_no_carry
+    inc ls_index+1
+run_no_carry:
+    lda wtmp
+    bne run_dec_low
+    dec wtmp2
+run_dec_low:
+    dec wtmp
+    bra run_copy
+run_advance:
+    ; offset for the next request is the distance already written
+    lda ls_index
+    sec
+    sbc #<app_base
+    sta cat_off
+    lda ls_index+1
+    sbc #>app_base
+    sta cat_off+1
+    jmp run_chunk
+run_start:
+    lda cat_got
+    ora cat_got+1
+    beq run_empty
+    jsr app_base
+    PRINT newline_text
+    jmp prompt
+run_empty:
+    PRINT run_empty_text
+    jmp prompt
+run_too_big:
+    PRINT run_big_text
+    jmp prompt
+run_failed:
+    jsr stor_report
+    jmp prompt

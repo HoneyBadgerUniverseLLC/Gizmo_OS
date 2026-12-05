@@ -114,6 +114,10 @@ class Cpu:
             zp = self._fetch()
             ptr = self.read((zp + self.x) & 0xFF) | (self.read((zp + self.x + 1) & 0xFF) << 8)
             self.a = self._set_nz(self.read(ptr))
+        elif op == 0xB2:  # LDA (zp) - 65C02
+            zp = self._fetch()
+            ptr = self.read(zp) | (self.read((zp + 1) & 0xFF) << 8)
+            self.a = self._set_nz(self.read(ptr))
         elif op == 0xB1:  # LDA (zp),Y
             zp = self._fetch()
             ptr = self.read(zp) | (self.read((zp + 1) & 0xFF) << 8)
@@ -159,6 +163,10 @@ class Cpu:
             zp = self._fetch()
             ptr = self.read(zp) | (self.read((zp + 1) & 0xFF) << 8)
             self.write((ptr + self.y) & 0xFFFF, self.a)
+        elif op == 0x92:  # STA (zp) - 65C02
+            zp = self._fetch()
+            ptr = self.read(zp) | (self.read((zp + 1) & 0xFF) << 8)
+            self.write(ptr, self.a)
 
         elif op == 0x86:  # STX zp
             self.write(self._fetch(), self.x)

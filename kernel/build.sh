@@ -10,15 +10,21 @@ mkdir -p ../build/kernel
 python3 - <<'PY'
 import re
 from pathlib import Path
-# Absolute workspace addresses must sit outside kernel text ($0200-$0FFF).
-# A stale .set here silently overwrites the shell's own string table.
+# Absolute workspace addresses must sit above kernel text and below the
+# application slot. A stale .set here silently overwrites the shell's own
+# string table. Only these names are workspace; other .set values are
+# constants and are not checked.
+WORKSPACE = {
+    "line", "line_len", "overflow", "last_cr", "calc_left", "calc_right",
+    "calc_high", "calc_op", "stones", "take", "ascii_char",
+}
 for line in Path('src/shell.s').read_text().splitlines():
     m = re.match(r'\.set\s+(\w+),\s*\$([0-9a-fA-F]{4})\s*$', line.strip())
-    if m:
+    if m and m.group(1) in WORKSPACE:
         addr = int(m.group(2), 16)
-        if 0x0200 <= addr < 0x1000:
+        if not (0x1e00 <= addr < 0x2000):
             raise SystemExit(
-                f"shell workspace {m.group(1)} at ${addr:04X} overlaps kernel text")
+                f"shell workspace {m.group(1)} at ${addr:04X} is outside $1E00-$1FFF")
 b=Path('../build/kernel/gizmo-kernel.bin').read_bytes()
 assert len(b)==0x10000-0x200, len(b)
 assert b[-4:-2]==b'\x00\x02', b[-6:]

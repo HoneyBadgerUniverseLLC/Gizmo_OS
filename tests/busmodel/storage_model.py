@@ -41,8 +41,12 @@ def _entry(buf, offset, name, attr, cluster, size):
     _w32(buf, offset + 28, size)
 
 
-def make_volume():
-    """Return the FAT16 image as a bytearray."""
+def make_volume(app=None):
+    """Return the FAT16 image as a bytearray.
+
+    When `app` is given it is stored as APP.BIN in cluster 9, so the shell's
+    `run` command can load it into the application slot.
+    """
     image = bytearray(TOTAL_SECTORS * 512)
 
     boot = 0
@@ -81,6 +85,12 @@ def make_volume():
     image[data + 4 * 512:data + 4 * 512 + len(control)] = control
     image[data + 5 * 512] = ord("Z")
     image[data + 6 * 512:data + 6 * 512 + 188] = b"B" * 188
+
+    if app:
+        assert len(app) <= 512, "fixture app must fit one cluster"
+        _w16(image, fat + 9 * 2, 0xFFFF)
+        _entry(image, root + 192, "APP     BIN", 0x20, 9, len(app))
+        image[data + 7 * 512:data + 7 * 512 + len(app)] = app
     return image
 
 

@@ -894,3 +894,45 @@ this image.
 
 The owner then confirmed `del` answers `not supported`, which only the v1.3
 image does, so the flashed build is the one running.
+
+## Native application loader — December 5, 2026
+
+`run NAME` loads a file from storage into the application slot at `$2000`
+and calls it.
+
+- The shell requests the file through the service's raw `READ` command in
+  bounded chunks, copying each chunk into `$2000` onward with the 65C02
+  `STA (zp)` instruction. The offset for the next request is derived from
+  the write pointer, so no extra counter is needed.
+- Images are limited to `$1000` bytes. An empty file or one that would
+  exceed the limit is refused before any code runs. Errors use the existing
+  storage messages.
+- The application is entered with `JSR` and must return with `RTS` with a
+  balanced stack; it may use the console ABI. This is a loader for trusted
+  programs, not process isolation.
+
+Memory map changes to make room:
+
+| Range | Use |
+| --- | --- |
+| `$0200-$1EFF` | kernel text (linker asserts `<= $1F00`) |
+| `$1E00-$1E49` | shell workspace (moved from `$1000`) |
+| `$1F00-$1FFF` | reserved scratch page for test programs and trampolines |
+| `$2000+` | application slot |
+
+The workspace move gave the kernel ~3.8 KB of growth instead of 307 bytes.
+Because kernel text now extends past `$1000`, the model tests that place
+programs there moved to `$1F00`: `syscall_test` and the SDK trampoline, with
+their markers at `$1FF0` so they cannot overwrite kernel code. The CPU model
+gained the 65C02 `STA (zp)` and `LDA (zp)` opcodes it was missing.
+
+Verified: the model transcript loads the SDK example (`build/sdk/hello.gpk`)
+through `run APP.BIN`; it prints `Hello from a native GizmoOS application!`
+via the console ABI, returns with `RTS`, and the shell continues to answer
+`version`. A missing file reports `not found`, bare `run` prints usage, and
+`stat APP.BIN` reports its size. `tests/busmodel.sh`,
+`tests/native_host.sh`, `tests/pkg_test.py` and the SDK model test pass.
+
+Root filesystem after this change: read-only candidate
+`b65d8c6ca75c9dfb8862682c812aa070b580709ae796a5033e8c893a863006a4`. Not
+flashed; the device runs `a0bab5f1…`.

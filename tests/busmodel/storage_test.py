@@ -99,6 +99,40 @@ def test_writable_session():
         storage.close()
 
 
+def load_example_app():
+    """The SDK example payload, or None when it has not been built."""
+    gpk = os.path.join(os.path.dirname(__file__), "..", "..", "build", "sdk", "hello.gpk")
+    if not os.path.exists(gpk):
+        return None
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
+    from gizmo_pkg import read_package
+    _meta, image = read_package(gpk)
+    return image
+
+
+def test_run_session():
+    """Load the SDK example through the shell and check it runs and returns."""
+    app = load_example_app()
+    if app is None:
+        print("note: build/sdk/hello.gpk absent, run transcript skipped")
+        return
+    storage = StorageModel(make_volume(app=app))
+    try:
+        s = Session(storage)
+        c = s.command
+        c(b"stat APP.BIN\r", f"APP.BIN: {len(app)} bytes, file, attr 20\r\n".encode())
+        # The app prints through the console ABI and returns with RTS; the
+        # shell then emits its own newline and the prompt.
+        c(b"run APP.BIN\r", b"Hello from a native GizmoOS application!\r\n\r\n")
+        # The shell is still usable afterwards.
+        c(b"version\r", b"GizmoOS 0.1.0-dev / ABI 1.0\r\n")
+        c(b"run NOPE.BIN\r", b"run NOPE.BIN: not found\r\n")
+        c(b"run\r", b"run: usage: run <8.3 name>\r\n")
+    finally:
+        storage.close()
+    print("PASS: run loads the SDK example to $2000, it prints and returns")
+
+
 def main():
     storage = StorageModel(make_volume())
     machine = Machine()
@@ -124,6 +158,7 @@ def main():
     help_text = (b"help  version  about  sysinfo  echo [text]  clear\r\n"
                  b"ascii  calc HH+HH  nim\r\n"
                  b"ls  cat NAME  stat NAME  mount  df  pwd\r\n"
+                 b"run NAME\r\n"
                  b"write NAME text  del NAME  ren OLD NEW\r\n")
     command(b"help\r", help_text)
 
@@ -177,6 +212,7 @@ def main():
 
     storage.close()
     test_writable_session()
+    test_run_session()
     print("PASS: native storage transcript: ls, stat, cat, df, mount, pwd, "
           "write/del/ren on a writable model, busy polling and media removal")
 
