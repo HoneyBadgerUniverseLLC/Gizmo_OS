@@ -56,22 +56,36 @@ reset vectors are installed. This does not establish physical readback.
 
 ## Native shell (development)
 
-The prompt is `gizmo> `. Commands: `help`, `version`, `about`, `sysinfo`,
-`echo [text]`, `clear`. Command names are ASCII case-insensitive; `echo`
-preserves payload case. Input is printable ASCII, at most 63 characters;
-CR, LF and CRLF submit a line, backspace/DEL erase, Ctrl-C cancels. An
-overlong line is discarded until submission or cancellation. The shell
-ignores nonprinting input other than these controls; terminal escape-key
-sequences and history are not supported. `sysinfo` reports fixed platform
-identity, not detected hardware resources. No filesystem or application
-loader is present in this milestone.
+The prompt is `gizmo> `. Built-in commands: `help`, `version`, `about`,
+`sysinfo`, `echo [text]`, `clear`, `ascii`, `calc HH+HH`, `nim`, and the
+read-only storage commands `ls`, `cat NAME`, `stat NAME`, `mount`, `df`
+and `pwd`. Command names are ASCII case-insensitive; `echo` and 8.3 names
+preserve case. Input is printable ASCII, at most 63 characters; CR, LF
+and CRLF submit a line, backspace/DEL erase, Ctrl-C cancels. An overlong
+line is discarded until submission or cancellation. The shell ignores
+nonprinting input other than these controls; terminal escape-key sequences
+and history are not supported. `sysinfo` reports fixed platform identity,
+not detected hardware resources. No application loader is present yet.
+
+Storage commands talk to the RIA storage service through `$FFE3` and the
+XRAM blocks at `$F000`/`$F100`; the kernel never touches USB or media
+directly. `cat` streams bounded chunks and prints control bytes as `\xHH`.
+Errors are reported as `<line>: <reason>` and do not leave the stack
+unbalanced. See [docs/STORAGE.md](../docs/STORAGE.md) for the protocol.
 
 Kernel text starts at `$0200` and the linker prevents overlap with the
-shell workspace at `$0C00-$0C49`. The shell owns zero-page `$10-$11`; the
-stack occupies page one. This is a provisional kernel memory map.
+shell workspace at `$1000-$1049`. The shell owns zero-page `$10-$1C`
+(string pointer, counters, listing index and file offset); the stack
+occupies page one. This is a provisional kernel memory map; application
+slot `$2000-$EFFF` and the storage XRAM blocks remain reserved.
 
 The native shell passed nine physical RP6502 USB console tests, following
-complete SRAM verification. Host model coverage also includes 13 command
-and input scenarios. VGA and full-speed bus qualification remain pending.
+complete SRAM verification. Host model coverage includes the command and
+input scenarios plus a storage transcript against the real service and FAT
+reader. VGA and full-speed bus qualification remain pending.
 
-The expanded development kernel adds `ascii`, `calc HH+HH` (8-bit hexadecimal addition/subtraction) and `nim`. All run through the native console ABI and pass instruction-model tests; not yet physically flashed. See the [native SDK](../sdk/README.md) for the provisional application slot.
+The development kernel also adds `ascii`, `calc HH+HH` (8-bit hexadecimal
+addition/subtraction), `nim` and the storage client. All run through the
+native console ABI and pass instruction-model tests; the storage commands
+have not been physically exercised. See the [native SDK](../sdk/README.md)
+for the provisional application slot.

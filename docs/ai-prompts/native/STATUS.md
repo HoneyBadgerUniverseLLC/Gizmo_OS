@@ -1,88 +1,72 @@
 # Native development handoff status
 
-**Baseline:** 4be2f34 on main and development/ria-cycle-gates branches.
+**Baseline:** 35737e4 (previous tip); this increment's code commit is
+recorded in PROGRESS.md.
 **Date:** 2026-12-05
+**Owner gate:** no physical access, flash, reset, tags or releases.
 
-## N01 Storage — Native USB File Ops
+## N01 Storage — storage ABI v1 connected
 
-The experimental keyboard-plus-MSC transport (788ccb9) is compiled and
-mock-tested with the host shell file operations validated. FAT16/32
-root read-only core exists; native storage ABI and host commands
-fully integrated. Assembly SDK + GPK1 host packaging and VS Code
-tasks exist; actual on-device app loading/install not yet implemented.
+The read-only path is now end to end on the host: FAT16/FAT32 root reader →
+TinyUSB MSC transport (mock-tested) → storage service v1 → native 65C02
+shell. `$FFE3` queues one command; the RIA main loop runs it outside every
+bus phase, bounded to 64 sector reads, and publishes busy plus result.
+XRAM `$F000`/`$F100` hold the bounded request/response blocks. Mounts are
+bound to the media generation so a replaced disk cannot serve stale data.
 
-## Host Shell Verified
+Kernel commands: `ls`, `cat NAME`, `stat NAME`, `mount`, `df`, `pwd`, with
+`<line>: <reason>` errors and balanced stack. Shell workspace is now
+`$1000-$1049`; kernel zero page is `$10-$1C`.
 
-- **Binary:** `build/shell-test` — 37K host shell, POSIX dual-layer
-- **Line Max:** 80 chars with bounded overflow handling
-- **Commands:** 24 commands, all POSIX-mapped for host compatibility
-- **Platform:** RIA-native layer parallel to host filesystem operations
+Not yet done: physical storage, hub, removal mid-read and keyboard
+coexistence trials; writes, subdirectories, long names, seek handles.
+Application loading/install remains unimplemented.
 
-## Resources (from `sh tests/budget.sh`)
+## Verification (host only)
 
-- **ROM:** 25,956 bytes (25.3 KiB) — .rp6502 distribution
-- **RAM:** 25,173 bytes (24.6 KiB) — loaded code + const + data
-- **BSS:** 1,912 bytes — zero-initialized heap/stack growth
-- **Zero Page:** 208 bytes — of 224
-- **Stack Reserve:** 1,024 bytes — grows down from $FF00
-- **Free RAM:** 37,507 bytes (36.6 KiB) — after stack
-- **XRAM:** 0 bytes — native expansion area
+- `sh tests/native_host.sh` — all portable components pass, including the
+  new `storage_service` suite.
+- `sh tests/busmodel.sh` — boot, BRK ABI, 26 shell/app cases, verified
+  loader, and the new storage transcript pass.
+- `sh tests/storage_host.sh`, `sh tests/fat_ro.sh` pass.
+- `python3 tests/pkg_test.py`, `sh sdk/build-example.sh`,
+  `python3 tests/busmodel/sdk_test.py` pass.
+- `sh firmware/build.sh` builds all four RP2350 variants.
 
-## Mock Test Coverage
+## Artifacts (not flashed)
 
-- **Bounds:** 4K LBA on 512-byte device
-- **Failure:** Unmounted device
-- **Residue:** Partial transfer
-- **Timeout:** 750ms deadline exceeded
-- **Removal:** Mid-transfer disconnect
-- **Reattach:** New generation on reconnect
+| Variant | SHA-256 |
+| --- | --- |
+| `build/firmware-rp2350-ria/gizmo_ria.uf2` | `b077fc9e590e9e0554e711e455b5fd7cdb891033af5fd05ea8f1adffb48d2bdd` |
+| `build/firmware-rp2350-vga/gizmo_vga.uf2` | `717c5fb017b98fae436bc67858e401f3ed40cdef7137b8c25c9a179baa248abf` |
+| `build/firmware-rp2350-ria-keyboard/gizmo_ria.uf2` | `0eb87839d69cfb60427e9e33acc7ee55b891228c68a4c9c835084357be443757` |
+| `build/firmware-rp2350-ria-storage/gizmo_ria.uf2` | `9135f18d59aa046ef9565cd7d2849c5362ecf00fd6cb197dd899b386bbfa4f3a` |
 
-## N02 Direct Connect — Next Milestone
+ELF text/BSS: RIA 101,716/70,996; VGA 14,480/165,180; keyboard
+96,572/71,472; keyboard+storage 106,564/72,988 bytes. The 64 KiB XRAM
+buffer dominates BSS.
 
-- **Candidate:** Pico 2 W network-capable RIA
-- **Stack:** Pico SDK + CYW43/lwIP
-- **Protocol:** Wi-Fi association, DHCP, backoff
-- **Security:** Authenticated encryption (to be implemented)
-- **Client CLI:** Mac Studio diagnostic suite
+## Physical gate (USB serial)
 
-## Physical Gate (USB Serial)
+- Device: RP6502 Console, VID:PID `0x2E8A:0x4001`, serial
+  `278C67AA194403C6`. Rediscover with pyserial; never use the CH340
+  adapter or automatic port selection.
+- Known-good keyboard image preserved locally before this work; no device
+  was opened in this increment.
 
-- **Device:** RP6502 Console
-- **VID:PID:** 0x2E8A : 0x4001
-- **Serial:** 278C67AA194403C6
-- **Path:** `/dev/cu.usbmodem113201` (discoverable)
-- **Port:** Native USB serial, not CH340
+## Next
 
-## Preservations
-
-- **Firmware Variants:** Keyboard, VGA, Network isolated
-- **Recovery:** Local copy outside git, SHA-256: 4c9d3a29...
-- **PicoCalc:** Untouched, separate entity
-- **Host Tools:** Optional, not forcing boot
-
-## N01 Verification Results
-
-- **Host Shell:** 37K host shell binary built, POSIX dual-layer with 24 commands
-- **File Ops:** `cat` (8.3, 4K bounded), `mkdir` (O_EXCL), `copy` (256-byte chunks),
-  `rename` (pre-check), `stat` (8.3 metadata), `df` (statvfs), `date` (localtime)
-- **Mock Tests:** Bounds, failure, residue, timeout, removal, reattach coverage
-- **Resource Budget:** ~26K ROM, ~25K RAM, 208-byte zero page, 37K free RAM
-
-## N02 Direct Connect — Next Milestone
-
-- **Candidate:** Pico 2 W network-capable RIA
-- **Stack:** Pico SDK + CYW43/lwIP
-- **Protocol:** Wi-Fi association, DHCP, backoff
-- **Security:** Authenticated encryption (to be implemented)
-
-## Physical Gate (USB Serial)
-
-- **Device:** RP6502 Console
-- **VID:PID:** 0x2E8A : 0x4001
-- **Path:** `/dev/cu.usbmodem113201` (discoverable)
+1. Owner-authorized physical trial of the keyboard+storage candidate with
+   a disposable synthetic FAT16/FAT32 drive: `mount`, `df`, `pwd`, `ls`,
+   `stat`, `cat` (including a fragmented file and control bytes), removal
+   and reinsertion, keyboard responsiveness during reads.
+2. Only after that: writable FAT operations, subdirectories and handles,
+   with fault injection.
+3. N02 direct connection remains the next milestone; networking stays off
+   by default and requires explicit enable, provisioning and pairing.
 
 ## Preservations
 
-- **Firmware Variants:** Keyboard, VGA, Network isolated
-- **Recovery:** Local copy outside git, SHA-256: 4c9d3a29...
-- **Host Tools:** Optional, not forcing boot
+- Keyboard-only, VGA and storage firmware remain separate build targets.
+- VGA firmware and the paired known-good recovery images are untouched.
+- PicoCalc untouched; host tools remain optional.

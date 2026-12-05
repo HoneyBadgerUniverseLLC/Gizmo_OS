@@ -67,7 +67,7 @@ def main():
         assert run_until(cpu, machine, lambda: len(machine.ria.tx) > start and machine.ria.tx.endswith(prompt)), data
         assert machine.ria.tx[start:] == expected + prompt, (data, machine.ria.tx[start:])
         assert cpu.sp == sp, (data, sp, cpu.sp)
-    command(b"help\r", b"help\r\nhelp  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\n")
+    command(b"help\r", b"help\r\nhelp  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\n")
     command(b"VeRsIoN\r\n", b"VeRsIoN\r\nGizmoOS 0.1.0-dev / ABI 1.0\r\n")
     command(b"about\n", b"about\r\nGizmoOS - Honey Badger Universe LLC\r\n")
     command(b"sysinfo\r", b"sysinfo\r\nRP6502 / W65C02S / native kernel / USB console\r\n")

@@ -11,5 +11,6 @@ python3 tests/busmodel/ria_test.py
 python3 tests/busmodel/boot_test.py
 python3 tests/busmodel/syscall_test.py
 python3 tests/busmodel/action_boot_test.py
+python3 tests/busmodel/storage_test.py
 
 python3 tests/busmodel/verified_boot_test.py

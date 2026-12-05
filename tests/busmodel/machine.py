@@ -22,6 +22,7 @@ RIA_RW1 = 0x08
 RIA_RW1_STEP = 0x09
 RIA_RW1_ADDR = 0x0A  # little-endian 16-bit at regs[10:12]
 RIA_XSTACK = 0x0C
+RIA_STOR_CTL = 0x03  # storage service command / status
 RIA_OP = 0x0F
 RIA_IRQ = 0x10
 RIA_NMI_VEC = 0x1A  # $FFFA/$FFFB
@@ -44,6 +45,16 @@ class Ria:
         self.xstack_ptr = 0x200
         # Console ABI v1: TX always ready until a real FIFO is modelled.
         self.tx_ready = True
+        # Storage ABI v1: the control register queues one command. The
+        # object assigned to `storage` must expose execute(xram, command) and
+        # return a storage status. Reads of the busy register run it the way
+        # the RIA main loop does, outside any bus phase.
+        self.storage = None
+        self.storage_pending = False
+        self.storage_command = 0
+        self.storage_status = 0
+        self.storage_poll_delay = 0
+        self._storage_busy_reads = 0
 
     def read(self, index):
         index &= 0x1F
@@ -77,6 +88,9 @@ class Ria:
             # bootstrap this holds loop code; in normal operation the host
             # publishes IRQ flags into it. Edge-triggered ack is host-side.
             return self.regs[RIA_IRQ]
+        if index == RIA_STOR_CTL:
+            self._storage_step()
+            return 0x80 if self.storage_pending else (self.storage_status & 0x3F)
         return self.regs[index]
 
     def write(self, index, value):
@@ -108,7 +122,28 @@ class Ria:
             # can also use this register as code.
             self.regs[RIA_IRQ] = value
             return
+        if index == RIA_STOR_CTL:
+            if not self.storage_pending:
+                self.storage_command = value & 0x7F
+                self.storage_pending = True
+                self.storage_status = 0x80
+                self._storage_busy_reads = self.storage_poll_delay
+            return
         self.regs[index] = value
+
+    def _storage_step(self):
+        if not self.storage_pending:
+            return
+        if self._storage_busy_reads > 0:
+            self._storage_busy_reads -= 1
+            return
+        if self.storage is None:
+            self.storage_status = 7  # unsupported
+            self.xram[0xF100] = 0    # no stale payload for a refused command
+        else:
+            self.storage_status = self.storage.execute(
+                self.xram, self.storage_command) & 0x3F
+        self.storage_pending = False
 
     def _step_addr(self, addr_index, step_index):
         step = self.regs[step_index]

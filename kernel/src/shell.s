@@ -1,13 +1,48 @@
 ; Native line-oriented shell, using only GizmoOS BRK console services.
-; Workspace: $0C00-$0C49, pointer $10-$11 (kernel-owned).
+; Workspace: $1000-$1049. Zero page $10-$1C is kernel-owned:
+;   $10-$11 string pointer, $12 payload counter, $13 result,
+;   $14-$15 listing index, $16-$19 file offset, $1a-$1b bytes consumed,
+;   $1c bytes produced.
 .section .text.shell,"ax",@progbits
 .global shell_start
 
-.set line, $0c00
+.set line, $1000
 .set line_len, $0c40
 .set overflow, $0c41
 .set last_cr, $0c42
 .set ptr, $10
+.set remaining, $12
+.set stor_status, $13
+.set ls_index, $14
+.set cat_off, $16
+.set cat_got, $1a
+.set cat_count, $1c
+
+; Storage service v1 through the RIA register window. $FFE3 takes the
+; command and reports bit 7 busy / bits 6..0 result. The request block lives
+; at XRAM $F000 and the response block at XRAM $F100; RW0 reaches XRAM.
+.set stor_ctl, $ffe3
+.set rw0_data, $ffe4
+.set rw0_step, $ffe5
+.set rw0_addr, $ffe6
+.set req_blk, $f000
+.set resp_blk, $f100
+
+.set stor_ok, 0
+.set stor_no_media, 1
+.set stor_no_volume, 2
+.set stor_not_found, 3
+.set stor_io, 4
+.set stor_range, 5
+.set stor_bad_request, 6
+.set stor_unsupported, 7
+.set stor_end, 8
+
+.set svc_info, 1
+.set svc_mount, 2
+.set svc_ls, 3
+.set svc_cat, 4
+.set svc_stat, 5
 
 .macro PRINT msg
     ldx #<\msg
@@ -128,6 +163,40 @@ not_sysinfo:
     PRINT clear_text
     jmp prompt
 not_clear:
+    MATCH cmd_ls
+    bcc not_ls
+    jmp ls_command
+not_ls:
+    MATCH cmd_mount
+    bcc not_mount_cmd
+    jmp mount_command
+not_mount_cmd:
+    MATCH cmd_df
+    bcc not_df
+    jmp df_command
+not_df:
+    MATCH cmd_pwd
+    bcc not_pwd
+    jmp pwd_command
+not_pwd:
+    ldx #<cat_prefix
+    ldy #>cat_prefix
+    jsr match_prefix
+    bcc not_cat
+    jmp cat_command
+not_cat:
+    ldx #<stat_prefix
+    ldy #>stat_prefix
+    jsr match_prefix
+    bcc not_stat
+    jmp stat_command
+not_stat:
+    ldx #<ls_prefix
+    ldy #>ls_prefix
+    jsr match_prefix
+    bcc not_ls_usage
+    jmp ls_usage
+not_ls_usage:
     MATCH cmd_ascii
     bcc not_ascii
     jmp ascii_command
@@ -245,7 +314,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -482,3 +551,331 @@ nim_cpu: .asciz "Computer takes "
 nim_win_text: .asciz "You win!\r\n"
 nim_lose_text: .asciz "Computer wins.\r\n"
 nim_quit_text: .asciz "\r\nGame ended.\r\n"
+
+; ---- Read-only storage commands (storage ABI v1) -----------------------
+; All access goes through the RIA service; the kernel never reads USB or
+; media directly and never writes to XRAM outside the documented blocks.
+
+; Set RW0 to the request block.
+req_begin:
+    lda #1
+    sta rw0_step
+    lda #<req_blk
+    sta rw0_addr
+    lda #>req_blk
+    sta rw0_addr+1
+    rts
+
+; Set RW0 to the response block.
+resp_begin:
+    lda #1
+    sta rw0_step
+    lda #<resp_blk
+    sta rw0_addr
+    lda #>resp_blk
+    sta rw0_addr+1
+    rts
+
+; Copy the 8.3 name at line,y into the request block, NUL terminated.
+; Carry set on success; Y advances past the name. Max 12 characters.
+stor_name:
+    jsr req_begin
+    ldx #0
+sn_loop:
+    lda line,y
+    beq sn_end
+    cpx #12
+    bcs sn_bad
+    cmp #$20
+    bcc sn_bad
+    sta rw0_data
+    inx
+    iny
+    bra sn_loop
+sn_end:
+    cpx #0
+    beq sn_bad
+    lda #0
+    sta rw0_data
+    sec
+    rts
+sn_bad:
+    clc
+    rts
+
+; A = command. Queue it and wait for the result; returns A = status.
+stor_cmd:
+    sta stor_ctl
+sc_wait:
+    lda stor_ctl
+    bmi sc_wait
+    and #$7f
+    sta stor_status
+    rts
+
+; Print the response payload. An empty payload with an error is reported as
+; "<line>: <message>" so a missing storage build still says why.
+stor_payload:
+    jsr resp_begin
+    lda rw0_data
+    sta remaining
+    bne sp_loop
+    lda stor_status
+    beq sp_done
+    jmp stor_report
+sp_loop:
+    lda rw0_data
+    jsr shell_putc
+    dec remaining
+    bne sp_loop
+sp_done:
+    rts
+
+; A = status. Print "<line>: <message>\r\n".
+stor_report:
+    sta stor_status
+    ldx #<line
+    ldy #>line
+    jsr print_string
+    PRINT colon_text
+    lda stor_status
+    cmp #stor_no_media
+    beq sr_no_media
+    cmp #stor_no_volume
+    beq sr_no_volume
+    cmp #stor_not_found
+    beq sr_not_found
+    cmp #stor_io
+    beq sr_io
+    cmp #stor_range
+    beq sr_range
+    cmp #stor_bad_request
+    beq sr_bad_request
+    cmp #stor_unsupported
+    beq sr_unsupported
+    PRINT msg_unknown_status
+    rts
+sr_no_media:
+    PRINT msg_no_media
+    rts
+sr_no_volume:
+    PRINT msg_no_volume
+    rts
+sr_not_found:
+    PRINT msg_not_found
+    rts
+sr_io:
+    PRINT msg_io
+    rts
+sr_range:
+    PRINT msg_range
+    rts
+sr_bad_request:
+    PRINT msg_bad_request
+    rts
+sr_unsupported:
+    PRINT msg_unsupported
+    rts
+
+bad_name:
+    ldx #<line
+    ldy #>line
+    jsr print_string
+    PRINT bad_name_text
+    jmp prompt
+
+ls_usage:
+    PRINT ls_usage_text
+    jmp prompt
+
+; List root entries one per service call until END.
+ls_command:
+    lda #0
+    sta ls_index
+    sta ls_index+1
+ls_next:
+    lda #1
+    sta rw0_step
+    lda #<(req_blk+13)
+    sta rw0_addr
+    lda #>(req_blk+13)
+    sta rw0_addr+1
+    lda ls_index
+    sta rw0_data
+    lda ls_index+1
+    sta rw0_data
+    lda #svc_ls
+    jsr stor_cmd
+    cmp #stor_end
+    beq ls_done
+    cmp #stor_ok
+    bne ls_error
+    jsr stor_payload
+    inc ls_index
+    bne ls_count
+    inc ls_index+1
+ls_count:
+    lda ls_index+1
+    cmp #2
+    bcs ls_limit
+    bra ls_next
+ls_done:
+    jmp prompt
+ls_error:
+    jsr stor_report
+    jmp prompt
+ls_limit:
+    PRINT ls_limit_text
+    jmp prompt
+
+; Show the mounted volume and sector count.
+mount_command:
+    lda #svc_mount
+    bra info_run
+df_command:
+    lda #svc_info
+info_run:
+    jsr stor_cmd
+    jsr stor_payload
+    jmp prompt
+
+pwd_command:
+    lda #svc_info
+    jsr stor_cmd
+    cmp #stor_ok
+    bne pwd_error
+    PRINT pwd_text
+    jmp prompt
+pwd_error:
+    jsr stor_report
+    jmp prompt
+
+; Copy the file named after "cat " in bounded chunks until the service
+; reports end of data. Control bytes arrive already escaped.
+cat_command:
+    jsr stor_name
+    bcs cat_name_ok
+    jmp bad_name
+cat_name_ok:
+    lda #0
+    sta cat_off
+    sta cat_off+1
+    sta cat_off+2
+    sta cat_off+3
+cat_next:
+    lda #1
+    sta rw0_step
+    lda #<(req_blk+13)
+    sta rw0_addr
+    lda #>(req_blk+13)
+    sta rw0_addr+1
+    lda cat_off
+    sta rw0_data
+    lda cat_off+1
+    sta rw0_data
+    lda cat_off+2
+    sta rw0_data
+    lda cat_off+3
+    sta rw0_data
+    lda #svc_cat
+    jsr stor_cmd
+    cmp #stor_end
+    beq cat_done
+    cmp #stor_ok
+    bne cat_error
+    jsr resp_begin
+    lda rw0_data        ; payload length
+    lda rw0_data        ; bytes consumed, low
+    sta cat_got
+    lda rw0_data        ; bytes consumed, high
+    sta cat_got+1
+    lda rw0_data        ; bytes produced
+    sta cat_count
+    beq cat_advance
+cat_put:
+    lda rw0_data
+    jsr shell_putc
+    dec cat_count
+    bne cat_put
+cat_advance:
+    clc
+    lda cat_off
+    adc cat_got
+    sta cat_off
+    lda cat_off+1
+    adc cat_got+1
+    sta cat_off+1
+    lda cat_off+2
+    adc #0
+    sta cat_off+2
+    lda cat_off+3
+    adc #0
+    sta cat_off+3
+    lda cat_got
+    ora cat_got+1
+    beq cat_done
+    bra cat_next
+cat_done:
+    jmp prompt
+cat_error:
+    jsr stor_report
+    jmp prompt
+
+stat_command:
+    jsr stor_name
+    bcs stat_name_ok
+    jmp bad_name
+stat_name_ok:
+    lda #svc_stat
+    jsr stor_cmd
+    cmp #stor_ok
+    bne stat_error
+    jsr stor_payload
+    jmp prompt
+stat_error:
+    jsr stor_report
+    jmp prompt
+
+; Compare the line with the zero-terminated prefix at Y:X. Carry set on a
+; match, with Y left just past the prefix.
+match_prefix:
+    stx ptr
+    sty ptr+1
+    ldy #0
+mp_next:
+    lda (ptr),y
+    beq mp_ok
+    sta stor_status
+    lda line,y
+    jsr lower_ascii
+    cmp stor_status
+    bne mp_fail
+    iny
+    bra mp_next
+mp_ok:
+    sec
+    rts
+mp_fail:
+    clc
+    rts
+
+cmd_ls: .asciz "ls"
+cmd_mount: .asciz "mount"
+cmd_df: .asciz "df"
+cmd_pwd: .asciz "pwd"
+cat_prefix: .asciz "cat "
+stat_prefix: .asciz "stat "
+ls_prefix: .asciz "ls "
+colon_text: .asciz ": "
+pwd_text: .asciz "pwd: /\r\n"
+bad_name_text: .asciz ": invalid 8.3 name\r\n"
+ls_usage_text: .asciz "ls: no arguments; root directory only.\r\n"
+ls_limit_text: .asciz "ls: too many entries\r\n"
+msg_no_media: .asciz "no USB media\r\n"
+msg_no_volume: .asciz "no usable FAT volume\r\n"
+msg_not_found: .asciz "not found\r\n"
+msg_io: .asciz "read error\r\n"
+msg_range: .asciz "offset out of range\r\n"
+msg_bad_request: .asciz "invalid 8.3 name\r\n"
+msg_unsupported: .asciz "not supported\r\n"
+msg_unknown_status: .asciz "storage error\r\n"

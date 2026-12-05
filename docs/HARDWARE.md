@@ -149,6 +149,7 @@ same window):
 | `$FFE0` | READY | bit 7 TX ready, bit 6 RX ready | — |
 | `$FFE1` | TX | — | console byte out |
 | `$FFE2` | RX | console byte in | — |
+| `$FFE3` | STOR_CTL | bit 7 busy, bits 6-0 result | storage command opcode |
 | `$FFE4` | RW0 data | XRAM byte at RW0 address | write XRAM byte |
 | `$FFE5` | RW0 step | — | signed auto-increment for RW0 |
 | `$FFE6/$FFE7` | RW0 addr | — | 16-bit XRAM address pointer |
@@ -161,6 +162,13 @@ same window):
 | `$FFFA-$FFFF` | vectors | NMI / RESET / IRQ | NMI / RESET / IRQ |
 
 IRQ flag bits (reference): bit 7 VSYNC, bit 6 SIGINT (Ctrl-C).
+
+GizmoOS adds a read-only storage service on offset `$03` (address `$FFE3`).
+The command is queued by the bus callback and executed by the RIA main
+loop, outside any bus phase. Request and response blocks live in XRAM at
+`$F000` and `$F100`; the protocol and result codes are documented in
+[STORAGE.md](STORAGE.md). The stock RP6502 firmware does not use `$FFE3`,
+so this remains a GizmoOS extension to its own window, not a stock ABI.
 
 ## Memory loading (RIA → 65C02)
 

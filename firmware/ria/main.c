@@ -19,7 +19,12 @@
 #include <pico/stdio.h>
 #ifdef GIZMO_KEYBOARD_HOST
 #include "keyboard_host.h"
-#else
+#endif
+#include "storage_service.h"
+#ifdef GIZMO_STORAGE_HOST
+#include "storage_host.h"
+#endif
+#ifndef GIZMO_KEYBOARD_HOST
 #include <pico/stdio_usb.h>
 #endif
 
@@ -42,6 +47,40 @@ static action_verify_t verification;
 static uint8_t verify_loop[ACTION_VERIFY_LEN];
 static volatile uint32_t read_count;
 static volatile uint32_t write_count;
+
+#ifdef GIZMO_STORAGE_HOST
+static storage_service_t storage;
+static uint32_t storage_media_sectors(void *ctx) {
+    (void)ctx;
+    return storage_host_sectors();
+}
+static uint32_t storage_media_generation(void *ctx) {
+    (void)ctx;
+    return storage_host_generation();
+}
+static bool storage_media_read(void *ctx, uint32_t generation,
+                               uint32_t lba, uint8_t *out) {
+    (void)ctx;
+    return storage_host_read_generation(NULL, generation, lba, out);
+}
+#endif
+
+/* Run one queued storage command outside every bus phase. The 65C02 polls
+ * the control register, so a slow transfer never extends a bus cycle. */
+static void storage_poll(void)
+{
+    if (!core.svc_pending)
+        return;
+    uint8_t command = core.svc_command;
+#ifdef GIZMO_STORAGE_HOST
+    core.svc_status = storage_service_execute(&storage, command);
+#else
+    (void)command;
+    xram[STORAGE_RESP_ADDR] = 0; /* no stale payload when unsupported */
+    core.svc_status = STORAGE_UNSUPPORTED;
+#endif
+    core.svc_pending = false;
+}
 
 /* Retain a bounded CPU-output prefix even when USB is not attached. */
 static uint8_t cpu_prefix[64];
@@ -255,6 +294,12 @@ int main(void)
         boot_failed("invalid embedded kernel image or reset vector");
     }
     ria_core_init(&core, xram);
+#ifdef GIZMO_STORAGE_HOST
+    static const storage_media_t storage_media = {
+        storage_media_sectors, storage_media_generation, storage_media_read, NULL
+    };
+    storage_service_init(&storage, xram, &storage_media);
+#endif
     ria_console_t console;
     ria_console_init(&console, console_tx, console_rx, NULL);
 
@@ -310,6 +355,7 @@ int main(void)
     for (;;)
     {
         bus_step();
+        storage_poll();
 #ifdef GIZMO_KEYBOARD_HOST
         uint32_t now = time_us_32();
         if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }

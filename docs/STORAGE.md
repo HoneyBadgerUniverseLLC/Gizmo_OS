@@ -1,36 +1,123 @@
 # Native storage
 
-GizmoOS will access storage through the independent RIA firmware, not the
-stock RP6502 operating environment.
+GizmoOS accesses storage through the independent RIA firmware, not the
+stock RP6502 operating environment. The path is read-only in this
+milestone: there is no write callback anywhere between the FAT reader and
+the USB transport.
 
-The first component is a portable, read-only FAT reader in
-`firmware/common/fat_ro.c`. It accepts a sector-read callback and the
-medium's capacity. There is no write callback. It supports 512-byte
-logical sectors, FAT16 and FAT32, unpartitioned volumes and primary
-FAT partitions in an MBR. It lists root directory entries and reads
-regular files by ASCII 8.3 name, including fragmented files.
+## Layers
 
-Limitations: no kernel storage ABI or physical USB storage qualification yet; FAT12, GPT, extended partitions,
-non-512-byte sectors, long filenames, subdirectory traversal, writes,
-or filesystem repair. The reader bounds disk access and cluster traversal;
-it is not a filesystem consistency checker. Mounting and reading do not
-modify the medium.
+1. `firmware/common/fat_ro.c` — portable FAT16/FAT32 root reader. It takes
+   a sector-read callback and the medium's sector count; it lists root
+   entries and reads fragmented 8.3 files. No write interface exists.
+2. `firmware/ria/usb_host/storage_host.c` — TinyUSB host-mode read of LUN 0
+   on the first 512-byte medium. Bounded single-sector transfers, a 750 ms
+   deadline, residue/error rejection, removal handling and a media
+   generation token. The static DMA buffer stays quarantined after a
+   timeout until completion or removal.
+3. `firmware/common/storage_service.c` — storage ABI v1. It owns the
+   mounted volume, enforces a per-command sector-read budget
+   (`STORAGE_MAX_SECTOR_READS` = 64), validates 8.3 names, formats
+   listings and escapes file bytes. It runs from the RIA main loop, never
+   from a bus callback.
+4. `kernel/src/shell.s` — the 65C02 shell client (`ls`, `cat`, `stat`,
+   `mount`, `df`, `pwd`). It only reads and writes the documented XRAM
+   blocks through RW0 and polls the control register.
 
-Run `sh tests/fat_ro.sh` for synthetic disk fixtures, including FAT16 and
-FAT32, partition bounds, fragmented root and file chains, malformed FAT
-entries, empty files and injected read failure.
+## Register-window interface
 
-An experimental keyboard-plus-MSC build adds a TinyUSB read-only adapter
-for LUN 0 on the first supported 512-byte medium. Its static transfer
-buffer stays quarantined on a 750 ms timeout until completion or removal.
-A media generation token prevents an old FAT mount reading a replacement
-disk. The adapter is host-tested; the kernel does not call it yet.
-The keyboard-only firmware remains a separate build.
+| Address | Name | Read | Write |
+| --- | --- | --- | --- |
+| `$FFE3` | STOR_CTL | bit 7 busy, bits 6-0 last result | command opcode `$01-$05` |
 
-Run `sh tests/storage_host.sh` for transport mocks. Build with
-`sh firmware/build.sh`; the separate candidate is
-`build/firmware-rp2350-ria-storage/gizmo_ria.uf2`. Do not flash for file
-access testing until the native storage ABI is implemented.
-Expose storage to the 65C02 through a versioned native service interface
-only after transport and filesystem checks pass. No physical disk or
-firmware qualification is implied by these tests.
+A command write is recorded by the bus callback, which immediately marks
+the service busy. The RIA main loop then executes the command and replaces
+the busy flag with the result. A second command while busy is ignored, so
+the CPU must wait for bit 7 to clear. A build without the MSC service
+answers every command with `UNSUPPORTED` (7) and clears the response
+length; it never hangs.
+
+## XRAM blocks (storage ABI v1)
+
+| Range | Use |
+| --- | --- |
+| `$0000-$EFFF` | free for kernel and applications |
+| `$F000-$F0FF` | request block |
+| `$F100-$F1FF` | response block |
+| `$F200-$FFFF` | reserved |
+
+Request block:
+
+| Offset | Command | Meaning |
+| --- | --- | --- |
+| +0 | LS, STAT, CAT | 8.3 name, ASCII, NUL terminated within 13 bytes |
+| +13 | LS | first entry index, u16 little-endian |
+| +13 | CAT | file offset, u32 little-endian |
+
+Response block: `+0` is the payload length (0-255); the payload starts at
+`+1`.
+
+- `INFO` (`$01`) and `MOUNT` (`$02`) return one status line ending in CRLF,
+  for example `GizmoOS storage v1.0: 5000 sectors, FAT16, mounted read-only`.
+  `MOUNT` forces a fresh mount; `INFO` revalidates an existing one.
+- `LS` (`$03`) returns one formatted root entry per call:
+  `HELLO.TXT    700 F` or `SUBDIR       dir`, CRLF terminated. Status
+  `END` (8) means the index is past the last entry. The client caps the
+  walk at 512 entries.
+- `STAT` (`$05`) returns `HELLO.TXT: 700 bytes, file, attr 20` or
+  `SUBDIR: directory, attr 10`, CRLF terminated.
+- `CAT` (`$04`) returns `u16` bytes consumed, `u8` bytes produced, then up
+  to 252 escaped bytes. Printable ASCII, CR, LF and TAB pass through.
+  Every other byte becomes `\xHH`. The client adds the consumed count to
+  its offset and repeats until status `END`. A response always makes
+  progress, so a stream terminates in a bounded number of calls.
+
+## Results
+
+`0` OK, `1` no media, `2` no usable FAT volume, `3` not found, `4` I/O
+error, `5` out of range, `6` bad request (invalid 8.3 name), `7` not
+supported, `8` end of data.
+
+Names must be ASCII 8.3 (up to 8 characters, optional dot, up to 3
+characters). Lower case is accepted and matched case-insensitively.
+Wildcards, path separators and longer names are rejected.
+
+## Media changes
+
+The mounted volume is bound to the transport's media generation. Removing
+or replacing the disk increments the generation; the next command
+remounts, and any in-flight read that crosses the change fails rather than
+returning bytes from the replacement disk. `INFO` and `MOUNT` report the
+new state.
+
+## Limitations
+
+No writes, directory traversal, long names, FAT12, GPT or extended
+partitions, non-512-byte sectors, seek handles or filesystem repair. One
+medium and one LUN. Listings are root-only. The read budget can make a
+large, badly fragmented directory look like an I/O error rather than
+stalling the CPU. No physical USB storage, hub, removal or keyboard
+coexistence test has been performed yet.
+
+## Tests
+
+```sh
+sh tests/fat_ro.sh              # synthetic FAT16/FAT32 fixtures
+sh tests/storage_host.sh        # transport mocks and fault injection
+sh tests/storage_service.sh     # storage ABI v1 over a synthetic volume
+sh tests/native_host.sh         # all portable components
+sh tests/busmodel.sh            # 65C02 shell transcript through the service
+sh firmware/build.sh            # all firmware variants, no flashing
+```
+
+`tests/busmodel/storage_test.py` compiles the real service and FAT reader
+into a host shared library and drives the actual 65C02 shell in the bus
+model, so the transcript covers the register protocol, request/response
+layout, listing pagination, fragmented reads, control-byte escaping, error
+mapping, busy polling and media removal.
+
+The separate keyboard-plus-MSC candidate is
+`build/firmware-rp2350-ria-storage/gizmo_ria.uf2`. The keyboard-only
+firmware remains a separate build. Do not flash for storage testing until
+the owner authorizes a physical trial with a disposable synthetic USB
+drive; no physical media has been accessed.

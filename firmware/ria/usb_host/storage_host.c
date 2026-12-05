@@ -42,6 +42,14 @@ static bool complete(uint8_t addr, const tuh_msc_complete_data_t *data) {
 
 uint32_t storage_host_sectors(void) { return sectors; }
 
+uint32_t storage_host_generation(void) { return generation; }
+
+bool storage_host_read_generation(void *ctx, uint32_t value,
+                                  uint32_t lba, uint8_t *out) {
+    (void)ctx;
+    return storage_host_read((void *)(uintptr_t)value, lba, out);
+}
+
 bool storage_host_read(void *ctx, uint32_t lba, uint8_t *out) {
     if (ctx && (uintptr_t)ctx != generation) return false;
     if (!out || !device || lba >= sectors || pending ||

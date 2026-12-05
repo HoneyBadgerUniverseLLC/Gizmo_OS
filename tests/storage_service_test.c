@@ -118,12 +118,19 @@ static void init_service(void)
 static uint8_t run(uint8_t command) { return storage_service_execute(&service, command); }
 static uint8_t payload_len(void) { return xram[STORAGE_RESP_ADDR]; }
 static const uint8_t *payload(void) { return xram + STORAGE_RESP_ADDR + 1; }
-static void set_name(const char *name)
+static void set_raw_name(const char *name)
 {
     size_t n = strlen(name);
-    assert(n < STORAGE_NAME_MAX);
     memset(xram + STORAGE_REQ_ADDR, 0, STORAGE_NAME_MAX);
+    if (n > STORAGE_NAME_MAX)
+        n = STORAGE_NAME_MAX;
     memcpy(xram + STORAGE_REQ_ADDR, name, n);
+}
+
+static void set_name(const char *name)
+{
+    assert(strlen(name) < STORAGE_NAME_MAX);
+    set_raw_name(name);
 }
 static void set_u16(unsigned offset, uint16_t value)
 {
@@ -198,7 +205,7 @@ static void test_bad_names(void)
     init_service();
     set_name("");
     assert(run(STORAGE_CMD_STAT) == STORAGE_BAD_REQUEST);
-    set_name("TOOLONGNAME.TXT");
+    set_raw_name("TOOLONGNAME.TXT");
     assert(run(STORAGE_CMD_STAT) == STORAGE_BAD_REQUEST);
     set_name("A.B.C");
     assert(run(STORAGE_CMD_STAT) == STORAGE_BAD_REQUEST);
@@ -309,6 +316,7 @@ static void test_media_states(void)
 
 static void test_io_failure_and_budget(void)
 {
+    make_volume();
     init_service();
     set_name("HELLO.TXT");
     set_u32(13, 0);

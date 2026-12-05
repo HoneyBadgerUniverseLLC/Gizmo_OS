@@ -2,7 +2,7 @@
 # Portable native firmware component checks. No SDK or hardware required.
 set -eu
 cd "$(dirname "$0")/.."
-for test in action boot bus_decode fat_ro ipc keyboard memload paced_bus phi2 ria_core storage_host vga_raster vgatext; do
+for test in action boot bus_decode fat_ro ipc keyboard memload paced_bus phi2 ria_core storage_host storage_service vga_raster vgatext; do
     printf '\n-- %s --\n' "$test"
     sh "tests/$test.sh"
 done

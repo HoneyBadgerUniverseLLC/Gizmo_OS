@@ -415,3 +415,49 @@ no physical device or disk was accessed, and nothing was flashed.
 ## Expanded native shell physical qualification — December 5, 2026
 
 Owner authorized the f99b6b9 keyboard-only RIA candidate. Verified the installed prior known-good image before writing; flashed and independently verified the candidate (SHA-256 `4c9d3a29a992abd14fa635d1a1da1ac1a914a802d8cf80d95db2ef9898ae2304`). VGA was unchanged. Owner confirmed standalone boot and reported all good after the requested help, calculator, ASCII table, Nim and clear checks. No individual transcript was captured. Exact tested image preserved locally as `gizmo-ria-f99b6b9-standalone-pass.uf2`. This qualifies the owner-tested shell and built-ins, not the later USB MSC candidate, application loader or sustained operation.
+
+## N01 native storage service and shell client — December 5, 2026
+
+Connected the read-only USB MSC transport to a versioned storage service
+(storage ABI v1) and the native 65C02 shell. `$FFE3` queues a command; the
+RIA main loop executes it outside every bus phase and publishes a busy flag
+and result. Request and response blocks are bounded to XRAM `$F000-$F0FF`
+and `$F100-$F1FF`. `INFO`/`MOUNT`, `LS`, `STAT` and `CAT` return formatted,
+length-prefixed payloads; `CAT` streams escaped chunks with explicit
+consumed counts so the client makes bounded progress. Mounts are bound to
+the transport media generation, and each command is limited to 64 sector
+reads.
+
+Added `ls`, `cat NAME`, `stat NAME`, `mount`, `df` and `pwd` to the native
+shell. Invalid names and every storage error report `<line>: <reason>`
+without unbalancing the stack. The shell workspace moved to `$1000-$1049`
+to fit the new code; zero page `$12-$1C` is now kernel-owned. The kernel
+still starts at `$0200`; application space `$2000-$EFFF` is unchanged.
+
+New host coverage: `tests/storage_service.sh` exercises the service over a
+synthetic FAT16 volume, including fragmented files, paging, escaping, bad
+names, missing media, replacement, mount failure and injected sector
+errors. `tests/busmodel/storage_test.py` compiles the real service and FAT
+reader into a shared library and drives the actual 65C02 shell transcript,
+including busy polling, a 700-byte fragmented file, control-byte escaping,
+media removal and an unsupported build. `sh tests/native_host.sh`,
+`sh tests/busmodel.sh`, `python3 tests/pkg_test.py`,
+`sh sdk/build-example.sh`, `python3 tests/busmodel/sdk_test.py`,
+`sh tests/storage_host.sh`, `sh tests/fat_ro.sh` and `sh firmware/build.sh`
+all pass.
+
+Artifacts (Release, RP2350; no device was flashed):
+
+| Variant | Path | SHA-256 |
+| --- | --- | --- |
+| RIA diagnostic | `build/firmware-rp2350-ria/gizmo_ria.uf2` | `b077fc9e590e9e0554e711e455b5fd7cdb891033af5fd05ea8f1adffb48d2bdd` |
+| VGA | `build/firmware-rp2350-vga/gizmo_vga.uf2` | `717c5fb017b98fae436bc67858e401f3ed40cdef7137b8c25c9a179baa248abf` |
+| RIA keyboard | `build/firmware-rp2350-ria-keyboard/gizmo_ria.uf2` | `0eb87839d69cfb60427e9e33acc7ee55b891228c68a4c9c835084357be443757` |
+| RIA keyboard + storage | `build/firmware-rp2350-ria-storage/gizmo_ria.uf2` | `9135f18d59aa046ef9565cd7d2849c5362ecf00fd6cb197dd899b386bbfa4f3a` |
+
+Limitations: no physical storage, hub, removal or keyboard-coexistence
+test; root-only 8.3, FAT16/32, one LUN; no writes, subdirectories, long
+names or seek handles. The keyboard-only known-good image remains
+recoverable outside the repository. Physical acceptance requires owner
+authorization and a disposable synthetic USB drive; do not flash for
+storage testing yet.

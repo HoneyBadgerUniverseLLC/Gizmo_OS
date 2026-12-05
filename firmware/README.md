@@ -91,3 +91,21 @@ Boot failures should appear on the VGA monitor in the keyboard variant.
 
 `sh tests/keyboard.sh` covers report translation, held/released keys,
 modifiers, rollover, bounds and keyboard-to-RIA FIFO integration.
+
+## Storage candidate
+
+`sh firmware/build.sh` also builds
+`build/firmware-rp2350-ria-storage/gizmo_ria.uf2` with
+`GIZMO_KEYBOARD_HOST=ON` and `GIZMO_STORAGE_HOST=ON`. It keeps the
+keyboard-only image separate. The RIA storage service v1 owns the mounted
+volume, serves `ls`, `cat`, `stat`, `mount`, `df` and `pwd` to the native
+65C02 shell, and executes commands from the main loop so USB transfers
+never run inside a bus phase. Commands are bounded to 64 media reads and
+the MSC transport keeps a 750 ms deadline. The response is read-only;
+there is no write path. See [docs/STORAGE.md](../docs/STORAGE.md).
+
+The service, transport mocks and 65C02 transcript pass on the host. No
+physical USB medium has been accessed. A physical trial needs owner
+approval, a disposable synthetic USB drive and the normal keyboard/hub
+cabling; a failed or timed-out read is reported to the shell, not retried
+indefinitely.
