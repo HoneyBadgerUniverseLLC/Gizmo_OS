@@ -8,7 +8,7 @@
 #include "../firmware/ria/bus_decode.h"
 #define MASK (0xFFu << RIA_DATA_PIN_BASE)
 static bool high, data_out, data_set, clock_out, cs, rwb;
-static unsigned rises, falls, reads, writes, samples;
+static unsigned rises, falls, reads, writes, samples, waits, wait_total;
 static uint8_t reg, input, output;
 void gpio_put(unsigned pin, bool value) {
     assert(pin == CPU_PHI2_PIN);
@@ -35,7 +35,18 @@ uint32_t gpio_get_all(void) {
     return ((uint32_t)cs << PIN_CS) | ((uint32_t)rwb << PIN_RWB) |
            ((uint32_t)reg << PIN_ADDR_BASE) | ((uint32_t)input << PIN_DATA_BASE);
 }
-void busy_wait_us_32(uint32_t us) { assert(us > 0); }
+void busy_wait_us_32(uint32_t us) {
+#ifdef GIZMO_FAST_PACED
+    const unsigned settle = 1;
+#else
+    const unsigned settle = 2;
+#endif
+    assert(waits < 4);
+    assert(us == (waits == 3 ? 1 : settle));
+    assert(high == (waits == 1 || waits == 2));
+    ++waits;
+    wait_total += us;
+}
 static uint8_t read_reg(void *ctx, uint8_t address) {
     assert(ctx == &reg && high && !data_out && address == reg && cs && rwb);
     ++reads; return (uint8_t)(address ^ 0xA5);
@@ -51,9 +62,15 @@ int main(void) {
         for (unsigned r = 0; r < 2; ++r)
             for (unsigned a = 0; a < 32; ++a) {
                 cs = c; rwb = r; reg = (uint8_t)a; input = (uint8_t)(a ^ 0x5A);
-                reads = writes = samples = 0; data_set = false;
+                reads = writes = samples = waits = wait_total = 0; data_set = false;
                 ria_bus_paced_step(read_reg, write_reg, &reg);
                 assert(!high && !data_out && rises == falls);
+                assert(waits == 4);
+#ifdef GIZMO_FAST_PACED
+                assert(wait_total == 4);
+#else
+                assert(wait_total == 7);
+#endif
                 assert(reads == (unsigned)(cs && rwb));
                 assert(writes == (unsigned)(cs && !rwb));
                 assert(samples == (unsigned)(1 + (cs && !rwb)));

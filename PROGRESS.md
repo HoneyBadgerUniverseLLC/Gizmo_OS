@@ -1080,3 +1080,14 @@ variant skipped because local credentials are absent. Read-only candidate
 SHA256 a661a64f97a04fba22e91e7d7f70b0bb7933e1215264fb9c05f2bf5dec53121a.
 Previous physically verified firmware preserved in Gizmo-recovery.
 New candidate not installed. No changes to CPU clock or Y.
+
+## Faster paced RIA trial 1
+
+Owner reported cached firmware booted EhBASIC on physical hardware;
+post-flash checksum not independently checked. Cached image preserved as
+Gizmo-recovery/gizmo-ria-a661a64f-cache.uf2. Separate fast1 firmware
+compiled with 1-us settling delays and unchanged data hold, verified
+GPIO sequencing in both profiles (128 cases each). Candidate SHA256
+3820f61dbe62317b02022424b764f418707474dfd6ca624d11e59392bfff5355.
+No installation yet. Read-only storage, no free-running clock, no changes
+on Y; actual hardware speed and stability remain to be qualified.

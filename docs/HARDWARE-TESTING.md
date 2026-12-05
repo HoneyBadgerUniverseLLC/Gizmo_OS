@@ -87,3 +87,18 @@ successful CPU-driven SRAM readback, the native kernel banner and an echo
 round trip. A mismatch, timeout, contention or absent banner is a failure;
 stop and restore stock firmware if required. Host model tests do not replace
 these observations.
+
+### Fast paced profile 1 (bench only)
+
+Configure the separate RIA build with GIZMO_FAST_PACED=ON,
+GIZMO_STORAGE_HOST=ON, GIZMO_KEYBOARD_HOST=ON, GIZMO_STORAGE_WRITE=OFF,
+and GIZMO_NET_DIAG=OFF. The normal build remains unchanged. Three 2-us
+settling waits become 1-us waits; the 1-us falling-edge hold is unchanged.
+The nominal explicit waits total 4 us instead of 7 us, excluding all
+software overhead. The bus is still paced, not free-running. The mock
+checks all 128 address/direction cases per profile; electrical margins
+and throughput require physical testing. Keep Y disconnected during
+installation and verification. Confirm normal boot, mount, directory
+navigation, BASIC arithmetic and a repeated BASIC loop. Restore the
+known-working cached RIA image if there is a boot failure or instability.
+Do not enable writes for these trials.
