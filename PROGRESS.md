@@ -598,3 +598,30 @@ synthesises a volume with the same dimensions as the owner's drive
 The previous fixtures used single-sector clusters and tiny volumes, so this
 arithmetic was untested until now. These remain host results; the physical
 observations are the `mount` and `ls` above.
+
+## Shell workspace overlap fix and bare-command usage — December 5, 2026
+
+Physical use found two shell defects introduced when the workspace moved to
+`$1000` for the storage commands.
+
+- Bare `cat` and `stat` printed `Unknown command` because only the
+  `cat `/`stat ` prefixes were matched. They now print a usage line.
+- The real defect: `line_len`, `overflow`, `last_cr` and the `calc`, `nim`
+  and `ascii` state were still at `$0C40-$0C49`, which the kernel's string
+  table now occupies. Every keystroke overwrote `msg_bad_request`, so an
+  invalid name printed `: in\x10` instead of `: invalid 8.3 name`. All
+  workspace variables now live at `$1040-$1049`, matching the documented
+  window.
+- `kernel/build.sh` now fails if any `.set` workspace address falls inside
+  the kernel text range `$0200-$0FFF`, which is how this slipped through.
+  The guard was checked against the old value and rejects it.
+
+Verified: `tests/busmodel.sh` (26 shell/app cases), the storage transcript
+(including the new bare-command usage lines), `tests/native_host.sh`,
+`tests/pkg_test.py` and the SDK model test pass. All four firmware variants
+rebuild; the storage candidate is now
+`1da94fe8d211fb82d6924fc830247e5b07f83e1f3a53396c0f05223757d6892e`.
+
+The physical device still runs the previous build (`7236acbc…`), where a
+valid `cat NAME` works but an invalid name produces a garbled message. A
+reflash is needed to carry the fix.

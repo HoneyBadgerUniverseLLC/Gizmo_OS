@@ -53,6 +53,13 @@ root, fragmented file) with synthesised sectors. The installed image
 before the flash was preserved as
 `~/Gizmo-recovery/ria-pre-storage-2026-12-05.uf2` (SHA-256 `f39d7c5a…`).
 
+**Fixed after physical use:** shell workspace variables had stayed at
+`$0C40-$0C49` after the move to `$1000`, so they overwrote the string table
+and corrupted the invalid-name message; bare `cat`/`stat` also fell through
+to "Unknown command". Both fixed, with a build-time guard against workspace
+addresses inside kernel text. The corrected candidate is `1da94fe8…` and
+still needs a flash.
+
 **Not qualified:** the Wi-Fi link has only been compiled, with synthetic
 placeholder credentials, and that build was deleted. No association, no
 connection, no coexistence measurement. Do not flash or claim networking

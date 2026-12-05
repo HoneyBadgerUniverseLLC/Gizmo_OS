@@ -1,5 +1,5 @@
 ; Native line-oriented shell, using only GizmoOS BRK console services.
-; Workspace: $1000-$1049. Zero page $10-$1C is kernel-owned:
+; Workspace: $1000-$1049 (line, counters, built-in state). Zero page $10-$1C is kernel-owned:
 ;   $10-$11 string pointer, $12 payload counter, $13 result,
 ;   $14-$15 listing index, $16-$19 file offset, $1a-$1b bytes consumed,
 ;   $1c bytes produced.
@@ -7,9 +7,9 @@
 .global shell_start
 
 .set line, $1000
-.set line_len, $0c40
-.set overflow, $0c41
-.set last_cr, $0c42
+.set line_len, $1040
+.set overflow, $1041
+.set last_cr, $1042
 .set ptr, $10
 .set remaining, $12
 .set stor_status, $13
@@ -179,12 +179,22 @@ not_df:
     bcc not_pwd
     jmp pwd_command
 not_pwd:
+    MATCH cmd_cat
+    bcc not_cat_bare
+    PRINT cat_usage_text
+    jmp prompt
+not_cat_bare:
     ldx #<cat_prefix
     ldy #>cat_prefix
     jsr match_prefix
     bcc not_cat
     jmp cat_command
 not_cat:
+    MATCH cmd_stat
+    bcc not_stat_bare
+    PRINT stat_usage_text
+    jmp prompt
+not_stat_bare:
     ldx #<stat_prefix
     ldy #>stat_prefix
     jsr match_prefix
@@ -334,13 +344,13 @@ calc_prefix: .asciz "calc "
 
 ; Built-in utilities and game use only the native console ABI.
 ; Work area is private to the shell; no application loader dependency.
-.set calc_left, $0c43
-.set calc_right, $0c44
-.set calc_high, $0c45
-.set calc_op, $0c46
-.set stones, $0c47
-.set take, $0c48
-.set ascii_char, $0c49
+.set calc_left, $1043
+.set calc_right, $1044
+.set calc_high, $1045
+.set calc_op, $1046
+.set stones, $1047
+.set take, $1048
+.set ascii_char, $1049
 
 ; A = byte, Y preserved, X clobbered.
 print_hex:
@@ -860,6 +870,8 @@ mp_fail:
     rts
 
 cmd_ls: .asciz "ls"
+cmd_cat: .asciz "cat"
+cmd_stat: .asciz "stat"
 cmd_mount: .asciz "mount"
 cmd_df: .asciz "df"
 cmd_pwd: .asciz "pwd"
@@ -870,6 +882,8 @@ colon_text: .asciz ": "
 pwd_text: .asciz "pwd: /\r\n"
 bad_name_text: .asciz ": invalid 8.3 name\r\n"
 ls_usage_text: .asciz "ls: no arguments; root directory only.\r\n"
+cat_usage_text: .asciz "cat: usage: cat <8.3 name>\r\n"
+stat_usage_text: .asciz "stat: usage: stat <8.3 name>\r\n"
 ls_limit_text: .asciz "ls: too many entries\r\n"
 msg_no_media: .asciz "no USB media\r\n"
 msg_no_volume: .asciz "no usable FAT volume\r\n"
