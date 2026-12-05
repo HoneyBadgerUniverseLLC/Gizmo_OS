@@ -57,3 +57,11 @@ a short-name mapping on the initial root-only FAT reader.
     sh sdk/build-example.sh
     python3 tests/busmodel/sdk_test.py
     python3 tests/pkg_test.py
+
+## Starter applications
+
+Build with `sh sdk/build-native-apps.sh`. Run `sh tests/busmodel.sh` to
+exercise the packages through the native storage loader. The catalog, hex
+converter, Nim game and console scratchpad use only the version 1 console
+ABI. Escape exits interactive programs; Notes is temporary, not a file
+editor. The catalog lists the separately exported 8.3 filenames.

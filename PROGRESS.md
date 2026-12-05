@@ -960,3 +960,12 @@ identical to the earlier unflashed loader image. The optional Wi-Fi target
 was skipped because the private configuration header was absent. No
 hardware access was performed. The exported HELLO.BIN SHA-256 is
 `5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def`.
+
+## Native starter applications — December 5, 2026
+
+Added catalog, hexadecimal digit converter, Nim and temporary console
+scratchpad as independent SDK programs. Built GPK1 packages and ran each
+through the actual FAT storage loader in the 65C02 model, with interactive
+input cases and return-to-shell checks. The bus-model suite now builds and
+tests the applications automatically. Physical transfer and qualification
+remain pending: the current recorded device image predates the loader.
