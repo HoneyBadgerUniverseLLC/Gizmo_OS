@@ -16,18 +16,28 @@ static void label(gfx_canvas_t *c,int x,int y,const uint8_t *str,unsigned n,unsi
     }
 }
 #define LABEL(c,x,y,s,scale,color) label(c,x,y,(const uint8_t *)(s),sizeof(s)-1,scale,color)
-void gfx_service_splash(gfx_service_t *g){
+void gfx_service_boot_stage(gfx_service_t *g,ipc_boot_stage_t stage){
+    static const char *const stages[]={
+        "Waiting for RIA","Initializing hardware","Loading native kernel",
+        "Verifying kernel RAM","Starting GizmoOS","Boot failed"
+    };
+    if((unsigned)stage>IPC_BOOT_FAILED)return;
     gfx_canvas_t *c=&g->draw;
-    gfx_clear(c,0);
-    /* Artwork is rendered directly from the Pico/OS 48-color source in
-     * gfx_raster_rgb. The lower band uses the standard graphics palette. */
+    /* Applications may have replaced the palette. Restore our own. */
+    gfx_init(c);
     gfx_rect(c,0,180,320,60,1);
-    LABEL(c,104,185,"GizmoOS",2,14);
-    LABEL(c,60,205,"Honey Badger Universe LLC",1,15);
-    LABEL(c,64,220,"RP2350 | Waiting for RIA",1,11);
-    gfx_rect(c,0,238,320,2,11);
+    LABEL(c,104,183,"GizmoOS",2,14);
+    LABEL(c,60,201,"Honey Badger Universe LLC",1,15);
+    const char *msg=stages[stage];unsigned n=(unsigned)strlen(msg);
+    label(c,(int)(320-n*8)/2,214,(const uint8_t *)msg,n,1,
+          stage==IPC_BOOT_FAILED?12:11);
+    /* Real completed phase indicators, not a guessed percentage. */
+    for(unsigned i=0;i<4;i++)
+        gfx_rect(c,16+(int)i*73,229,69,5,
+                 stage==IPC_BOOT_FAILED?12:(i<(unsigned)stage?11:8));
     memcpy(&g->shown,c,sizeof *c);g->active=true;g->splash=true;
 }
+void gfx_service_splash(gfx_service_t *g){gfx_service_boot_stage(g,0);}
 bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
     if(j->op<GFX_CAPS||j->op>GFX_TEXT)return false;
     memset(r,0,sizeof *r);r->id=j->id;r->op=j->op;r->status=CP_BAD_ARGS;

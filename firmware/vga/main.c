@@ -51,6 +51,7 @@ int main(void) {
     ipc_decoder_t decoder;
     ipc_decoder_init(&decoder);
     bool linked=false;
+    ipc_boot_stage_t last_boot_stage=0;
 #ifdef GIZMO_VGA_GFX
     /* Finish initial artwork before DMA starts, avoiding the green
      * console flash while the splash is being constructed. */
@@ -70,7 +71,23 @@ int main(void) {
             ipc_frame_t frame;
             if(ipc_decoder_feed(&decoder,(uint8_t)uart_getc(uart1),&frame) &&
                frame.version==IPC_PROTOCOL_VERSION) {
-                if(frame.type==IPC_CONSOLE && frame.len) {
+                ipc_boot_stage_t stage=ipc_boot_stage(&frame);
+                if(stage){
+                    if(stage==last_boot_stage)continue;
+                    last_boot_stage=stage;
+                    if(stage==IPC_BOOT_START){
+                        vgatext_clear(&text);linked=false;
+#ifdef GIZMO_VGA_GFX
+                        reply_pending=false; /* old RIA no longer exists */
+#endif
+                    }
+#ifdef GIZMO_VGA_GFX
+                    gfx_service_boot_stage(&graphics,stage);
+                    rendering=false;display_dirty=true;
+#endif
+                }
+                else if(frame.type==IPC_CONSOLE && frame.len) {
+                    last_boot_stage=0;
                     if(!linked) { vgatext_clear(&text); linked=true; }
 #ifdef GIZMO_VGA_GFX
                     if(graphics.active){gfx_service_text(&graphics);rendering=false;}

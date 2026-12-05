@@ -147,8 +147,32 @@ static void test_timeout(void)
     printf("PASS test_timeout\n");
 }
 
+static void test_boot_reset_recovery(void) {
+    ipc_frame_t old={.version=IPC_PROTOCOL_VERSION,.type=IPC_COPROC_JOB,.len=IPC_MAX_PAYLOAD};
+    memset(old.payload,0x42,sizeof old.payload);
+    uint8_t wire[IPC_MAX_PAYLOAD+5],boot[IPC_MAX_PAYLOAD+5];
+    size_t n=ipc_encode(&old,wire,sizeof wire);
+    ipc_frame_t start,out;
+    assert(ipc_boot_frame(&start,IPC_BOOT_START));
+    size_t b=ipc_encode(&start,boot,sizeof boot);
+    for(size_t cut=0;cut<n;cut++){
+        ipc_decoder_t d;ipc_decoder_init(&d);
+        for(size_t i=0;i<cut;i++)ipc_decoder_feed(&d,wire[i],&out);
+        bool recovered=false;
+        for(unsigned r=0;r<IPC_BOOT_START_REPEATS;r++)
+            for(size_t i=0;i<b;i++)
+                if(ipc_decoder_feed(&d,boot[i],&out)&&ipc_boot_stage(&out)==IPC_BOOT_START)
+                    recovered=true;
+        assert(recovered);
+    }
+    start.payload[0]=0;assert(!ipc_boot_stage(&start));
+    assert(!ipc_boot_frame(&start,0));
+    puts("PASS boot announcement after interrupted maximum-size IPC frame");
+}
+
 int main(void)
 {
+    test_boot_reset_recovery();
     test_round_trip();
     test_oversize_rejected();
     test_checksum_detects_corruption();

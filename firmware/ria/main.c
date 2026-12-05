@@ -175,9 +175,19 @@ static void report_status(void)
 #endif
 }
 
-static void set_stage(const char *stage)
+static void boot_notice(ipc_boot_stage_t stage)
+{
+    ipc_frame_t frame; uint8_t wire[IPC_MAX_PAYLOAD+5];
+    if(!ipc_boot_frame(&frame,stage))return;
+    size_t n=ipc_encode(&frame,wire,sizeof wire);
+    unsigned count=stage==IPC_BOOT_START?IPC_BOOT_START_REPEATS:1u;
+    if(n)while(count--)uart_write_blocking(uart1,wire,n);
+}
+
+static void set_stage(const char *stage,ipc_boot_stage_t notice)
 {
     boot_stage = stage;
+    boot_notice(notice);
     report_pending = true;
     report_status();
 }
@@ -380,13 +390,13 @@ static void boot_failed(const char *reason)
 {
     hold_reset();
     boot_error = reason;
+    set_stage("failed",IPC_BOOT_FAILED);
 #ifdef GIZMO_KEYBOARD_HOST
     const char *prefix="\r\n[BOOT FAILED] ";
     while(*prefix) console_tx(NULL,(uint8_t)*prefix++);
     while(*reason) console_tx(NULL,(uint8_t)*reason++);
     console_tx(NULL,'\r'); console_tx(NULL,'\n');
 #endif
-    set_stage("failed");
     for (;;) { report_status(); sleep_ms(100); }
 }
 
@@ -431,8 +441,9 @@ int main(void)
     ipc_decoder_init(&cp_rx);
 #endif
     /* USB need not be present to boot; state is replayed when it connects. */
+    boot_notice(IPC_BOOT_START);
     sleep_ms(2000);
-    set_stage("initializing");
+    set_stage("initializing",IPC_BOOT_START);
     if (gizmo_kernel_image_len != KERNEL_IMAGE_LEN ||
         gizmo_kernel_image[VECTOR_OFFSET + 2] != (SRAM_IMAGE_BASE & 0xFF) ||
         gizmo_kernel_image[VECTOR_OFFSET + 3] != (SRAM_IMAGE_BASE >> 8))
@@ -468,7 +479,7 @@ int main(void)
 
     action_load_init(&load, gizmo_kernel_image, SRAM_IMAGE_LEN, SRAM_IMAGE_BASE);
     program_loop();
-    set_stage("loading");
+    set_stage("loading",IPC_BOOT_LOAD);
     reset_cycles();
     loading = true;
     core.reset_held = false;
@@ -482,7 +493,7 @@ int main(void)
     for (uint8_t i = 0; i < ACTION_VERIFY_LEN; ++i)
         core.regs[0x10 + i] = verify_loop[i];
     ria_core_set_reset_vector(&core, MEMLOAD_BASE);
-    set_stage("verifying");
+    set_stage("verifying",IPC_BOOT_VERIFY);
     reset_cycles();
     verifying = true;
     core.reset_held = false;
@@ -512,7 +523,7 @@ int main(void)
     if (!net_link_init(diag_command, NULL))
         boot_failed("diagnostic link init failed");
 #endif
-    set_stage("kernel released");
+    set_stage("kernel released",IPC_BOOT_READY);
 #ifdef GIZMO_NET_PERSIST
     net_client_autostart();
 #endif

@@ -1287,3 +1287,7 @@ Physical stability not yet qualified. Original RP6502 drive inventory
 and official hardware, SDK, API, terminal, VGA/RIA and emulator
 documentation informed docs/NATIVE-ECOSYSTEM-ROADMAP.md. No reference
 application code or assets incorporated, original drive untouched.
+
+## media4/gfx4 reboot coordination
+
+Owner reported reset button not working; whether RIA physically restarts remains unverified. Added validated boot notifications and actual phase indicators. Host IPC partial-frame recovery, raster, graphics, native graphical app, Wi-Fi policy and profile tests passed. New RIA SHA256 e8deb22b728519a47beaff078bf81c2ee8532880601c1b932d232d1d500fd2d5; VGA SHA256 3a0be273178952a5be8df260458669025c0551be612f45776d0d3e460ba8ab0c. Previous media3 and gfx2/gfx3 preserved. Physical reboot and display stability need testing.

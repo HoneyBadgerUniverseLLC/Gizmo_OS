@@ -88,3 +88,22 @@ Host tests compare all 420000 sync positions and swap-window guards.
 The hardware uses separate RGB PIO streams: stalls and sync drift
 are still possible and must be measured physically. BSS is 476712
 bytes; linked successfully. gfx2 recovery preserved.
+
+## Coordinated RIA reboot and VGA splash
+
+The physical RP6502 reboot switch is connected to RIA RUN, not RESB.
+See https://picocomputer.github.io/pico.html#reset-and-reboot. Firmware
+cannot repair a switch or wiring fault. The previous implementation
+did not tell VGA to discard its screen on an RIA-only restart.
+
+media4 sends new version-1 IPC_BOOT_STAGE frames, with a repeated START
+announcement for recovery from a partial previous frame. gfx4 resets
+its console and pending display reply, shows the original shared
+splash artwork, and marks the actual initialization, kernel load,
+RAM verification and kernel-start stages. First console output
+restores the shell. Repeated identical stage notices are ignored.
+Older firmware ignores this new frame type; both new images are needed
+for the full behavior. This is not a hardware reset of the VGA board
+or its coprocessor arena. gfx4 includes the unqualified gfx3 double
+buffer scanout. Actual switch behavior and VGA synchronization remain
+to be tested; no electrical changes or new flash layout.

@@ -3,6 +3,18 @@
 
 #include <string.h>
 
+bool ipc_boot_frame(ipc_frame_t *f,ipc_boot_stage_t stage) {
+    if(stage<IPC_BOOT_START||stage>IPC_BOOT_FAILED)return false;
+    *f=(ipc_frame_t){.version=IPC_PROTOCOL_VERSION,.type=IPC_BOOT_STAGE,
+                     .len=1,.payload={(uint8_t)stage}};
+    return true;
+}
+ipc_boot_stage_t ipc_boot_stage(const ipc_frame_t *f) {
+    if(f->version!=IPC_PROTOCOL_VERSION||f->type!=IPC_BOOT_STAGE||f->len!=1||
+       f->payload[0]<IPC_BOOT_START||f->payload[0]>IPC_BOOT_FAILED)return 0;
+    return (ipc_boot_stage_t)f->payload[0];
+}
+
 static uint8_t frame_checksum(const ipc_frame_t *frame)
 {
     uint8_t sum = frame->version + frame->type + frame->len;

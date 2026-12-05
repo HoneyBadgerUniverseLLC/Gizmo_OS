@@ -35,6 +35,7 @@ typedef enum {
     IPC_NAK = 0x06,
     IPC_COPROC_JOB = 0x07,
     IPC_COPROC_RESULT = 0x08,
+    IPC_BOOT_STAGE = 0x09,
 } ipc_type_t;
 
 typedef struct {
@@ -43,6 +44,16 @@ typedef struct {
     uint8_t len;
     uint8_t payload[IPC_MAX_PAYLOAD];
 } ipc_frame_t;
+
+/* Boot announcements are independent of coprocessor request IDs.
+ * Repeating START recovers a receiver interrupted mid-frame by a reset. */
+typedef enum {
+    IPC_BOOT_START=1, IPC_BOOT_LOAD, IPC_BOOT_VERIFY, IPC_BOOT_READY,
+    IPC_BOOT_FAILED
+} ipc_boot_stage_t;
+#define IPC_BOOT_START_REPEATS 16u
+bool ipc_boot_frame(ipc_frame_t *f,ipc_boot_stage_t stage);
+ipc_boot_stage_t ipc_boot_stage(const ipc_frame_t *f);
 
 /* Encode a frame into buf (capacity bytes). Returns the frame size, or 0
  * when the payload is oversized or the buffer is too small. */

@@ -22,6 +22,11 @@ int main(void){
     }
     assert(run(GFX_CLEAR,(uint8_t[]){1},1).status==CP_BAD_ARGS);
     gfx_service_text(&g);assert(!g.active&&!g.splash);
+    gfx_palette(&g.draw,11,0);
+    gfx_service_boot_stage(&g,IPC_BOOT_VERIFY);
+    assert(g.active&&g.splash&&g.shown.palette[11]==0x03ff);
+    assert(gfx_get(&g.shown,16,229)==11&&gfx_get(&g.shown,235,229)==8);
+    gfx_service_text(&g);assert(!g.active&&!g.splash);
     assert(run(GFX_MODE,(uint8_t[]){1},1).status==CP_OK);
     assert(run(GFX_CLEAR,(uint8_t[]){12},1).status==CP_OK);
     assert(gfx_get(&g.shown,0,0)==0);
