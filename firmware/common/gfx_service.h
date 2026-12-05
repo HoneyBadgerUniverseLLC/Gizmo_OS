@@ -6,7 +6,7 @@
 enum { GFX_CAPS=0x40,GFX_MODE,GFX_CLEAR,GFX_PIXEL,GFX_RECT,GFX_LINE,GFX_PALETTE,GFX_SPRITE,GFX_PRESENT,GFX_TEXT };
 typedef struct {
     gfx_canvas_t draw,shown;
-    bool active;
+    bool active,splash;
 } gfx_service_t;
 void gfx_service_init(gfx_service_t *g);
 bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r);

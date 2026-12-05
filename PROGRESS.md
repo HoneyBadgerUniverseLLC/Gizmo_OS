@@ -1237,3 +1237,13 @@ Added optional RP2350 RIA PWM stereo audio driver and native SOUND test. Eight-v
 ## media2 persistence layout fix
 
 Owner reports gfx1 boot splash works with visible screen flashing (accepted for this stage), native graphics demo works, and media1 ordinary Wi-Fi works. media1 profile reports blocked. Read-only examination of the original stock RIA recovery snapshot found 256 occupied bytes in the last sector (0x103ff000); 0x103fd000 and 0x103fe000 were fully erased. media2 relocates the journal to those two preceding sectors, retains refusal to overwrite unknown contents, and tests preservation of the occupied final sector. Explicit save can rejoin from an active connection; credentials are saved only after successful association and DHCP. Host profile/flash and network protocol tests pass; media2 build SHA256 de4516114c899b9063e770f01560613757d1d0df23c13fb779b7597d3adece10. Current physical contents of the new sectors and cold-boot reconnection remain unverified. media1, TLS4 and VGA images unchanged.
+
+## gfx2 Pico/OS-style splash
+
+Ported the approved Pico/OS artwork into the VGA splash, retaining all 48
+source palette entries with the current spatial-dither scanout. Initial
+frame is rendered before DMA starts; static artwork is not rewritten.
+Host raster and native GFXDEMO tests passed; separate gfx2 UF2 built,
+SHA256 f79e35f859583f839bbfa2607c0ff7ec778bfb317165686e9fd6e3f8e999fdaa.
+Known-good gfx1 preserved. Physical splash and screen flashing need
+retest. RIA media2 profile test is pending.

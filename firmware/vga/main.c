@@ -38,9 +38,12 @@ int main(void) {
     ipc_decoder_t decoder;
     ipc_decoder_init(&decoder);
     bool linked=false;
-    scanout_init(&text);
 #ifdef GIZMO_VGA_GFX
-    for(unsigned y=0;y<VGA_HEIGHT;y++)scanout_render_graphics(&graphics,y);
+    /* Finish initial artwork before DMA starts, avoiding the green
+     * console flash while the splash is being constructed. */
+    scanout_init(&text,&graphics);
+#else
+    scanout_init(&text);
 #endif
 #ifdef GIZMO_COPROC
     vga_cp_init();
@@ -73,6 +76,9 @@ int main(void) {
         vga_cp_poll(&text);
 #endif
 #ifdef GIZMO_VGA_GFX
+        /* Static boot artwork is already rendered; do not rewrite its
+         * DMA buffers until actual console traffic or a graphics mode. */
+        if(graphics.splash)continue;
         if(graphics.active)scanout_render_graphics(&graphics,row);
         else
 #endif

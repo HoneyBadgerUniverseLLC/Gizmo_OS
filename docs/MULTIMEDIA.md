@@ -64,3 +64,14 @@ three triangle voices and explicit mute. Synth and native mailbox model
 tests passed. General automatic audio cleanup on arbitrary app exit, PCM,
 tracker, volume persistence, mouse support and higher-performance scanout
 remain development work. media1 includes opt-in Wi-Fi profile support.
+
+## VGA gfx2 splash refinement
+
+Reuses the approved Pico/OS cosmic honey badger artwork (160x90, 48-color
+palette) at 640x360 physical resolution, followed by a GizmoOS title and
+Honey Badger Universe LLC status band. Initial RGB planes are populated
+before starting DMA; static splash buffers are no longer rewritten.
+The first console output still restores text mode. There is no fabricated
+progress percentage. Real stage progress needs a later RIA/VGA protocol
+extension. The screen flashing observed on gfx1 is not considered resolved
+until the gfx2 physical test.

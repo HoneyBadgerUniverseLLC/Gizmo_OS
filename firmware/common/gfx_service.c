@@ -1,11 +1,12 @@
 #include "gfx_service.h"
 #include "vga_raster.h"
 #include "fonts/font8x8_basic.h"
+#include "boot_art.h"
 #include <string.h>
 static unsigned u16(const uint8_t *p){return p[0]|((unsigned)p[1]<<8);}
 static int s16(const uint8_t *p){unsigned n=u16(p);return n<32768?(int)n:(int)n-65536;}
-void gfx_service_init(gfx_service_t *g){gfx_init(&g->draw);gfx_init(&g->shown);g->active=false;}
-void gfx_service_text(gfx_service_t *g){g->active=false;}
+void gfx_service_init(gfx_service_t *g){gfx_init(&g->draw);gfx_init(&g->shown);g->active=false;g->splash=false;}
+void gfx_service_text(gfx_service_t *g){g->active=false;g->splash=false;}
 static void label(gfx_canvas_t *c,int x,int y,const uint8_t *str,unsigned n,unsigned scale,uint8_t color){
     for(unsigned k=0;k<n;k++){
         unsigned ch=str[k];if(ch<32||ch>126)ch='?';
@@ -18,21 +19,14 @@ static void label(gfx_canvas_t *c,int x,int y,const uint8_t *str,unsigned n,unsi
 void gfx_service_splash(gfx_service_t *g){
     gfx_canvas_t *c=&g->draw;
     gfx_clear(c,0);
-    gfx_rect(c,16,14,288,212,1);gfx_rect(c,18,16,284,208,0);
-    gfx_rect(c,18,16,284,5,10);
-    /* Original block-art honey badger emblem. */
-    gfx_rect(c,112,38,96,62,7);
-    gfx_rect(c,116,42,88,54,0);
-    gfx_rect(c,132,52,56,12,15);gfx_rect(c,124,64,72,24,15);
-    gfx_rect(c,126,60,14,32,0);gfx_rect(c,180,60,14,32,0);
-    gfx_rect(c,140,66,8,7,0);gfx_rect(c,172,66,8,7,0);
-    gfx_rect(c,152,80,16,8,0);gfx_rect(c,155,88,10,4,0);
-    LABEL(c,96,112,"Gizmo OS",2,15);
-    LABEL(c,64,140,"Honey Badger Universe LLC",1,10);
-    LABEL(c,80,163,"RP2350 / W65C02",1,7);
-    gfx_rect(c,40,190,240,2,10);
-    LABEL(c,72,200,"Starting native system",1,15);
-    memcpy(&g->shown,c,sizeof *c);g->active=true;
+    /* Artwork is rendered directly from the Pico/OS 48-color source in
+     * gfx_raster_rgb. The lower band uses the standard graphics palette. */
+    gfx_rect(c,0,180,320,60,1);
+    LABEL(c,104,185,"GizmoOS",2,14);
+    LABEL(c,60,205,"Honey Badger Universe LLC",1,15);
+    LABEL(c,64,220,"RP2350 | Waiting for RIA",1,11);
+    gfx_rect(c,0,238,320,2,11);
+    memcpy(&g->shown,c,sizeof *c);g->active=true;g->splash=true;
 }
 bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
     if(j->op<GFX_CAPS||j->op>GFX_TEXT)return false;
@@ -48,9 +42,9 @@ bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
     if(j->op==GFX_MODE){
         if(n!=1||a[0]>1)return true;
         if(a[0]){gfx_clear(&g->draw,0);gfx_clear(&g->shown,0);}
-        g->active=a[0]!=0;r->status=CP_OK;return true;
+        g->active=a[0]!=0;g->splash=false;r->status=CP_OK;return true;
     }
-    if(!g->active)return true;
+    if(!g->active||g->splash)return true;
     switch(j->op){
     case GFX_CLEAR:if(n!=1||a[0]>15)return true;gfx_clear(&g->draw,a[0]);break;
     case GFX_PIXEL:if(n!=5||!gfx_pixel(&g->draw,s16(a),s16(a+2),a[4]))return true;break;
@@ -75,6 +69,23 @@ void gfx_raster_rgb(const gfx_service_t *g,unsigned y,uint8_t *red,uint8_t *gree
     if(y>=VGA_HEIGHT||!g->active)return;
     static const unsigned threshold[2][2]={{4,20},{28,12}};
     unsigned t0=threshold[y&1][0],t1=threshold[y&1][1];
+    if(g->splash&&y<360u) {
+        /* Source is 160x90, displayed at 4x physical scale. Use all 48
+         * source colors rather than reducing the mascot to 16 indices.
+         * 2x2 spatial dither; no temporal flicker or palette cycling. */
+        uint8_t lut48[3][48];
+        for(unsigned i=0;i<48;i++)for(unsigned ch=0;ch<3;ch++){
+            unsigned v=_boot_palette[i*3+ch]>>3;
+            lut48[ch][i]=(uint8_t)((v>t0?5:0)|(v>t1?10:0));
+        }
+        const uint8_t *src=_boot_indices+(y/4u)*160u;
+        uint8_t *planes[]={red,green,blue};
+        for(unsigned i=0;i<VGA_WIDTH/8;i++){
+            unsigned a=src[2*i],b=src[2*i+1];
+            for(unsigned ch=0;ch<3;ch++)planes[ch][i]=(uint8_t)(lut48[ch][a]|lut48[ch][b]<<4);
+        }
+        return;
+    }
     uint8_t lut[3][16];
     for(unsigned i=0;i<16;i++){
         unsigned c=g->shown.palette[i];

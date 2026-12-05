@@ -14,9 +14,14 @@ int main(void){
     gfx_service_init(&g);assert(!g.active);
     assert(run(GFX_CAPS,0,0).data[0]==1);
     assert(run(GFX_CLEAR,(uint8_t[]){1},1).status==CP_BAD_ARGS);
-    gfx_service_splash(&g);assert(g.active);
+    gfx_service_splash(&g);assert(g.active&&g.splash);
     unsigned visible=0;for(unsigned y=0;y<480;y++){gfx_raster_rgb(&g,y,r,v,b);for(unsigned x=0;x<80;x++)visible+=(r[x]|v[x]|b[x])!=0;}assert(visible>100);
-    gfx_service_text(&g);assert(!g.active);
+    for(unsigned y=0;y<360;y++){
+        gfx_raster_rgb(&g,y,r,v,b);
+        for(unsigned x=80;x<100;x++)assert(!(r[x]|v[x]|b[x]));
+    }
+    assert(run(GFX_CLEAR,(uint8_t[]){1},1).status==CP_BAD_ARGS);
+    gfx_service_text(&g);assert(!g.active&&!g.splash);
     assert(run(GFX_MODE,(uint8_t[]){1},1).status==CP_OK);
     assert(run(GFX_CLEAR,(uint8_t[]){12},1).status==CP_OK);
     assert(gfx_get(&g.shown,0,0)==0);

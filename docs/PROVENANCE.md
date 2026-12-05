@@ -58,3 +58,14 @@ uint8_t. The raster, PIO and DMA implementation is GizmoOS code. The
 pinned RP6502 pixel-format and UART definitions were consulted as
 electrical references: RGB bits 0-4, 6-10, 11-15 map from GPIO6; bit 5
 (GPIO11) is the alpha hole and must not be driven.
+
+## Shared Honey Badger boot artwork
+
+The VGA splash uses the approved cosmic Honey Badger bitmap and 48-color
+palette from the Honey Badger Universe LLC Pico/OS repository,
+commit 68740ce03c0cad6cb9f8afd93f01fd9927e4dc00,
+picocalc/src/boot_art.h, SHA256
+7ac43942f7a3ee9a9582a461bfc4bf3e5b7e046b8a39e989f10910c8c8516189.
+The header is copied unchanged, including the original credit. Both
+projects use GPLv3. GizmoOS renders that artwork using spatial dithering
+and its own title and status band.

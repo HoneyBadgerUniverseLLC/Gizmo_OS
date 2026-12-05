@@ -62,14 +62,24 @@ void scanout_render_graphics(const gfx_service_t *g,unsigned y) {
     if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,red_pixels+y*(VGA_HTOTAL/8u),pixels+y*(VGA_HTOTAL/8u),blue_pixels+y*(VGA_HTOTAL/8u));
 }
 #endif
+#ifdef GIZMO_VGA_GFX
+void scanout_init(const vgatext_t *text,const gfx_service_t *initial) {
+#else
 void scanout_init(const vgatext_t *text) {
+#endif
     for (unsigned pin=6;pin<=21;++pin) {
         if(pin==11 || pin==GREEN_PIN) continue;
         gpio_init(pin); gpio_put(pin,false); gpio_set_dir(pin,GPIO_OUT);
     }
     gpio_init(11); gpio_set_dir(11,GPIO_IN);
     vga_raster_sync(syncs);
-    for (unsigned y=0;y<VGA_HEIGHT;++y) scanout_render_row(text,y);
+    for (unsigned y=0;y<VGA_HEIGHT;++y) {
+#ifdef GIZMO_VGA_GFX
+        if(initial&&initial->active)scanout_render_graphics(initial,y);
+        else
+#endif
+        scanout_render_row(text,y);
+    }
     unsigned ps=pio_claim_unused_sm(pio0,true), ss=pio_claim_unused_sm(pio0,true);
     unsigned po=pio_add_program(pio0,&gizmo_vga_pixel_program), so=pio_add_program(pio0,&gizmo_vga_sync_program);
     configure_sm(ps,po,gizmo_vga_pixel_program_get_default_config(po),GREEN_PIN,1);
