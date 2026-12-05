@@ -210,6 +210,27 @@ providing a working OS, so it is held back until the boot path exists.
 Next: RIA memory-load action loop and a first recovery-capable boot image;
 then VGA scanvideo. These remain hardware-timing-bound.
 
+## 2026-12-04 full-system kickoff — increment 13: memory-load boot validated
+
+- Validated the entire memory-load chain in the host bus model via
+  [tests/busmodel/action_boot_test.py](tests/busmodel/action_boot_test.py):
+  program the `$FFF0` copy loop (`LDA #byte; STA addr; BRA -7`), release reset,
+  patch the operands as the 65C02 runs the loop, skip the reserved
+  `$FF00-$FFF9` region, write the vectors into the RIA window directly, swap
+  the reset vector to `$0200` and boot to the kernel banner. This proves the
+  loop machine code and patch protocol before any firmware runs on hardware.
+- Added the firmware-side state machine [firmware/common/action.c](firmware/common/action.c)
+  (tracks image position, emits the next byte/address, applies the patch),
+  host-tested in [tests/action_test.c](tests/action_test.c).
+- Evidence: `sh tests/busmodel.sh` -> action-boot PASS (64,768 bytes loaded,
+  banner printed); `sh tests/action.sh` -> PASS; RIA firmware builds clean
+  with action.c included.
+
+Next: the hardware read-serve path (shadow register file + DMA) and the
+action-loop event wiring, then VGA scanvideo and a first flashable image.
+These remain hardware-timing-bound and are compile-verifiable here, not
+electrically validated.
+
 Next increment: RIA read-serve and data-direction PIO machines, then the
 memory-load action loop and independent VGA start-up. Confirm RIA/VGA board
 revision (photos or stock banner) before flashing any image.
