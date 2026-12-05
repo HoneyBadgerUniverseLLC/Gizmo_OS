@@ -102,3 +102,23 @@ installation and verification. Confirm normal boot, mount, directory
 navigation, BASIC arithmetic and a repeated BASIC loop. Restore the
 known-working cached RIA image if there is a boot failure or instability.
 Do not enable writes for these trials.
+
+### PIO burst profile 1 (bench only)
+
+Configure a separate build with GIZMO_PIO_BURST=ON, read-only storage and
+keyboard host enabled, GIZMO_FAST_PACED=OFF and networking disabled.
+One PIO SM at no more than 8 MHz controls PHI2. This is the SM rate,
+not the CPU frequency. Ordinary SRAM cycles use deterministic waits;
+the host requests 1 cycle during reset/load/verification and up to 32
+in the runtime loop. The first selected cycle ends the burst. The SM
+waits high for the host to supply register read data or acknowledge a
+write, samples the bus before falling, then waits at least 8 SM ticks
+before returning the final snapshot. SIO releases the data bus before
+another request. No free-running clock is enabled. The instruction model
+covers all burst sizes and selected positions, read/write and all 32
+register addresses (33,824 cases). A 32-cycle SRAM-only burst takes 838
+modeled SM ticks including framing; real elapsed time is not measured.
+This checks digital sequencing only, not physical timing or signal
+integrity. Recovery: previously tested fast1 UF2. Keep Y disconnected
+until installation is verified; then test boot, mount, directories,
+BASIC arithmetic and repeated loops. All storage remains read-only.

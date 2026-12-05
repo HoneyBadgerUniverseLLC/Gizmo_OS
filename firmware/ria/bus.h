@@ -53,4 +53,10 @@ void ria_bus_paced_init(void);
 void ria_bus_paced_step(ria_bus_read_cb read_cb, ria_bus_write_cb write_cb,
                         void *ctx);
 
+/* Bounded hardware-paced burst. Stops at the first selected register,
+ * completes that cycle, and returns with PHI2 low and data high impedance. */
+void ria_bus_pio_init(void);
+void ria_bus_pio_burst(unsigned count, ria_bus_read_cb read_cb,
+                       ria_bus_write_cb write_cb, void *ctx);
+
 #endif /* GIZMO_RIA_BUS_H */

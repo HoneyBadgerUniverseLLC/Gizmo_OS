@@ -274,7 +274,11 @@ static void handle_write(void *ctx, uint8_t reg, uint8_t data)
 
 static void bus_step(void)
 {
+#ifdef GIZMO_PIO_BURST
+    ria_bus_pio_burst(1, serve_reg, handle_write, NULL);
+#else
     ria_bus_paced_step(serve_reg, handle_write, NULL);
+#endif
 }
 
 static void hold_reset(void)
@@ -364,7 +368,11 @@ int main(void)
     /* Diagnostic bus mode: each PHI2 cycle waits for software service.
      * This avoids a free-running clock outrunning USB or register handling.
      * Hardware timing and bus ownership still require physical qualification. */
+#ifdef GIZMO_PIO_BURST
+    ria_bus_pio_init();
+#else
     ria_bus_paced_init();
+#endif
     ria_core_bus_ready(&core);
     core.phi2_khz = 0; /* Variable diagnostic clock, not a fixed frequency. */
 
@@ -418,7 +426,11 @@ int main(void)
 
     for (;;)
     {
+#ifdef GIZMO_PIO_BURST
+        ria_bus_pio_burst(32, serve_reg, handle_write, NULL);
+#else
         bus_step();
+#endif
         storage_poll();
 #ifdef GIZMO_NET_DIAG
         net_link_task();

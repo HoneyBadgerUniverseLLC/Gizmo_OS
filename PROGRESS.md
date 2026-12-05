@@ -1091,3 +1091,15 @@ GPIO sequencing in both profiles (128 cases each). Candidate SHA256
 3820f61dbe62317b02022424b764f418707474dfd6ca624d11e59392bfff5355.
 No installation yet. Read-only storage, no free-running clock, no changes
 on Y; actual hardware speed and stability remain to be qualified.
+
+## Hardware-paced PIO trial 1
+
+Owner reported fast1 boot and BASIC loop successful; image readback still
+outstanding. Preserved fast1 in Gizmo-recovery. Implemented a single-SM
+bounded PHI2 burst, one cycle through verified boot and up to 32 SRAM
+cycles during runtime, with synchronized register servicing. 33,824
+source-instruction model cases passed, along with paced bus, divider,
+decode, core, console and storage host-service tests. Separate compiled
+read-only candidate SHA256
+8398fa83a2ce9f4571c3d25524fde782ce7ad3d915ac2e678873a9ed21e213a9.
+Not flashed or hardware-qualified; no changes to Y.
