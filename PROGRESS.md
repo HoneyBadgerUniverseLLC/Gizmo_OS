@@ -865,3 +865,20 @@ chunk reassembly, end-of-data, directory and missing-name cases) plus
 
 No loader is implemented yet; this removes the obstacle that would have
 corrupted binary payloads.
+
+## Storage v1.3 flashed — December 5, 2026
+
+The RIA was found in BOOTSEL with `bd6db7d8…` installed. Wrote the current
+read-only candidate so the device matches the tree again.
+
+- Candidate: `a0bab5f15820a536c19dedc04d04ff7aab9c23309598c299dd44ee4cb79cd10b`
+- `picotool load -v` and two `picotool verify` passes reported OK; the
+  installed image now ends at `0x10019304`, distinct from the previous
+  `0x100191f4`.
+- Preserved as `~/Gizmo-recovery/gizmo-ria-a0bab5f1-storage-v13.uf2`.
+
+This build adds the `write`/`del`/`ren` commands, which report
+`not supported` because the read-only build has no media write callback,
+and the raw `READ` command used by future loaders. No write capability
+exists in this image. The device stayed in BOOTSEL; boot is not yet
+observed.

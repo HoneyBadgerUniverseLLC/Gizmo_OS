@@ -121,10 +121,11 @@ service-level create/read-back/delete/rename/fault injection on a real FAT16
 volume; a 65C02 model transcript against a writable image; plus the usual
 suites. All pass.
 
-Candidates: read-only `f180848f…` and writable `67a46c0f…` (113,016 text /
-76,196 BSS). The writable image must not be flashed without owner approval
-and a throwaway drive. The device still runs `bd6db7d8…`; the read-only image
-hash moved only because the shell gained the new commands.
+The device now runs the read-only candidate `a0bab5f1…` (107,268 text /
+73,548 BSS), flashed and verified twice; it reports `not supported` for the
+write commands because no media write callback exists in that image. The
+writable candidate `d7df4802…` must not be flashed without owner approval
+and a throwaway drive.
 
 ## Loader prerequisite: raw READ
 
