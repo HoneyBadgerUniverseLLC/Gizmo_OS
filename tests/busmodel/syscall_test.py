@@ -20,11 +20,11 @@ vector are present), then replaces the reset vector with a tiny hand-assembled
     cmp #$FF
     bne fail
     lda #$AA
-    sta $0300   ; marker: success
+    sta $0F00   ; marker: success
     jmp self
 fail:
     lda #$55
-    sta $0300   ; marker: failure
+    sta $0F00   ; marker: failure
     jmp self
 """
 
@@ -38,13 +38,13 @@ from machine import Machine
 
 # Include a nonzero signature byte in each BRK; the following instruction
 # must be executed intact after RTI. Patch branch and loop addresses explicitly.
-PROGRAM_BASE = 0x0400
+PROGRAM_BASE = 0x1000
 program = bytearray.fromhex(
     "78 d8 a2 ff 9a a9 01 00 42 e0 01 d0 00 c9 00 d0 00 "
-    "a2 5a a9 02 00 99 a9 7f 00 55 c9 ff d0 00 a9 aa 8d 00 03 "
-    "4c 00 00 a9 55 8d 00 03 4c 00 00"
+    "a2 5a a9 02 00 99 a9 7f 00 55 c9 ff d0 00 a9 aa 8d 00 0f "
+    "4c 00 00 a9 55 8d 00 0f 4c 00 00"
 )
-fail = program.index(bytes.fromhex("a9 55 8d 00 03"))
+fail = program.index(bytes.fromhex("a9 55 8d 00 0f"))
 for offset in (11, 15, 29):
     assert program[offset] == 0xD0
     program[offset + 1] = fail - (offset + 2)
@@ -53,7 +53,7 @@ for offset in (36, 44):
     address = PROGRAM_BASE + offset
     program[offset + 1:offset + 3] = address.to_bytes(2, "little")
 PROGRAM = bytes(program)
-MARKER = 0x0300
+MARKER = 0x0F00
 MAX_STEPS = 100_000
 
 
@@ -93,7 +93,7 @@ def main():
     print("      GET_VERSION -> X:A = 0x0100")
     print("      PUTCHAR     -> 'Z' on console")
     print("      unknown     -> A = 0xFF")
-    print(f"      marker at $0300 = 0x{marker:02X} (0xAA success)")
+    print(f"      marker at $0F00 = 0x{marker:02X} (0xAA success)")
 
 
 if __name__ == "__main__":

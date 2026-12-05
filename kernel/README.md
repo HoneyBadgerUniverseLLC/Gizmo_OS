@@ -6,8 +6,7 @@ Independent kernel and system-call ABI will live here. Existing src/ and apps/ a
 
 - [kernel/src/reset.s](src/reset.s) is the independent reset entry. It
   initializes the stack, clears decimal mode, prints the banner over the
-  console ABI, then enters a poll loop that echoes RX bytes back on TX with
-  CR-to-CRLF translation. The reset vector is `$0200`.
+  console ABI, then starts the native command shell. The reset vector is `$0200`.
 - [kernel/link.ld](link.ld) links `.text` at `$0200` and keeps the NMI/RESET/IRQ
   vectors at `$FFFA-$FFFF` in the image for self-consistency. On the physical
   RP6502 the vectors are provided by the RIA register window, not SRAM; the
@@ -18,7 +17,7 @@ Independent kernel and system-call ABI will live here. Existing src/ and apps/ a
 ## Console ABI v1 (proposed)
 
 `$FFE0` READY: bit 7 TX ready, bit 6 RX ready. `$FFE1` TX data. `$FFE2` RX
-data. The kernel prints its banner on TX and echoes RX bytes on TX.
+data. The kernel prints its banner on TX and launches the shell.
 
 ## System-call ABI v1
 
@@ -35,7 +34,7 @@ processor status.
 | unknown | other | — | `A` = `0xFF` |
 
 The reset entry exercises the ABI directly: it prints the banner, then runs
-the echo loop entirely through `GETCHAR`/`PUTCHAR`.
+the shell entirely through `GETCHAR`/`PUTCHAR`.
 
 ## Test
 
@@ -44,8 +43,8 @@ sh tests/busmodel.sh   # builds the kernel and boots it in the host bus model
 ```
 
 The test asserts the kernel boots at `$0200`, prints
-`GizmoOS native kernel\r\n`, echoes a fed input line `hello\r` back as
-`hello\r\n`, and that `BRK GET_VERSION` returns `X:A = 0x0100`. No stock
+`GizmoOS native kernel\r\n`, executes shell commands with exact expected console output, and verifies
+that `BRK GET_VERSION` returns `X:A = 0x0100`. No stock
 firmware or emulator is involved.
 
 
@@ -54,3 +53,22 @@ back through a boot mailbox. `tests/busmodel/verified_boot_test.py` uses
 the firmware's C load and verification logic to test the complete modeled
 copy/readback sequence, including rejection of corrupted SRAM before the
 reset vectors are installed. This does not establish physical readback.
+
+## Native shell (development)
+
+The prompt is `gizmo> `. Commands: `help`, `version`, `about`, `sysinfo`,
+`echo [text]`, `clear`. Command names are ASCII case-insensitive; `echo`
+preserves payload case. Input is printable ASCII, at most 63 characters;
+CR, LF and CRLF submit a line, backspace/DEL erase, Ctrl-C cancels. An
+overlong line is discarded until submission or cancellation. The shell
+ignores nonprinting input other than these controls; terminal escape-key
+sequences and history are not supported. `sysinfo` reports fixed platform
+identity, not detected hardware resources. No filesystem or application
+loader is present in this milestone.
+
+Kernel text starts at `$0200` and the linker prevents overlap with the
+shell workspace at `$0800-$0842`. The shell owns zero-page `$10-$11`; the
+stack occupies page one. This is a provisional kernel memory map.
+
+Physical boot of the previous echo-only kernel passed. The new shell
+passes the host bus model; physical shell testing remains pending.

@@ -22,6 +22,8 @@ The firmware build produces experimental UF2 images. It does not flash hardware.
 
 The shell and applications below use the stock SDK while their migration to the independent ABI is developed. These builds do not qualify the standalone OS.
 
+The next native kernel candidate includes a small USB command shell (`help`, `version`, `about`, `sysinfo`, `echo`, `clear`). This shell passes the host model but has not yet been flashed.
+
 ## Build
 Install CMake 3.28+, Python 3, and the LLVM-MOS SDK using the [official RP6502 instructions](https://picocomputer.github.io/sdk.html#sdk-install). Put its bin directory on PATH, or set CMAKE_PREFIX_PATH to the SDK installation. On this Mac the verified SDK is at ~/.local/opt/llvm-mos-v23.4.0.
 

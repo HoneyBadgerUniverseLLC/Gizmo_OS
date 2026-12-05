@@ -4,7 +4,7 @@
 Build the kernel first (`sh kernel/build.sh`), then run this test. It loads
 the kernel image into the model, releases reset, and asserts the kernel
 prints its banner through the RIA console window ($FFE0/$FFE1) and then
-stays in its idle loop. This validates the independent boot path — reset
+starts the native shell. This validates the independent boot path — reset
 vectors, console ABI and kernel code — without stock firmware.
 """
 
@@ -58,18 +58,29 @@ def main():
         f"banner mismatch: {machine.ria.tx!r} != {BANNER!r}"
     )
 
-    # Console round trip: feed a line, expect it echoed with CRLF translation.
-    machine.ria.feed_rx(b"hello\r")
-    expected = BANNER + b"hello\r\n"
-    assert run_until(cpu, machine, lambda: machine.ria.tx.endswith(b"hello\r\n")), \
-        "kernel did not echo input within step limit"
-    assert machine.ria.tx == expected, (
-        f"echo mismatch: {machine.ria.tx!r} != {expected!r}"
-    )
-
-    print("PASS: kernel booted at 0x0200 and printed:", BANNER)
-    print("      echo round trip:", machine.ria.tx[len(BANNER):])
-    print(f"      cpu pc after echo: 0x{cpu.pc:04X}")
+    prompt = b"gizmo> "
+    assert run_until(cpu, machine, lambda: machine.ria.tx.endswith(prompt))
+    def command(data, expected):
+        start = len(machine.ria.tx)
+        sp = cpu.sp
+        machine.ria.feed_rx(data)
+        assert run_until(cpu, machine, lambda: len(machine.ria.tx) > start and machine.ria.tx.endswith(prompt)), data
+        assert machine.ria.tx[start:] == expected + prompt, (data, machine.ria.tx[start:])
+        assert cpu.sp == sp, (data, sp, cpu.sp)
+    command(b"help\r", b"help\r\nhelp  version  about  sysinfo  echo [text]  clear\r\n")
+    command(b"VeRsIoN\r\n", b"VeRsIoN\r\nGizmoOS 0.1.0-dev / ABI 1.0\r\n")
+    command(b"about\n", b"about\r\nGizmoOS - Honey Badger Universe LLC\r\n")
+    command(b"sysinfo\r", b"sysinfo\r\nRP6502 / W65C02S / native kernel / USB console\r\n")
+    command(b"echo Hello\r", b"echo Hello\r\nHello\r\n")
+    command(b"echx\x08o OK\r", b"echx\x08 \x08o OK\r\nOK\r\n")
+    command(b"echo bad\x03", b"echo bad^C\r\n")
+    command(b"echo\r", b"echo\r\n")
+    command(b"clear\r", b"clear\r\n\x1b[2J\x1b[H")
+    command(b"bogus\r", b"bogus\r\nUnknown command. Try help.\r\n")
+    command(b"echo " + b"x" * 58 + b"\r", b"echo " + b"x" * 58 + b"\r\n" + b"x" * 58 + b"\r\n")
+    command(b"echo " + b"x" * 60 + b"\r", b"echo " + b"x" * 58 + b"\x07\r\nLine too long (63 chars).\r\n")
+    command(b"\r", b"\r\n")
+    print("PASS: native shell: 13 command/input cases, bounded editing and stable stack")
 
 
 if __name__ == "__main__":

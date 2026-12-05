@@ -24,34 +24,13 @@ _start:
     ldx #0
 print_banner:
     lda banner,x
-    beq console_loop
+    beq start_shell
     jsr putc
     inx
     bra print_banner
 
-; Echo loop implemented entirely through the system-call layer, proving the
-; BRK dispatcher carries real console traffic.
-console_loop:
-    lda #$03            ; GETCHAR
-    brk
-    .byte $00           ; 65C02 BRK signature byte
-    cmp #$0d
-    beq newline
-    tax                 ; X = character
-    lda #$02            ; PUTCHAR
-    brk
-    .byte $00           ; 65C02 BRK signature byte
-    bra console_loop
-newline:
-    ldx #$0d
-    lda #$02
-    brk
-    .byte $00           ; 65C02 BRK signature byte
-    ldx #$0a
-    lda #$02
-    brk
-    .byte $00           ; 65C02 BRK signature byte
-    bra console_loop
+start_shell:
+    jmp shell_start
 
 ; putc: send A on the console, waiting while TX is not ready. Preserves A, X.
 putc:

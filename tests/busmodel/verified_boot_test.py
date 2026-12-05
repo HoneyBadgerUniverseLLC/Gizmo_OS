@@ -131,12 +131,12 @@ def exercise(lib, image, corrupt=None):
         if machine.ria.tx == BANNER:
             break
     assert machine.ria.tx == BANNER
-    machine.ria.feed_rx(b'v\r')
+    machine.ria.feed_rx(b'echo v\r')
     for _ in range(100000):
         cpu.step()
-        if machine.ria.tx.endswith(b'v\r\n'):
+        if machine.ria.tx.endswith(b'echo v\r\nv\r\ngizmo> '):
             break
-    assert machine.ria.tx == BANNER + b'v\r\n'
+    assert machine.ria.tx == BANNER + b'gizmo> echo v\r\nv\r\ngizmo> '
 
 
 def main():
@@ -150,7 +150,7 @@ def main():
         lib = C.CDLL(str(library))
         bind(lib)
         exercise(lib, image)
-        print('PASS: C loader and readback verified all 64768 bytes; kernel banner and BRK echo')
+        print('PASS: C loader and readback verified all 64768 bytes; kernel banner and native shell echo')
         for offset in (0, 0x100, LENGTH - 1):
             exercise(lib, image, offset)
             print(f'PASS: corrupted SRAM at ${BASE + offset:04X} refused kernel entry')
