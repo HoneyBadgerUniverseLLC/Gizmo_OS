@@ -389,3 +389,7 @@ The paired physically verified UF2 images remain untouched in recovery.
 No device was flashed. A physical keyboard trial requires the normal
 RP6502 host cabling and independent power, not a Mac data connection
 while the keyboard firmware is running.
+
+## First standalone physical keyboard confirmation
+
+The owner authorized the 3751a5b RIA USB keyboard candidate. RIA identity and firmware SHA-256 were checked, and flash verification completed successfully. The device was left in BOOTSEL for disconnection from the Mac before USB host operation. The owner subsequently reported that the physical keyboard works. The exact flashed UF2 is preserved in the recovery directory, together with the physically qualified VGA image and earlier USB console RIA image. Physical keyboard input is owner-confirmed; individual command, editing, replug, cold-boot and extended-run tests are not yet recorded. Storage and application loading remain open.

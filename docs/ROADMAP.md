@@ -28,3 +28,5 @@ Paired independent RIA-to-VGA console output passed physical testing, with owner
 Separate standalone RIA USB keyboard host firmware builds and passes host
 keyboard/FIFO tests. Physical keyboard enumeration and input, cold boot
 without a Mac, and storage remain open.
+
+Owner confirmed physical USB keyboard operation with the standalone RIA firmware. Detailed standalone regression and storage support are next.
