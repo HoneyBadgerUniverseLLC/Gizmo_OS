@@ -1162,3 +1162,9 @@ coproc2, USB storage read-only; SHA256
 29757b91a17c79ea3f360ceb6ba88c89f7defc32ab09d79f0004501b916bbcfe.
 Physical network untested. No TLS/SSH implementation. Existing RIA
 recovery preserved. Y not mounted; no removable media changes made.
+
+Installed all seven staged extended applications on UUID-confirmed Y,
+verified each SHA256 and the unchanged EhBASIC/EHBACC/FORTH binaries.
+Created DEMOS and NET directories; no overwrites. Y safely ejected.
+NETCTL requires the separate netclient1 RIA firmware. Original PICO6502
+volume was not modified by the installation.
