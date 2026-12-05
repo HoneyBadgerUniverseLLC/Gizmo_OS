@@ -34,18 +34,76 @@ def run_until(cpu, machine, stop):
     return stop()
 
 
-def main():
-    kernel_bin = os.path.abspath(os.path.join(
+def kernel_image():
+    path = os.path.abspath(os.path.join(
         os.path.dirname(__file__), "..", "..", "build", "kernel", "gizmo-kernel.bin"))
-    if not os.path.exists(kernel_bin):
-        sys.exit(f"missing {kernel_bin}; run `sh kernel/build.sh` first")
+    if not os.path.exists(path):
+        sys.exit(f"missing {path}; run `sh kernel/build.sh` first")
+    return open(path, "rb").read()
 
-    machine = Machine()
-    image = open(kernel_bin, "rb").read()
-    machine.load_image(image)
+
+class Session:
+    """One booted machine with a command helper."""
+
+    def __init__(self, storage):
+        self.machine = Machine()
+        self.machine.load_image(kernel_image())
+        self.storage = storage
+        self.machine.ria.storage = storage
+        self.cpu = Cpu(self.machine.read, self.machine.write)
+        self.cpu.reset()
+        assert self.cpu.pc == 0x0200
+        assert run_until(self.cpu, self.machine,
+                         lambda: self.machine.ria.tx.endswith(BANNER))
+        assert run_until(self.cpu, self.machine,
+                         lambda: self.machine.ria.tx.endswith(PROMPT))
+
+    def command(self, data, expected):
+        start = len(self.machine.ria.tx)
+        sp = self.cpu.sp
+        self.machine.ria.feed_rx(data)
+        assert run_until(
+            self.cpu, self.machine,
+            lambda: len(self.machine.ria.tx) > start
+            and self.machine.ria.tx.endswith(PROMPT)), data
+        got = bytes(self.machine.ria.tx[start:])
+        assert got == data.replace(b"\r", b"\r\n") + expected + PROMPT, (data, got)
+        assert self.cpu.sp == sp, (data, sp, self.cpu.sp)
+
+
+def test_writable_session():
+    """A write-enabled model: create, read back, rename, delete."""
+    storage = StorageModel(make_volume(), writable=True)
+    try:
+        s = Session(storage)
+        c = s.command
+        c(b"write NEW.TXT hello\r", b"created NEW.TXT, 5 bytes\r\n")
+        c(b"cat NEW.TXT\r", b"hello")
+        c(b"stat NEW.TXT\r", b"NEW.TXT: 5 bytes, file, attr 20\r\n")
+        c(b"write NEW.TXT again\r", b"write NEW.TXT again: already exists\r\n")
+        c(b"cat NEW.TXT\r", b"hello")
+        c(b"ren NEW.TXT REN.TXT\r", b"renamed NEW.TXT to REN.TXT\r\n")
+        c(b"cat REN.TXT\r", b"hello")
+        c(b"stat NEW.TXT\r", b"stat NEW.TXT: not found\r\n")
+        c(b"del REN.TXT\r", b"deleted REN.TXT\r\n")
+        c(b"stat REN.TXT\r", b"stat REN.TXT: not found\r\n")
+        # EMPTY.TXT already exists in the fixture; use a fresh name.
+        c(b"write ZERO.TXT\r", b"created ZERO.TXT, 0 bytes\r\n")
+        c(b"cat ZERO.TXT\r", b"")
+        c(b"stat ZERO.TXT\r", b"ZERO.TXT: 0 bytes, file, attr 20\r\n")
+        c(b"write BAD*NAME x\r", b"write BAD*NAME x: invalid 8.3 name\r\n")
+        # The original volume contents are untouched.
+        c(b"cat HELLO.TXT\r", b"A" * 512 + b"B" * 188)
+        assert s.cpu.sp == s.cpu.sp
+    finally:
+        storage.close()
+
+
+def main():
     storage = StorageModel(make_volume())
+    machine = Machine()
+    machine.load_image(kernel_image())
     machine.ria.storage = storage
-
     cpu = Cpu(machine.read, machine.write)
     cpu.reset()
     assert cpu.pc == 0x0200
@@ -65,7 +123,8 @@ def main():
 
     help_text = (b"help  version  about  sysinfo  echo [text]  clear\r\n"
                  b"ascii  calc HH+HH  nim\r\n"
-                 b"ls  cat NAME  stat NAME  mount  df  pwd\r\n")
+                 b"ls  cat NAME  stat NAME  mount  df  pwd\r\n"
+                 b"write NAME text  del NAME  ren OLD NEW\r\n")
     command(b"help\r", help_text)
 
     listing = (b"HELLO.TXT    700 F\r\n"
@@ -93,6 +152,14 @@ def main():
     command(b"df\r", info)
     command(b"mount\r", info)
     command(b"pwd\r", b"pwd: /\r\n")
+    # The read-only build has no media write callback, so every write
+    # command reports honestly instead of pretending.
+    command(b"write NEW.TXT hi\r", b"write NEW.TXT hi: not supported\r\n")
+    command(b"del HELLO.TXT\r", b"del HELLO.TXT: not supported\r\n")
+    command(b"ren A.TXT B.TXT\r", b"ren A.TXT B.TXT: not supported\r\n")
+    command(b"write\r", b"write: usage: write <8.3 name> <text>\r\n")
+    command(b"del\r", b"del: usage: del <8.3 name>\r\n")
+    command(b"ren\r", b"ren: usage: ren <old> <new>\r\n")
 
     # The CPU must tolerate observing the busy flag before completion.
     machine.ria.storage_poll_delay = 2
@@ -109,8 +176,9 @@ def main():
     command(b"df\r", b"df: not supported\r\n")
 
     storage.close()
+    test_writable_session()
     print("PASS: native storage transcript: ls, stat, cat, df, mount, pwd, "
-          "busy polling and media removal")
+          "write/del/ren on a writable model, busy polling and media removal")
 
 
 if __name__ == "__main__":

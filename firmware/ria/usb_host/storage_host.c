@@ -50,15 +50,25 @@ bool storage_host_read_generation(void *ctx, uint32_t value,
     return storage_host_read((void *)(uintptr_t)value, lba, out);
 }
 
-bool storage_host_read(void *ctx, uint32_t lba, uint8_t *out) {
-    if (ctx && (uintptr_t)ctx != generation) return false;
-    if (!out || !device || lba >= sectors || pending ||
-        !tuh_msc_ready(device)) return false;
+/* One bounded single-sector transfer in either direction. The static buffer
+ * is always the DMA target, so a timed-out transfer keeps it quarantined
+ * until it completes or the medium is removed. */
+static bool transfer(uint32_t lba, bool writing) {
+    if (!device || lba >= sectors || pending || !tuh_msc_ready(device))
+        return false;
     uint32_t started_generation = generation;
     succeeded = false;
     expired = false;
     pending = true;
-    if (!tuh_msc_read10(device, 0, sector, lba, 1, complete, generation)) {
+#ifdef GIZMO_STORAGE_WRITE
+    bool submitted = writing
+        ? tuh_msc_write10(device, 0, sector, lba, 1, complete, generation)
+        : tuh_msc_read10(device, 0, sector, lba, 1, complete, generation);
+#else
+    (void)writing;
+    bool submitted = tuh_msc_read10(device, 0, sector, lba, 1, complete, generation);
+#endif
+    if (!submitted) {
         pending = false;
         return false;
     }
@@ -73,10 +83,26 @@ bool storage_host_read(void *ctx, uint32_t lba, uint8_t *out) {
             return false;
         }
     }
-    if (generation != started_generation || !succeeded) return false;
+    return generation == started_generation && succeeded;
+}
+
+bool storage_host_read(void *ctx, uint32_t lba, uint8_t *out) {
+    if (ctx && (uintptr_t)ctx != generation) return false;
+    if (!out || !transfer(lba, false)) return false;
     memcpy(out, sector, sizeof sector);
     return true;
 }
+
+#ifdef GIZMO_STORAGE_WRITE
+bool storage_host_write(void *ctx, uint32_t generation_token, uint32_t lba,
+                        const uint8_t *in) {
+    if (!in || (ctx && (uintptr_t)ctx != generation)) return false;
+    if ((uintptr_t)generation_token != generation) return false;
+    /* Copy in first: the transfer helper owns the DMA buffer. */
+    memcpy(sector, in, sizeof sector);
+    return transfer(lba, true);
+}
+#endif
 
 fat_ro_result_t storage_host_mount(fat_ro_t *fs) {
     if (!fs) return FAT_RO_IO;

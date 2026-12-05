@@ -67,6 +67,13 @@ static bool storage_media_read(void *ctx, uint32_t generation,
     (void)ctx;
     return storage_host_read_generation(NULL, generation, lba, out);
 }
+#ifdef GIZMO_STORAGE_WRITE
+static bool storage_media_write(void *ctx, uint32_t generation,
+                                uint32_t lba, const uint8_t *in) {
+    (void)ctx;
+    return storage_host_write(NULL, generation, lba, in);
+}
+#endif
 #endif
 
 /* Run one queued storage command outside every bus phase. The 65C02 polls
@@ -341,7 +348,13 @@ int main(void)
     ria_core_init(&core, xram);
 #ifdef GIZMO_STORAGE_HOST
     static const storage_media_t storage_media = {
-        storage_media_sectors, storage_media_generation, storage_media_read, NULL
+        .sectors = storage_media_sectors,
+        .generation = storage_media_generation,
+        .read = storage_media_read,
+#ifdef GIZMO_STORAGE_WRITE
+        .write = storage_media_write,
+#endif
+        .ctx = NULL
     };
     storage_service_init(&storage, xram, &storage_media);
 #endif

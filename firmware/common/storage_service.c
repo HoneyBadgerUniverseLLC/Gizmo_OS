@@ -150,9 +150,8 @@ static uint8_t require_volume(storage_service_t *svc)
     return STORAGE_OK;
 }
 
-static bool valid_name(const storage_service_t *svc, char *out)
+static bool parse_name(const uint8_t *p, char *out)
 {
-    const uint8_t *p = svc->xram + STORAGE_REQ_ADDR;
     unsigned n = 0, dots = 0, base = 0, ext = 0;
     for (; n < STORAGE_NAME_MAX; ++n)
     {
@@ -182,6 +181,11 @@ static bool valid_name(const storage_service_t *svc, char *out)
         return false;
     out[n] = 0;
     return true;
+}
+
+static bool valid_name(const storage_service_t *svc, char *out)
+{
+    return parse_name(svc->xram + STORAGE_REQ_ADDR, out);
 }
 
 static uint8_t mount_text(storage_service_t *svc, writer_t *w)
@@ -387,6 +391,140 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
     return STORAGE_OK;
 }
 
+#ifdef GIZMO_STORAGE_WRITE
+static bool sector_write(void *ctx, uint32_t lba, const uint8_t *in)
+{
+    storage_service_t *svc = ctx;
+    if (!svc->media.write || !svc->writes_left)
+        return false;
+    svc->writes_left--;
+    return svc->media.write(svc->media.ctx, svc->mounted_generation, lba, in);
+}
+
+static uint8_t map_rw(fat_rw_result_t r)
+{
+    switch (r)
+    {
+    case FAT_RW_OK: return STORAGE_OK;
+    case FAT_RW_EXISTS: return STORAGE_EXISTS;
+    case FAT_RW_NOT_FOUND: return STORAGE_NOT_FOUND;
+    case FAT_RW_FULL: return STORAGE_FULL;
+    case FAT_RW_IO: return STORAGE_IO;
+    case FAT_RW_FORMAT: return STORAGE_NO_VOLUME;
+    case FAT_RW_RANGE: return STORAGE_RANGE;
+    case FAT_RW_IS_DIR: return STORAGE_IS_DIR;
+    case FAT_RW_BAD_NAME: return STORAGE_BAD_REQUEST;
+    default: return STORAGE_UNSUPPORTED;
+    }
+}
+
+/* Mount (or revalidate) the writable volume for the current medium. */
+static uint8_t require_rw(storage_service_t *svc)
+{
+    refresh_mount(svc);
+    if (!media_sectors(svc))
+        return STORAGE_NO_MEDIA;
+    if (!svc->media.write || !svc->media.read)
+        return STORAGE_UNSUPPORTED;
+    if (!svc->mounted)
+        return map_result(svc, svc->mount_result);
+    uint32_t generation = media_generation(svc);
+    if (svc->rw_ready && svc->rw_generation == generation)
+        return STORAGE_OK;
+    svc->rw_generation = generation;
+    svc->rw_ready = false;
+    svc->reads_left = svc->read_limit ? svc->read_limit : STORAGE_MAX_SECTOR_READS;
+    fat_rw_result_t r = fat_rw_mount(&svc->rw, sector_read, sector_write, svc,
+                                    media_sectors(svc));
+    if (r == FAT_RW_OK)
+    {
+        svc->rw_ready = true;
+        return STORAGE_OK;
+    }
+    return map_rw(r);
+}
+
+/* Any successful mutation invalidates the read mount and listing cursor so
+ * later reads cannot serve a stale directory. */
+static void invalidate_reads(storage_service_t *svc)
+{
+    svc->mounted = false;
+    svc->ls_valid = false;
+}
+
+static uint8_t cmd_write(storage_service_t *svc, writer_t *w)
+{
+    char name[STORAGE_NAME_MAX];
+    if (!valid_name(svc, name))
+        return STORAGE_BAD_REQUEST;
+    uint16_t len = req16(svc, 13);
+    if (len > STORAGE_WRITE_DATA_MAX)
+        return STORAGE_RANGE;
+    uint8_t status = require_rw(svc);
+    if (status != STORAGE_OK)
+        return status;
+
+    const uint8_t *data = svc->xram + STORAGE_REQ_ADDR + 15;
+    svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
+    fat_rw_result_t r = fat_rw_create(&svc->rw, name, len ? data : NULL, len);
+    if (r != FAT_RW_OK)
+        return map_rw(r);
+    invalidate_reads(svc);
+    wstr(svc, w, "created ");
+    wstr(svc, w, name);
+    wstr(svc, w, ", ");
+    wdec(svc, w, len);
+    wstr(svc, w, " bytes\r\n");
+    return STORAGE_OK;
+}
+
+static uint8_t cmd_delete(storage_service_t *svc, writer_t *w)
+{
+    char name[STORAGE_NAME_MAX];
+    if (!valid_name(svc, name))
+        return STORAGE_BAD_REQUEST;
+    uint8_t status = require_rw(svc);
+    if (status != STORAGE_OK)
+        return status;
+
+    svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
+    fat_rw_result_t r = fat_rw_delete(&svc->rw, name);
+    if (r != FAT_RW_OK)
+        return map_rw(r);
+    invalidate_reads(svc);
+    wstr(svc, w, "deleted ");
+    wstr(svc, w, name);
+    wstr(svc, w, "\r\n");
+    return STORAGE_OK;
+}
+
+static uint8_t cmd_rename(storage_service_t *svc, writer_t *w)
+{
+    char from[STORAGE_NAME_MAX];
+    if (!valid_name(svc, from))
+        return STORAGE_BAD_REQUEST;
+    /* The new name lives at +16; reuse the same 8.3 rules. */
+    char to[STORAGE_NAME_MAX];
+    if (!parse_name(svc->xram + STORAGE_REQ_ADDR + 16, to))
+        return STORAGE_BAD_REQUEST;
+
+    uint8_t status = require_rw(svc);
+    if (status != STORAGE_OK)
+        return status;
+    svc->writes_left = STORAGE_MAX_SECTOR_WRITES;
+    fat_rw_result_t r = fat_rw_rename(&svc->rw, from, to);
+    if (r != FAT_RW_OK)
+        return map_rw(r);
+    invalidate_reads(svc);
+    wstr(svc, w, "renamed ");
+    wstr(svc, w, from);
+    wstr(svc, w, " to ");
+    wstr(svc, w, to);
+    wstr(svc, w, "\r\n");
+    return STORAGE_OK;
+}
+#endif /* GIZMO_STORAGE_WRITE */
+
 uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
 {
     writer_t writer = { 0, STORAGE_PAYLOAD_MAX };
@@ -402,6 +540,17 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
     case STORAGE_CMD_LS: status = cmd_ls(svc, &writer); break;
     case STORAGE_CMD_CAT: status = cmd_cat(svc, &writer); break;
     case STORAGE_CMD_STAT: status = cmd_stat(svc, &writer); break;
+#ifdef GIZMO_STORAGE_WRITE
+    case STORAGE_CMD_WRITE: status = cmd_write(svc, &writer); break;
+    case STORAGE_CMD_DELETE: status = cmd_delete(svc, &writer); break;
+    case STORAGE_CMD_RENAME: status = cmd_rename(svc, &writer); break;
+#else
+    case STORAGE_CMD_WRITE:
+    case STORAGE_CMD_DELETE:
+    case STORAGE_CMD_RENAME:
+        status = STORAGE_UNSUPPORTED;
+        break;
+#endif
     default: status = STORAGE_BAD_REQUEST; break;
     }
     /* A failed command reports through the control register, not the

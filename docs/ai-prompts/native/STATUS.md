@@ -107,6 +107,25 @@ so the device remains read-only. Source and device now match: storage v1.2
 by the `cat`-on-directory message and two device-unused struct fields.
 Boot on v1.2 is not yet observed.
 
+## Read-write path (build-gated, never flashed)
+
+`GIZMO_STORAGE_WRITE=ON` adds `tuh_msc_write10`, the `WRITE`/`DELETE`/`RENAME`
+ABI commands and the `write`/`del`/`ren` shell commands. The transport reuses
+the read state machine, so residue, timeout, quarantine, removal and
+generation checks apply unchanged; the service adds results 11 (exists) and
+12 (no free cluster); the FAT layer keeps the crash-safe ordering described
+in docs/STORAGE.md.
+
+Host evidence: transport mock with direction/generation/failure cases;
+service-level create/read-back/delete/rename/fault injection on a real FAT16
+volume; a 65C02 model transcript against a writable image; plus the usual
+suites. All pass.
+
+Candidates: read-only `f180848f…` and writable `67a46c0f…` (113,016 text /
+76,196 BSS). The writable image must not be flashed without owner approval
+and a throwaway drive. The device still runs `bd6db7d8…`; the read-only image
+hash moved only because the shell gained the new commands.
+
 ## Verification (host only)
 
 - `sh tests/native_host.sh` — all portable components pass, including

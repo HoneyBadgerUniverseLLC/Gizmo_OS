@@ -28,6 +28,18 @@ static uint32_t m_generation(void *ctx)
     return 1;
 }
 
+#ifdef GIZMO_STORAGE_WRITE
+static bool m_write(void *ctx, uint32_t generation, uint32_t lba,
+                    const uint8_t *in)
+{
+    model_media_t *m = ctx;
+    if (generation != 1 || !m->present || lba >= m->sectors)
+        return false;
+    memcpy(m->disk + (size_t)lba * 512u, in, 512u);
+    return true;
+}
+#endif
+
 static bool m_read(void *ctx, uint32_t generation, uint32_t lba, uint8_t *out)
 {
     model_media_t *m = ctx;
@@ -53,7 +65,15 @@ model_media_t *gizmo_model_storage_new(const uint8_t *disk, uint32_t sectors)
     memcpy(m->disk, disk, (size_t)sectors * 512u);
     m->sectors = sectors;
     m->present = 1;
-    storage_media_t media = { m_sectors, m_generation, m_read, m };
+    storage_media_t media = {
+        .sectors = m_sectors,
+        .generation = m_generation,
+        .read = m_read,
+#ifdef GIZMO_STORAGE_WRITE
+        .write = m_write,
+#endif
+        .ctx = m
+    };
     storage_service_init(&m->svc, NULL, &media);
     return m;
 }

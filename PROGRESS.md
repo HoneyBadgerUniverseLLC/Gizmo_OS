@@ -806,3 +806,41 @@ Functional delta from the qualified v1.1 is only the `cat`-on-directory
 message plus two struct fields unused by the device. The device stayed in
 BOOTSEL; boot on v1.2 is not yet observed. Expected: `df` reports
 `GizmoOS storage v1.2`.
+
+## Read-write storage path, host-tested behind a separate build — December 5, 2026
+
+Completed the write path end to end without enabling it on the device.
+
+- MSC transport: `tuh_msc_write10` added behind `GIZMO_STORAGE_WRITE`, using
+  the same single-sector transfer state machine as reads, so residue,
+  timeout, quarantine, removal and generation checks all apply unchanged.
+  The mock test asserts a write is submitted as a write and a read as a
+  read, and that stale generation tokens are refused before any transfer.
+- Storage ABI: `WRITE` (`$06`, create from inline data), `DELETE` (`$07`)
+  and `RENAME` (`$08`), with results 11 (exists) and 12 (no free cluster).
+  Name validation is shared, so a rename target follows the same 8.3 rules.
+- Shell: `write NAME text`, `del NAME` and `ren OLD NEW`, plus usage lines.
+  Kernel text now ends at `$0ECD`, leaving 307 bytes below the workspace.
+- A rename target used to be rejected if it contained a dot; the shared
+  parser fixed that before it shipped.
+
+Verification: `tests/storage_host_write.sh`, `tests/storage_service_write.sh`
+(create, read-back, duplicate refusal, delete, rename, collision, injected
+write failures on a real FAT16 volume), the 65C02 model transcript against a
+writable volume (write, cat, stat, rename, delete, empty file, bad name,
+original files intact), plus `tests/native_host.sh`, `tests/busmodel.sh`,
+`tests/pkg_test.py` and the SDK model test.
+
+Artifacts (no device was flashed or written):
+
+| Variant | Path | SHA-256 |
+| --- | --- | --- |
+| RIA keyboard + storage (read-only) | `build/firmware-rp2350-ria-storage/gizmo_ria.uf2` | `f180848f5457d43b5d67affa24b95d64375bba51920dc35cb68e4d21fa51f647` |
+| RIA keyboard + storage, writable | `build/firmware-rp2350-ria-storage-write/gizmo_ria.uf2` | `67a46c0f3233f117ad00cd7ae42c359ddb8d21c7cf44029443c209a9980ffe8c` |
+
+The read-only image hash changed only because the shell gained the three new
+commands, which the read-only service answers with `not supported`. The
+device still runs `bd6db7d8…`; a reflash would align it again.
+
+The writable build (113,016 text / 76,196 BSS) must not be flashed without
+owner approval and a throwaway drive. No physical write has been attempted.

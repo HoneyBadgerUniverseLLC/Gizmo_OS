@@ -87,19 +87,22 @@ def make_volume():
 _LIB = None
 
 
-def _library():
+def _library(writable=False):
     global _LIB
-    if _LIB is not None:
-        return _LIB
+    key = "write" if writable else "read"
+    if _LIB is not None and key in _LIB:
+        return _LIB[key]
     out_dir = os.path.join(ROOT, "build", "native")
     os.makedirs(out_dir, exist_ok=True)
     suffix = ".dylib" if os.sys.platform == "darwin" else ".so"
-    out = os.path.join(out_dir, "libstorage_model" + suffix)
+    out = os.path.join(out_dir, "libstorage_model_" + key + suffix)
     sources = [
         os.path.join(ROOT, "firmware", "common", "storage_service.c"),
         os.path.join(ROOT, "firmware", "common", "fat_ro.c"),
         os.path.join(HERE, "storage_model_adapter.c"),
     ]
+    if writable:
+        sources.insert(2, os.path.join(ROOT, "firmware", "common", "fat_rw.c"))
     # Headers matter too: a version or layout change must trigger a rebuild.
     headers = [
         os.path.join(ROOT, "firmware", "common", "storage_service.h"),
@@ -107,8 +110,10 @@ def _library():
     ]
     newest = max(os.path.getmtime(path) for path in sources + headers)
     if not os.path.exists(out) or os.path.getmtime(out) < newest:
+        flags = ["-DGIZMO_STORAGE_WRITE=1"] if writable else []
         subprocess.run([
             os.environ.get("CC", "cc"), "-std=c99", "-O2", "-shared", "-fPIC",
+            *flags,
             "-I", os.path.join(ROOT, "firmware", "common"),
             *sources, "-o", out,
         ], check=True)
@@ -120,15 +125,17 @@ def _library():
         ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint8]
     lib.gizmo_model_storage_free.argtypes = [ctypes.c_void_p]
     lib.gizmo_model_storage_set_media.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    _LIB = lib
+    if _LIB is None:
+        _LIB = {}
+    _LIB[key] = lib
     return lib
 
 
 class StorageModel:
     """Storage service backed by an in-memory FAT16 image."""
 
-    def __init__(self, image):
-        self.lib = _library()
+    def __init__(self, image, writable=False):
+        self.lib = _library(writable)
         self._image = bytes(image)
         self.sectors = len(self._image) // 512
         self.handle = self.lib.gizmo_model_storage_new(

@@ -28,6 +28,9 @@
 #define GIZMO_STORAGE_SERVICE_H
 
 #include "fat_ro.h"
+#ifdef GIZMO_STORAGE_WRITE
+#include "fat_rw.h"
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -54,7 +57,9 @@ typedef enum {
     STORAGE_UNSUPPORTED = 7,
     STORAGE_END = 8,
     STORAGE_BUDGET = 9, /* directory scan exceeded the per-command read bound */
-    STORAGE_IS_DIR = 10 /* CAT on a directory: list it instead of dumping it */
+    STORAGE_IS_DIR = 10, /* CAT on a directory: list it instead of dumping it */
+    STORAGE_EXISTS = 11, /* create/rename target already exists */
+    STORAGE_FULL = 12    /* no free cluster for the requested file */
 } storage_status_t;
 
 typedef enum {
@@ -62,8 +67,15 @@ typedef enum {
     STORAGE_CMD_MOUNT = 2,
     STORAGE_CMD_LS = 3,
     STORAGE_CMD_CAT = 4,
-    STORAGE_CMD_STAT = 5
+    STORAGE_CMD_STAT = 5,
+    STORAGE_CMD_WRITE = 6,  /* create a file from inline data */
+    STORAGE_CMD_DELETE = 7,
+    STORAGE_CMD_RENAME = 8
 } storage_command_t;
+
+/* Inline payload for WRITE: name at +0, u16 length at +13, data at +15. */
+#define STORAGE_WRITE_DATA_MAX 200u
+#define STORAGE_MAX_SECTOR_WRITES 4096u
 
 /* Media back end. generation must change whenever the medium is replaced or
  * removed; the mounted FAT volume is bound to the generation it was read
@@ -72,6 +84,12 @@ typedef struct {
     uint32_t (*sectors)(void *ctx);
     uint32_t (*generation)(void *ctx);
     bool (*read)(void *ctx, uint32_t generation, uint32_t lba, uint8_t *out);
+#ifdef GIZMO_STORAGE_WRITE
+    /* Optional: present only when the build enables writes. NULL keeps the
+     * volume read-only even if a write command arrives. */
+    bool (*write)(void *ctx, uint32_t generation, uint32_t lba,
+                  const uint8_t *in);
+#endif
     void *ctx;
 } storage_media_t;
 
@@ -92,6 +110,15 @@ typedef struct {
     fat_ro_dir_t ls_dir;
     uint16_t ls_next;
     bool ls_valid;
+
+#ifdef GIZMO_STORAGE_WRITE
+    /* Write state is only present in write-enabled builds, so the read-only
+     * candidate keeps exactly the same layout and image. */
+    fat_rw_t rw;
+    uint32_t rw_generation;
+    bool rw_ready;
+    unsigned writes_left;
+#endif
 } storage_service_t;
 
 void storage_service_init(storage_service_t *svc, uint8_t *xram,

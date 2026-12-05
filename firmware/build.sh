@@ -23,10 +23,12 @@ build_role() {
   host=${2:-OFF}
   storage=${3:-OFF}
   net=${4:-OFF}
+  write=${5:-OFF}
   dir="../build/firmware-rp2350-${role}"
   if [ "$host" = ON ]; then dir="${dir}-keyboard"; fi
   if [ "$storage" = ON ]; then dir="../build/firmware-rp2350-${role}-storage"; fi
   if [ "$net" = ON ]; then dir="${dir}-net"; fi
+  if [ "$write" = ON ]; then dir="${dir}-write"; fi
   mkdir -p "$dir"
   cmake -S . -B "$dir" \
     -DPICO_SDK_PATH="$SDK" \
@@ -35,6 +37,7 @@ build_role() {
     -DGIZMO_KEYBOARD_HOST="$host" \
     -DGIZMO_STORAGE_HOST="$storage" \
     -DGIZMO_NET_DIAG="$net" \
+    -DGIZMO_STORAGE_WRITE="$write" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$TOOL/arm-none-eabi-gcc" \
     -DCMAKE_ASM_COMPILER="$TOOL/arm-none-eabi-gcc" \
@@ -49,6 +52,10 @@ build_role vga
 build_role ria ON
 
 build_role ria ON ON
+
+# Experimental read-write storage. Never flash without owner approval and a
+# throwaway drive: this build can modify media.
+build_role ria ON ON OFF ON
 
 # Optional Wi-Fi diagnostic variant. It needs a local, git-ignored
 # credentials header; without one the other builds are unaffected.

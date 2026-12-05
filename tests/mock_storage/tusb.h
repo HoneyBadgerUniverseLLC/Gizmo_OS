@@ -10,6 +10,7 @@ uint32_t tuh_msc_get_block_size(uint8_t, uint8_t);
 uint32_t tuh_msc_get_block_count(uint8_t, uint8_t);
 bool tuh_msc_ready(uint8_t);
 bool tuh_msc_read10(uint8_t, uint8_t, void *, uint32_t, uint16_t, tuh_msc_complete_cb_t, uintptr_t);
+bool tuh_msc_write10(uint8_t, uint8_t, void *, uint32_t, uint16_t, tuh_msc_complete_cb_t, uintptr_t);
 void tuh_task_ext(uint32_t, bool);
 void tuh_msc_mount_cb(uint8_t);
 void tuh_msc_umount_cb(uint8_t);

@@ -17,6 +17,8 @@
 .set cat_off, $16
 .set cat_got, $1a
 .set cat_count, $1c
+.set wtmp, $1d
+.set wtmp2, $1e
 
 ; Storage service v1 through the RIA register window. $FFE3 takes the
 ; command and reports bit 7 busy / bits 6..0 result. The request block lives
@@ -39,12 +41,17 @@
 .set stor_end, 8
 .set stor_budget, 9
 .set stor_is_dir, 10
+.set stor_exists, 11
+.set stor_full, 12
 
 .set svc_info, 1
 .set svc_mount, 2
 .set svc_ls, 3
 .set svc_cat, 4
 .set svc_stat, 5
+.set svc_write, 6
+.set svc_delete, 7
+.set svc_rename, 8
 
 .macro PRINT msg
     ldx #<\msg
@@ -203,6 +210,39 @@ not_stat_bare:
     bcc not_stat
     jmp stat_command
 not_stat:
+    MATCH cmd_write
+    bcc not_write_bare
+    PRINT write_usage_text
+    jmp prompt
+not_write_bare:
+    ldx #<write_prefix
+    ldy #>write_prefix
+    jsr match_prefix
+    bcc not_write
+    jmp write_command
+not_write:
+    MATCH cmd_del
+    bcc not_del_bare
+    PRINT del_usage_text
+    jmp prompt
+not_del_bare:
+    ldx #<del_prefix
+    ldy #>del_prefix
+    jsr match_prefix
+    bcc not_del
+    jmp del_command
+not_del:
+    MATCH cmd_ren
+    bcc not_ren_bare
+    PRINT ren_usage_text
+    jmp prompt
+not_ren_bare:
+    ldx #<ren_prefix
+    ldy #>ren_prefix
+    jsr match_prefix
+    bcc not_ren
+    jmp ren_command
+not_ren:
     ldx #<ls_prefix
     ldy #>ls_prefix
     jsr match_prefix
@@ -326,7 +366,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cat NAME  stat NAME  mount  df  pwd\r\nwrite NAME text  del NAME  ren OLD NEW\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -596,6 +636,8 @@ stor_name:
 sn_loop:
     lda line,y
     beq sn_end
+    cmp #$20            ; a space ends the name; 8.3 never contains one
+    beq sn_end
     cpx #12
     bcs sn_bad
     cmp #$20
@@ -669,6 +711,10 @@ stor_report:
     beq sr_budget
     cmp #stor_is_dir
     beq sr_is_dir
+    cmp #stor_exists
+    beq sr_exists
+    cmp #stor_full
+    beq sr_full
     PRINT msg_unknown_status
     rts
 sr_no_media:
@@ -697,6 +743,12 @@ sr_budget:
     rts
 sr_is_dir:
     PRINT msg_is_dir
+    rts
+sr_exists:
+    PRINT msg_exists
+    rts
+sr_full:
+    PRINT msg_full
     rts
 
 bad_name:
@@ -884,10 +936,16 @@ mp_fail:
 cmd_ls: .asciz "ls"
 cmd_cat: .asciz "cat"
 cmd_stat: .asciz "stat"
+cmd_write: .asciz "write"
+cmd_del: .asciz "del"
+cmd_ren: .asciz "ren"
 cmd_mount: .asciz "mount"
 cmd_df: .asciz "df"
 cmd_pwd: .asciz "pwd"
 cat_prefix: .asciz "cat "
+write_prefix: .asciz "write "
+del_prefix: .asciz "del "
+ren_prefix: .asciz "ren "
 stat_prefix: .asciz "stat "
 ls_prefix: .asciz "ls "
 colon_text: .asciz ": "
@@ -895,6 +953,9 @@ pwd_text: .asciz "pwd: /\r\n"
 bad_name_text: .asciz ": invalid 8.3 name\r\n"
 ls_usage_text: .asciz "ls: no arguments; root directory only.\r\n"
 cat_usage_text: .asciz "cat: usage: cat <8.3 name>\r\n"
+write_usage_text: .asciz "write: usage: write <8.3 name> <text>\r\n"
+del_usage_text: .asciz "del: usage: del <8.3 name>\r\n"
+ren_usage_text: .asciz "ren: usage: ren <old> <new>\r\n"
 stat_usage_text: .asciz "stat: usage: stat <8.3 name>\r\n"
 ls_limit_text: .asciz "ls: too many entries\r\n"
 msg_no_media: .asciz "no USB media\r\n"
@@ -906,4 +967,123 @@ msg_bad_request: .asciz "invalid 8.3 name\r\n"
 msg_unsupported: .asciz "not supported\r\n"
 msg_budget: .asciz "directory too large to scan; try again\r\n"
 msg_is_dir: .asciz "is a directory; use ls\r\n"
+msg_exists: .asciz "already exists\r\n"
+msg_full: .asciz "no space left\r\n"
 msg_unknown_status: .asciz "storage error\r\n"
+
+; ---- Write commands (storage ABI v1, write-enabled builds only) --------
+; The service answers "not supported" when the firmware cannot write, so
+; these cost nothing but a message on the read-only candidate.
+
+; Set RW0 to req_blk+n, where n is A.
+req_at:
+    clc
+    adc #<req_blk
+    sta rw0_addr
+    lda #>req_blk
+    adc #0
+    sta rw0_addr+1
+    lda #1
+    sta rw0_step
+    rts
+
+; write NAME text: create a file whose contents are the rest of the line.
+write_command:
+    jsr stor_name
+    bcs write_named
+    jmp bad_name
+write_named:
+ws_skip:                  ; the separator spaces are not file data
+    cpy line_len
+    beq ws_done
+    lda line,y
+    cmp #$20
+    bne ws_done
+    iny
+    bra ws_skip
+ws_done:
+    tya
+    sta wtmp              ; first data character
+    lda line_len
+    sec
+    sbc wtmp
+    sta wtmp2             ; length, 0 for an empty file
+    lda #13
+    jsr req_at
+    lda wtmp2
+    sta rw0_data
+    lda #0
+    sta rw0_data
+    ldy wtmp
+write_copy:
+    cpy line_len
+    beq write_send
+    lda line,y
+    sta rw0_data
+    iny
+    bra write_copy
+write_send:
+    lda #svc_write
+    jsr stor_cmd
+    cmp #stor_ok
+    bne write_failed
+    jsr stor_payload
+    jmp prompt
+write_failed:
+    jsr stor_report
+    jmp prompt
+
+del_command:
+    jsr stor_name
+    bcs del_named
+    jmp bad_name
+del_named:
+    lda #svc_delete
+    jsr stor_cmd
+    cmp #stor_ok
+    bne del_failed
+    jsr stor_payload
+    jmp prompt
+del_failed:
+    jsr stor_report
+    jmp prompt
+
+; ren OLD NEW: the second name goes at req_blk+16.
+ren_command:
+    jsr stor_name
+    bcs ren_first
+    jmp bad_name
+ren_first:
+    sty wtmp
+    lda #16
+    jsr req_at
+    ldy wtmp
+    ldx #0
+ren_copy:
+    cpy line_len
+    beq ren_end
+    lda line,y
+    iny
+    cmp #$20
+    beq ren_copy          ; skip separators between the names
+    cpx #12
+    bcs ren_bad
+    sta rw0_data
+    inx
+    bra ren_copy
+ren_end:
+    cpx #0
+    beq ren_bad
+    lda #0
+    sta rw0_data
+    lda #svc_rename
+    jsr stor_cmd
+    cmp #stor_ok
+    bne ren_failed
+    jsr stor_payload
+    jmp prompt
+ren_failed:
+    jsr stor_report
+    jmp prompt
+ren_bad:
+    jmp bad_name

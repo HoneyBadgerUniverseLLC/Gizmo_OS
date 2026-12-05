@@ -109,7 +109,38 @@ and directories, and `cat` of a real file, with a missing name reported as
 reported stall. Removal/reinsertion was not separately reported for that
 build, and hub variants, other media and sustained operation are untested.
 
-## Write layer (host-tested, not wired to the device)
+## Write path (experimental build, never flashed)
+
+Writes exist end to end in a separate build and in no other:
+
+| Piece | State |
+| --- | --- |
+| MSC `tuh_msc_write10`, single bounded sector | Host-tested with direction, generation, residue, timeout and removal cases |
+| Service `WRITE`/`DELETE`/`RENAME` commands | Host-tested over a real FAT16 volume, including injected write failures |
+| Shell `write NAME text`, `del NAME`, `ren OLD NEW` | Exercised in the 65C02 model against a writable volume |
+| Physical media write | **Never performed** |
+
+Build it with `GIZMO_STORAGE_WRITE=ON` (`firmware/build.sh` does this
+automatically as `build/firmware-rp2350-ria-storage-write/`). In every other
+build the commands answer `not supported` and the media callback is absent,
+so the read-only candidate physically cannot write.
+
+**Do not flash the write build** without owner approval and a throwaway
+drive. It is the first image that can modify media.
+
+### Write commands
+
+| Opcode | Command | Request |
+| --- | --- | --- |
+| `$06` | WRITE (create) | name at +0, u16 length at +13, data at +15 (max 200 bytes) |
+| `$07` | DELETE | name at +0 |
+| `$08` | RENAME | old name at +0, new name at +16 |
+
+Responses are short confirmations (`created NAME, N bytes`, `deleted NAME`,
+`renamed OLD to NEW`). New results: `11` target exists, `12` no free
+cluster.
+
+## Write layer design
 
 `firmware/common/fat_rw.c` adds `create`, `delete` and `rename` for regular
 files in the root directory. It is deliberately not connected to the MSC
@@ -135,7 +166,9 @@ Policy:
   every file chain and compares lengths to the recorded sizes. It reports
   leaked clusters, which is what an interrupted operation leaves behind.
 
-`sh tests/fat_rw.sh` exercises a real FAT16 volume with two FAT copies:
+`sh tests/storage_host_write.sh` and `sh tests/storage_service_write.sh`
+cover the transport and the ABI; `sh tests/fat_rw.sh` exercises a real FAT16
+volume with two FAT copies:
 create, multi-cluster create with remount, delete, rename, empty files,
 duplicate refusal, bad names, directory refusal, the size bound, FAT-copy
 equality, and injected failures at every write of a create and a delete.
