@@ -73,9 +73,10 @@ class Ria:
                 self.xstack_ptr += 1
             return value
         if index == RIA_IRQ:
-            value = self.regs[RIA_IRQ]
-            self.regs[RIA_IRQ] = 0  # read acknowledges
-            return value
+            # The CPU reads the raw register byte. During the memory-load
+            # bootstrap this holds loop code; in normal operation the host
+            # publishes IRQ flags into it. Edge-triggered ack is host-side.
+            return self.regs[RIA_IRQ]
         return self.regs[index]
 
     def write(self, index, value):
@@ -103,8 +104,9 @@ class Ria:
                 self.xstack[self.xstack_ptr] = value
             return
         if index == RIA_IRQ:
-            # Enable mask writes acknowledge the enabled sources.
-            self.regs[RIA_IRQ] = 0
+            # Enable-mask write; the byte is stored raw so the bootstrap loop
+            # can also use this register as code.
+            self.regs[RIA_IRQ] = value
             return
         self.regs[index] = value
 

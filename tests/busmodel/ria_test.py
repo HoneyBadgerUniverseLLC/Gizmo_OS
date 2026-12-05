@@ -49,11 +49,12 @@ def test_xstack():
     assert ria.read(0x0C) == 0x41
 
 
-def test_irq_ack():
+def test_irq_raw():
     ria = Ria()
-    ria.regs[0x10] = 0x40  # SIGINT pending
+    ria.regs[0x10] = 0x40
     assert ria.read(0x10) == 0x40
-    assert ria.read(0x10) == 0  # read acknowledges
+    ria.write(0x10, 0x80)
+    assert ria.read(0x10) == 0x80
 
 
 def main():
