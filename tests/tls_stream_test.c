@@ -43,6 +43,12 @@ int main(int argc,char **argv) {
         puts("PASS no clock rejected"); return 0;
     }
     if(!tls_set_clock(clock)) return 2;
+    if(!strcmp(mode,"roots")) {
+        if(!tls_start(host,send_cb,recv_cb,NULL)) {
+            fprintf(stderr,"Bundled root setup failed: %d\n",tls_last_error()); return 2;
+        }
+        tls_reset(); puts("PASS bundled trust anchor parsing and TLS setup"); return 0;
+    }
     int fd=socket(AF_INET,SOCK_STREAM,0);
     struct sockaddr_in addr={0};
     addr.sin_family=AF_INET; addr.sin_port=htons((unsigned short)atoi(argv[2]));

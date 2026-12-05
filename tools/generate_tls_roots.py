@@ -9,7 +9,7 @@ p.add_argument("bundle",type=pathlib.Path)
 p.add_argument("header",type=pathlib.Path)
 a=p.parse_args()
 pins={
- "DigiCert Global Root CA":"4348a0e9444c78cb265e058d5e8944b4d84f9662bd26db257f8934a443c70161",
+ # Exclude the older SHA-1 self-signed DigiCert Global Root CA.
  "DigiCert Global Root G2":"cb3ccbb76031e5e0138f8dd39a23f9de47ffc35e43c1144cea27d46a5ab1cb5f",
  "GTS Root R1":"2a575471e31340bc21581cbd2cf13e158463203ece94bcf9d3cc196bf09a5472",
  "GTS Root R4":"71cca5391f9e794b04802530b363e121da8a3043bb26662fea4dca7fc951a4bd",

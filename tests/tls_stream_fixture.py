@@ -48,3 +48,11 @@ for host,root,clock,mode in [("localhost","ca",now,"ok"),("wrong.local","ca",now
         try: subprocess.run([str(exe),host,str(port),str(clock),mode],timeout=8,check=True)
         finally: th.join(9)
         if th.is_alive() or errors: raise RuntimeError(errors)
+
+# Exercise the actual production trust bundle, not just the disposable
+# SHA-256 test CA. A single unsupported root must fail the test.
+actual=work/"actual-roots"
+subprocess.run([sys.executable,"tools/generate_tls_roots.py",os.environ.get("GIZMO_CA_BUNDLE","/etc/ssl/cert.pem"),str(actual/"gizmo_tls_roots.h")],check=True)
+actual_exe=work/"actual-client"
+subprocess.run([os.environ.get("CC","cc"),"-D_POSIX_C_SOURCE=200809L",'-DMBEDTLS_CONFIG_FILE="'+str(cfg)+'"','-I'+str(src/"include"),"-Itests/mock_tls","-Ifirmware/ria","-I"+str(actual),"tests/tls_stream_test.c","firmware/ria/tls_stream.c",str(lib/"libmbedtls.a"),str(lib/"libmbedx509.a"),str(lib/"libmbedcrypto.a"),"-o",str(actual_exe)],check=True)
+subprocess.run([str(actual_exe),"example.com","0",str(now),"roots"],check=True)
