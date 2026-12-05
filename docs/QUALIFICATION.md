@@ -1,5 +1,11 @@
 # Qualification checklist
 
+## Native standalone firmware
+
+Physical qualification has advanced beyond the historical reference-userland results below. See [PROGRESS.md](../PROGRESS.md) for exact commits and evidence: full SRAM readback, native shell, independent VGA, paired console, and owner-confirmed keyboard input. Detailed cold-boot, keyboard reconnect, sustained standalone operation, storage and production bus timing remain open. Run `sh tests/native_host.sh` for portable native component regressions and `sh tests/busmodel.sh` with LLVM-MOS installed for native kernel model tests.
+
+## Historical reference-userland qualification
+
 Phase 09 evidence for Gizmo OS 0.1.0-dev. Each item is marked with its
 actual result; unresolved items are listed explicitly. No physical
 execution, release or publication has been performed.

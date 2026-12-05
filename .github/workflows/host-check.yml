@@ -8,6 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tests/smoke.sh
+      - run: sh tests/native_host.sh
       - run: python3 tests/hw_test.py
       - run: python3 tests/link_test.py
       - run: python3 tools/gizmo_size.py --help >/dev/null
