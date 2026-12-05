@@ -1056,3 +1056,15 @@ FAT32 fragmented subdirectory tests, shell path tests, previous app
 regressions and media-reset tests pass. Root-only mutation remains
 experimental; Y is not authorized for experimental firmware writes.
 No flash performed.
+
+## Physical qualification and BASIC startup optimization
+
+Owner manually installed read-only RIA storage v1.3, verified with
+picotool against SHA256 1716c49a28e5fbac4a9a02f054cefb2bbb1babf936a2f0b056ec918e24a47866.
+Owner reported EhBASIC started from Y and executed a BASIC command.
+The original interpreter was slow to start. Fixed-arena initialization
+replaces its redundant RAM scan after verified kernel boot. Model
+cycles reduced from 1734942 to 15843; 44031 bytes free and BASIC
+regressions unchanged. Full scan remains available with EHBASIC_FULL_SCAN=1.
+Original image preserved locally; optimized image not installed on Y.
+No bus timing change.

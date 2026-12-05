@@ -30,7 +30,11 @@ stack. PEEK/POKE and machine-code access are inherently unprotected.
 
 Cold start reports 44031 bytes free. The upstream FRE(0) result is a
 signed 16-bit value, so large positive free-space counts can print as
-negative. The current build occupies 10365 bytes.
+negative. The optimized build occupies 10376 bytes. The default startup uses the
+fixed memory ceiling because the native RIA boot verifies all CPU SRAM.
+Set EHBASIC_FULL_SCAN=1 for the original diagnostic scan. The instruction
+model measured 1,734,942 cycles before and 15,843 after, from entry
+to Ready; USB loading time is excluded. Physical timing remains untested.
 
 Build locally: `sh ports/ehbasic/build.sh`. Set EHBASIC_SRC and CC65_BIN
 to override the default local source and tools directories.

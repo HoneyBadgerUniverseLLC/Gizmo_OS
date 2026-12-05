@@ -1,5 +1,6 @@
 """Optional full instruction-model test of the separate EhBASIC port."""
 from pathlib import Path
+import os
 from py65.devices.mpu65c02 import MPU
 from machine import Machine
 from storage_model import StorageModel, make_volume
@@ -15,7 +16,7 @@ class Bus:
     def __setitem__(self, address, value):
         self.machine.write(address, value)
 
-image = (ROOT / "build/ehbasic/EHBASIC.BIN").read_bytes()
+image = Path(os.environ.get("EHBASIC_IMAGE", str(ROOT / "build/ehbasic/EHBASIC.BIN"))).read_bytes()
 storage = StorageModel(make_volume(app=image))
 m = Machine()
 m.load_image(kernel_image())
@@ -33,7 +34,10 @@ try:
     until(lambda: m.ria.tx.endswith(PROMPT))
     sp = cpu.sp
     m.ria.feed_rx(b"run APP.BIN\r")
+    until(lambda: cpu.pc == 0x2000)
+    cold_start_cycles = cpu.processorCycles
     until(lambda: b"Ready\r\n" in m.ria.tx and cpu.pc == 0x2019)
+    print("Cold-start CPU cycles:", cpu.processorCycles - cold_start_cycles)
     assert b"44031 Bytes free" in m.ria.tx
     print("COLD:", repr(bytes(m.ria.tx[-400:])))
     for cmd, result in (
