@@ -27,6 +27,12 @@
 #define RIA_IRQ_VSYNC 0x80
 #define RIA_IRQ_SIGINT 0x40
 
+/* Storage service control register ($FFE3). The bus callback only records
+ * the command and marks the service busy; the RIA main loop executes it. */
+#define RIA_SVC_CTL 0x03
+#define RIA_SVC_BUSY 0x80
+#define RIA_SVC_RESULT 0x3F
+
 typedef struct {
     uint8_t regs[RIA_REG_COUNT];
     uint8_t *xram;
@@ -56,6 +62,11 @@ typedef struct {
     /* IRQ state. */
     uint8_t irq_enabled;
     uint8_t irq_pending;
+
+    /* Storage service mailbox. svc_pending is cleared by the host loop. */
+    bool svc_pending;
+    uint8_t svc_command;
+    uint8_t svc_status;
 } ria_core_t;
 
 /* Console byte sinks/sources the host layer supplies (USB CDC on hardware). */

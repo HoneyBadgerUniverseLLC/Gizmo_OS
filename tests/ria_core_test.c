@@ -198,6 +198,39 @@ static void test_serve_effect_split(void)
     printf("PASS test_serve_effect_split\n");
 }
 
+static void test_storage_mailbox(void)
+{
+    ria_core_t core;
+    ria_core_init(&core, xram);
+
+    /* Idle: not busy, result zero. */
+    assert(ria_core_reg_read(&core, RIA_SVC_CTL) == 0);
+
+    /* A command write queues the command and reports busy immediately, so
+     * the CPU can never observe a stale completion from the previous one. */
+    ria_core_reg_write(&core, RIA_SVC_CTL, 0x04);
+    assert(core.svc_pending && core.svc_command == 0x04);
+    assert(ria_core_reg_read(&core, RIA_SVC_CTL) == RIA_SVC_BUSY);
+
+    /* A second write while busy is ignored. */
+    ria_core_reg_write(&core, RIA_SVC_CTL, 0x02);
+    assert(core.svc_command == 0x04);
+
+    /* The host loop completes the command and publishes the result. */
+    core.svc_status = 3;
+    core.svc_pending = false;
+    assert(ria_core_reg_read(&core, RIA_SVC_CTL) == 3);
+
+    /* The busy/result split also survives the serve/effect path the PIO
+     * layer uses. */
+    ria_core_reg_write(&core, RIA_SVC_CTL, 0x01);
+    assert(ria_core_reg_serve(&core, RIA_SVC_CTL) == RIA_SVC_BUSY);
+    ria_core_reg_effect(&core, RIA_SVC_CTL);
+    assert(core.svc_pending);
+
+    printf("PASS test_storage_mailbox\n");
+}
+
 int main(void)
 {
     test_initial_safe_state();
@@ -206,6 +239,7 @@ int main(void)
     test_memory_load_and_release();
     test_verify_rejects_mismatch();
     test_serve_effect_split();
+    test_storage_mailbox();
     puts("RIA core tests passed");
     return 0;
 }

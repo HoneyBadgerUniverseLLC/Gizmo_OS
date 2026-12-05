@@ -1,0 +1,382 @@
+/* GizmoOS read-only storage service implementation. See storage_service.h. */
+#include "storage_service.h"
+
+#include <string.h>
+
+typedef struct {
+    size_t len;
+    size_t cap;
+} writer_t;
+
+static uint16_t req16(const storage_service_t *svc, unsigned offset)
+{
+    const uint8_t *p = svc->xram + STORAGE_REQ_ADDR + offset;
+    return (uint16_t)(p[0] | (uint16_t)p[1] << 8);
+}
+
+static uint32_t req32(const storage_service_t *svc, unsigned offset)
+{
+    const uint8_t *p = svc->xram + STORAGE_REQ_ADDR + offset;
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
+           (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static void wput(storage_service_t *svc, writer_t *w, uint8_t byte)
+{
+    if (w->len < w->cap)
+        svc->xram[STORAGE_RESP_ADDR + 1 + w->len++] = byte;
+}
+
+static void wstr(storage_service_t *svc, writer_t *w, const char *text)
+{
+    while (*text)
+        wput(svc, w, (uint8_t)*text++);
+}
+
+static void wdec(storage_service_t *svc, writer_t *w, uint32_t value)
+{
+    char digits[10];
+    unsigned n = 0;
+    if (!value)
+        digits[n++] = '0';
+    while (value)
+    {
+        digits[n++] = (char)('0' + value % 10u);
+        value /= 10u;
+    }
+    while (n)
+        wput(svc, w, (uint8_t)digits[--n]);
+}
+
+static uint8_t hex_digit(uint8_t value)
+{
+    value &= 0x0F;
+    return value < 10 ? (uint8_t)('0' + value) : (uint8_t)('A' + value - 10);
+}
+
+static void whex2(storage_service_t *svc, writer_t *w, uint8_t value)
+{
+    wput(svc, w, hex_digit(value >> 4));
+    wput(svc, w, hex_digit(value));
+}
+
+static uint8_t map_result(fat_ro_result_t result)
+{
+    switch (result)
+    {
+    case FAT_RO_OK: return STORAGE_OK;
+    case FAT_RO_END: return STORAGE_END;
+    case FAT_RO_IO: return STORAGE_IO;
+    case FAT_RO_FORMAT: return STORAGE_NO_VOLUME;
+    case FAT_RO_RANGE: return STORAGE_RANGE;
+    case FAT_RO_NOT_FOUND: return STORAGE_NOT_FOUND;
+    default: return STORAGE_UNSUPPORTED;
+    }
+}
+
+/* FAT callbacks run with the service as context so the media generation and
+ * the per-command read budget are both enforced here. */
+static bool sector_read(void *ctx, uint32_t lba, uint8_t *out)
+{
+    storage_service_t *svc = ctx;
+    if (!svc->media.read || !svc->reads_left)
+        return false;
+    svc->reads_left--;
+    return svc->media.read(svc->media.ctx, svc->mounted_generation, lba, out);
+}
+
+static uint32_t media_sectors(const storage_service_t *svc)
+{
+    return svc->media.sectors ? svc->media.sectors(svc->media.ctx) : 0;
+}
+
+static uint32_t media_generation(const storage_service_t *svc)
+{
+    return svc->media.generation ? svc->media.generation(svc->media.ctx) : 0;
+}
+
+void storage_service_init(storage_service_t *svc, uint8_t *xram,
+                          const storage_media_t *media)
+{
+    memset(svc, 0, sizeof *svc);
+    svc->xram = xram;
+    if (media)
+        svc->media = *media;
+}
+
+/* Mount or revalidate the volume. A changed medium generation forces a new
+ * mount; an unchanged one keeps the existing volume. */
+static void refresh_mount(storage_service_t *svc)
+{
+    uint32_t sectors = media_sectors(svc);
+    uint32_t generation = media_generation(svc);
+    if (!sectors || !svc->media.read)
+    {
+        svc->mounted = false;
+        svc->mount_result = FAT_RO_IO;
+        svc->mounted_generation = generation;
+        return;
+    }
+    if (svc->mounted && svc->mounted_generation == generation)
+        return;
+    svc->mounted_generation = generation;
+    svc->reads_left = STORAGE_MAX_SECTOR_READS;
+    fat_ro_result_t result = fat_ro_mount(&svc->fs, sector_read, svc, sectors);
+    svc->mount_result = result;
+    svc->mounted = result == FAT_RO_OK;
+}
+
+static uint8_t require_volume(storage_service_t *svc)
+{
+    refresh_mount(svc);
+    if (!media_sectors(svc))
+        return STORAGE_NO_MEDIA;
+    if (!svc->mounted)
+        return svc->mount_result == FAT_RO_UNSUPPORTED
+            ? STORAGE_UNSUPPORTED : STORAGE_NO_VOLUME;
+    return STORAGE_OK;
+}
+
+static bool valid_name(const storage_service_t *svc, char *out)
+{
+    const uint8_t *p = svc->xram + STORAGE_REQ_ADDR;
+    unsigned n = 0, dots = 0, base = 0, ext = 0;
+    for (; n < STORAGE_NAME_MAX; ++n)
+    {
+        uint8_t c = p[n];
+        if (!c)
+            break;
+        if (c < 0x21 || c > 0x7E)
+            return false;
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?')
+            return false;
+        if (c == '.')
+        {
+            if (++dots > 1)
+                return false;
+        }
+        else if (dots)
+            ++ext;
+        else
+            ++base;
+        out[n] = (char)c;
+    }
+    if (!n || n == STORAGE_NAME_MAX)
+        return false;
+    if (out[0] == '.' || out[n - 1] == '.')
+        return false;
+    if (base > 8 || ext > 3)
+        return false;
+    out[n] = 0;
+    return true;
+}
+
+static uint8_t mount_text(storage_service_t *svc, writer_t *w)
+{
+    wstr(svc, w, "GizmoOS storage v1.0: ");
+    uint32_t sectors = media_sectors(svc);
+    if (!sectors)
+    {
+        wstr(svc, w, "no USB media\r\n");
+        return STORAGE_NO_MEDIA;
+    }
+    wdec(svc, w, sectors);
+    wstr(svc, w, " sectors, ");
+    if (svc->mounted)
+    {
+        wstr(svc, w, svc->fs.bits == 16 ? "FAT16" : "FAT32");
+        wstr(svc, w, ", mounted read-only\r\n");
+        return STORAGE_OK;
+    }
+    wstr(svc, w, "no usable FAT volume (code ");
+    wdec(svc, w, (uint32_t)svc->mount_result);
+    wstr(svc, w, ")\r\n");
+    return svc->mount_result == FAT_RO_UNSUPPORTED
+        ? STORAGE_UNSUPPORTED : STORAGE_NO_VOLUME;
+}
+
+static uint8_t cmd_info(storage_service_t *svc, writer_t *w)
+{
+    refresh_mount(svc);
+    return mount_text(svc, w);
+}
+
+static uint8_t cmd_mount(storage_service_t *svc, writer_t *w)
+{
+    svc->mounted = false;
+    refresh_mount(svc);
+    return mount_text(svc, w);
+}
+
+static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
+{
+    uint8_t status = require_volume(svc);
+    if (status != STORAGE_OK)
+        return status;
+    uint16_t index = req16(svc, 13);
+    if (index >= STORAGE_MAX_ENTRIES)
+        return STORAGE_RANGE;
+
+    fat_ro_dir_t dir;
+    fat_ro_entry_t entry;
+    fat_ro_root(&svc->fs, &dir);
+    for (uint16_t i = 0; ; ++i)
+    {
+        fat_ro_result_t result = fat_ro_next(&svc->fs, &dir, &entry);
+        if (result == FAT_RO_END)
+            return STORAGE_END;
+        if (result != FAT_RO_OK)
+            return map_result(result);
+        if (i == index)
+            break;
+    }
+
+    unsigned n = 0;
+    while (entry.name[n])
+    {
+        wput(svc, w, (uint8_t)entry.name[n]);
+        ++n;
+    }
+    while (n < 13)
+    {
+        wput(svc, w, ' ');
+        ++n;
+    }
+    if (entry.attr & 0x10)
+        wstr(svc, w, "dir");
+    else
+    {
+        wdec(svc, w, entry.size);
+        wstr(svc, w, " F");
+    }
+    wstr(svc, w, "\r\n");
+    return STORAGE_OK;
+}
+
+static uint8_t cmd_stat(storage_service_t *svc, writer_t *w)
+{
+    char name[STORAGE_NAME_MAX];
+    if (!valid_name(svc, name))
+        return STORAGE_BAD_REQUEST;
+    uint8_t status = require_volume(svc);
+    if (status != STORAGE_OK)
+        return status;
+
+    fat_ro_entry_t entry;
+    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
+    if (result != FAT_RO_OK)
+        return map_result(result);
+
+    wstr(svc, w, name);
+    wstr(svc, w, ": ");
+    if (entry.attr & 0x10)
+        wstr(svc, w, "directory, attr ");
+    else
+    {
+        wdec(svc, w, entry.size);
+        wstr(svc, w, " bytes, file, attr ");
+    }
+    whex2(svc, w, entry.attr);
+    wstr(svc, w, "\r\n");
+    return STORAGE_OK;
+}
+
+static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
+{
+    char name[STORAGE_NAME_MAX];
+    if (!valid_name(svc, name))
+        return STORAGE_BAD_REQUEST;
+    uint8_t status = require_volume(svc);
+    if (status != STORAGE_OK)
+        return status;
+
+    fat_ro_entry_t entry;
+    fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
+    if (result != FAT_RO_OK)
+        return map_result(result);
+    if (entry.attr & 0x18)
+        return STORAGE_UNSUPPORTED;
+
+    uint32_t offset = req32(svc, 13);
+    if (offset > entry.size)
+        return STORAGE_RANGE;
+    w->len = STORAGE_CAT_HEADER;
+    if (offset == entry.size)
+    {
+        uint8_t *p = svc->xram + STORAGE_RESP_ADDR + 1;
+        p[0] = p[1] = p[2] = 0;
+        return STORAGE_END;
+    }
+
+    uint8_t raw[64];
+    uint32_t consumed = 0;
+    while (w->len < w->cap)
+    {
+        size_t got = 0;
+        result = fat_ro_read(&svc->fs, &entry, offset + consumed,
+                             raw, sizeof raw, &got);
+        if (result != FAT_RO_OK)
+            return map_result(result);
+        size_t i = 0;
+        for (; i < got; ++i)
+        {
+            uint8_t c = raw[i];
+            uint8_t esc[4];
+            size_t need;
+            if ((c >= 0x20 && c < 0x7F) || c == '\n' || c == '\r' || c == '\t')
+            {
+                esc[0] = c;
+                need = 1;
+            }
+            else
+            {
+                esc[0] = '\\';
+                esc[1] = 'x';
+                esc[2] = hex_digit(c >> 4);
+                esc[3] = hex_digit(c);
+                need = 4;
+            }
+            if (w->len + need > w->cap)
+                break;
+            for (size_t k = 0; k < need; ++k)
+                wput(svc, w, esc[k]);
+        }
+        consumed += (uint32_t)i;
+        if (i < got || offset + consumed >= entry.size)
+            break;
+    }
+
+    uint8_t *header = svc->xram + STORAGE_RESP_ADDR + 1;
+    header[0] = (uint8_t)(consumed & 0xFF);
+    header[1] = (uint8_t)(consumed >> 8);
+    header[2] = (uint8_t)(w->len - STORAGE_CAT_HEADER);
+    return STORAGE_OK;
+}
+
+uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
+{
+    writer_t writer = { 0, STORAGE_PAYLOAD_MAX };
+    uint8_t status;
+    if (!svc || !svc->xram)
+        return STORAGE_IO;
+    svc->reads_left = STORAGE_MAX_SECTOR_READS;
+    switch (command & 0x7F)
+    {
+    case STORAGE_CMD_INFO: status = cmd_info(svc, &writer); break;
+    case STORAGE_CMD_MOUNT: status = cmd_mount(svc, &writer); break;
+    case STORAGE_CMD_LS: status = cmd_ls(svc, &writer); break;
+    case STORAGE_CMD_CAT: status = cmd_cat(svc, &writer); break;
+    case STORAGE_CMD_STAT: status = cmd_stat(svc, &writer); break;
+    default: status = STORAGE_BAD_REQUEST; break;
+    }
+    /* A failed command reports through the control register, not the
+     * payload, so stale text cannot be mistaken for output. CAT keeps its
+     * header-only payload for the same reason: the kernel stops on status. */
+    if (status != STORAGE_OK && command != STORAGE_CMD_INFO &&
+        command != STORAGE_CMD_MOUNT && command != STORAGE_CMD_CAT)
+        writer.len = 0;
+    if (writer.len > STORAGE_PAYLOAD_MAX)
+        writer.len = STORAGE_PAYLOAD_MAX;
+    svc->xram[STORAGE_RESP_ADDR] = (uint8_t)writer.len;
+    return status;
+}

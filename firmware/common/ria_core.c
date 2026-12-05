@@ -80,6 +80,10 @@ void ria_core_publish(ria_core_t *core, uint8_t reg)
     case 0x02: /* RX */
         core->regs[0x02] = core->rx_count ? core->rx_fifo[core->rx_head] : 0;
         return;
+    case RIA_SVC_CTL: /* storage control: busy flag and last result */
+        core->regs[RIA_SVC_CTL] = core->svc_pending
+            ? RIA_SVC_BUSY : (core->svc_status & RIA_SVC_RESULT);
+        return;
     case 0x04: /* RW0 */
         core->regs[0x04] = core->xram[rw_addr(core, 0x06)];
         return;
@@ -154,6 +158,14 @@ void ria_core_reg_write(ria_core_t *core, uint8_t reg, uint8_t value)
         return;
     case 0x02: /* RX */
         ria_core_rx_push(core, value);
+        return;
+    case RIA_SVC_CTL: /* storage command: queue once, never inside the bus */
+        if (!core->svc_pending)
+        {
+            core->svc_command = value & 0x7F;
+            core->svc_pending = true;
+            core->svc_status = RIA_SVC_BUSY;
+        }
         return;
     case 0x04: /* RW0 data */
         core->xram[rw_addr(core, 0x06)] = value;
