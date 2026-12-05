@@ -702,3 +702,21 @@ The device stayed in BOOTSEL, so no kernel has run under this build yet.
 Expected on boot: `df` reports `GizmoOS storage v1.1`, a directory `stat`
 prints `directory, attr 10`, and `cat` on a missing name prints
 `not found` rather than a read error.
+
+## Clearer directory message — December 5, 2026
+
+Physical use of `cat` on a directory name printed `not supported`. The
+refusal is deliberate: `cat` must not dump a directory's bytes. The message
+was the problem.
+
+`CAT` now returns `STORAGE_IS_DIR` (10) for a directory entry and keeps
+`STORAGE_UNSUPPORTED` (7) for a volume label, so the shell prints
+`<name>: is a directory; use ls` instead of a generic refusal. Storage
+reports v1.2; commands, block layout and the register interface are
+unchanged.
+
+Verified with `tests/storage_service.sh`, `tests/busmodel/storage.sh`
+transcript, `tests/native_host.sh`, `tests/busmodel.sh` and
+`firmware/build.sh`. Candidate
+`30ae2476626fe76faddf225c5cfa5cb50a0c371c0dd3cf1ace33f0359dd00bc0`;
+not yet flashed.

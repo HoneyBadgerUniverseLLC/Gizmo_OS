@@ -41,7 +41,7 @@
 #define STORAGE_MAX_ENTRIES 512u
 #define STORAGE_MAX_SECTOR_READS 256u
 #define STORAGE_VERSION_MAJOR 1u
-#define STORAGE_VERSION_MINOR 1u
+#define STORAGE_VERSION_MINOR 2u
 
 typedef enum {
     STORAGE_OK = 0,
@@ -53,7 +53,8 @@ typedef enum {
     STORAGE_BAD_REQUEST = 6,
     STORAGE_UNSUPPORTED = 7,
     STORAGE_END = 8,
-    STORAGE_BUDGET = 9 /* directory scan exceeded the per-command read bound */
+    STORAGE_BUDGET = 9, /* directory scan exceeded the per-command read bound */
+    STORAGE_IS_DIR = 10 /* CAT on a directory: list it instead of dumping it */
 } storage_status_t;
 
 typedef enum {

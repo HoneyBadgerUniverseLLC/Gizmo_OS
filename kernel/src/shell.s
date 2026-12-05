@@ -38,6 +38,7 @@
 .set stor_unsupported, 7
 .set stor_end, 8
 .set stor_budget, 9
+.set stor_is_dir, 10
 
 .set svc_info, 1
 .set svc_mount, 2
@@ -666,6 +667,8 @@ stor_report:
     beq sr_unsupported
     cmp #stor_budget
     beq sr_budget
+    cmp #stor_is_dir
+    beq sr_is_dir
     PRINT msg_unknown_status
     rts
 sr_no_media:
@@ -691,6 +694,9 @@ sr_unsupported:
     rts
 sr_budget:
     PRINT msg_budget
+    rts
+sr_is_dir:
+    PRINT msg_is_dir
     rts
 
 bad_name:
@@ -899,4 +905,5 @@ msg_range: .asciz "offset out of range\r\n"
 msg_bad_request: .asciz "invalid 8.3 name\r\n"
 msg_unsupported: .asciz "not supported\r\n"
 msg_budget: .asciz "directory too large to scan; try again\r\n"
+msg_is_dir: .asciz "is a directory; use ls\r\n"
 msg_unknown_status: .asciz "storage error\r\n"

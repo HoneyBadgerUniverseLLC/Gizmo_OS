@@ -66,8 +66,9 @@ name failed on the physical drive because a full `fat_ro_find` exhausted the
 per-command read budget and the directory reader re-read one sector per
 entry. Fixed with a one-sector directory cache, a 256-read bound and a
 distinct `STORAGE_BUDGET` result, which makes storage v1.1. Candidate
-`214feabf…` is written and verified on the device; boot and the transcript
-are not yet observed.
+`214feabf…` booted on hardware. `cat` on a directory printed a generic
+"not supported"; that now reports `is a directory; use ls` as storage v1.2
+(`30ae247…`), which needs a flash.
 
 **Not qualified:** the Wi-Fi link has only been compiled, with synthetic
 placeholder credentials, and that build was deleted. No association, no

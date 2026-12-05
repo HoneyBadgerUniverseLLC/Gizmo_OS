@@ -86,10 +86,10 @@ def main():
     command(b"cat CTRL.BIN\r", b"\\x01\\x1B[31mred\\x00\\x7F\n")
     command(b"cat EMPTY.TXT\r", b"")
     command(b"cat NOPE.TXT\r", b"cat NOPE.TXT: not found\r\n")
-    command(b"cat SUBDIR\r", b"cat SUBDIR: not supported\r\n")
+    command(b"cat SUBDIR\r", b"cat SUBDIR: is a directory; use ls\r\n")
     command(b"cat BADNAME.TXTX\r", b"cat BADNAME.TXTX: invalid 8.3 name\r\n")
 
-    info = b"GizmoOS storage v1.1: 5000 sectors, FAT16, mounted read-only\r\n"
+    info = b"GizmoOS storage v1.2: 5000 sectors, FAT16, mounted read-only\r\n"
     command(b"df\r", info)
     command(b"mount\r", info)
     command(b"pwd\r", b"pwd: /\r\n")
@@ -102,7 +102,7 @@ def main():
     # Removing the medium is reported, not guessed.
     storage.set_present(False)
     command(b"ls\r", b"ls: no USB media\r\n")
-    command(b"df\r", b"GizmoOS storage v1.1: no USB media\r\n")
+    command(b"df\r", b"GizmoOS storage v1.2: no USB media\r\n")
 
     # A build without the service reports honestly rather than hanging.
     machine.ria.storage = None

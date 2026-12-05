@@ -326,7 +326,9 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
     fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
     if (result != FAT_RO_OK)
         return map_result(svc, result);
-    if (entry.attr & 0x18)
+    if (entry.attr & 0x10)
+        return STORAGE_IS_DIR;
+    if (entry.attr & 0x08)
         return STORAGE_UNSUPPORTED;
 
     uint32_t offset = req32(svc, 13);
