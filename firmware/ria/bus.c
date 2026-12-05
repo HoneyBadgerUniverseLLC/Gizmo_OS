@@ -14,8 +14,8 @@
 #define WRITE_SM 2
 #define DIR_PIO pio0
 #define DIR_SM 1
-#define READ_PIO pio1
-#define READ_SM 0
+#define READ_PIO pio0
+#define READ_SM 3
 
 static volatile bool reset_held = true;
 
@@ -41,11 +41,11 @@ void ria_bus_safe_start(void)
     gpio_pull_up(CPU_IRQB_PIN);
 }
 
-void ria_bus_start_phi2(uint32_t sys_khz)
+void ria_bus_start_phi2(uint32_t sys_khz, uint16_t freq_khz)
 {
     uint16_t div_int;
     uint8_t div_frac;
-    phi2_quantize(PHI2_DEFAULT_KHZ, sys_khz, &div_int, &div_frac);
+    phi2_quantize(freq_khz, sys_khz, &div_int, &div_frac);
 
     uint offset = pio_add_program(PHI2_PIO, &phi2_program);
     pio_sm_config config = phi2_program_get_default_config(offset);
@@ -105,6 +105,8 @@ void ria_bus_dir_init(void)
     sm_config_set_out_shift(&config, true, false, 0);
     sm_config_set_out_pin_count(&config, 8);
     sm_config_set_jmp_pin(&config, CPU_PHI2_PIN);
+    for (uint pin = RIA_DATA_PIN_BASE; pin < RIA_DATA_PIN_BASE + 8; pin++)
+        pio_gpio_init(DIR_PIO, pin);
     pio_sm_init(DIR_PIO, DIR_SM, offset, &config);
     /* Y = 0: the data bus starts high impedance. */
     pio_sm_exec_wait_blocking(DIR_PIO, DIR_SM, pio_encode_set(pio_y, 0));
@@ -120,6 +122,8 @@ void ria_bus_read_serve_init(void)
     sm_config_set_out_pins(&config, RIA_DATA_PIN_BASE, 8);
     sm_config_set_out_shift(&config, true, false, 0);
     sm_config_set_out_pin_count(&config, 8);
+    for (uint pin = RIA_DATA_PIN_BASE; pin < RIA_DATA_PIN_BASE + 8; pin++)
+        pio_gpio_init(READ_PIO, pin);
     pio_sm_init(READ_PIO, READ_SM, offset, &config);
     pio_sm_set_enabled(READ_PIO, READ_SM, true);
 }
