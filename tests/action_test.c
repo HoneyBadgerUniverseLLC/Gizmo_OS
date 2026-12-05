@@ -49,6 +49,26 @@ int main(void)
     assert(action_load_read(&a, 0x16, loop, byte_off, addr_off) == ACTION_NO_CHANGE);
     assert(action_load_read(&a, 0x15, loop, byte_off, addr_off) == ACTION_COMPLETE);
 
+    uint8_t verify_loop[ACTION_VERIFY_LEN];
+    action_verify_t v;
+    action_verify_init(&v, image, sizeof image, 0x02FE, verify_loop);
+    assert(verify_loop[0] == 0xAD && verify_loop[3] == 0x8D);
+    assert(verify_loop[4] == 0xE3 && verify_loop[5] == 0xFF);
+    assert(verify_loop[6] == 0x80 && verify_loop[7] == 0xF8);
+    for (size_t i = 0; i < sizeof image; i++)
+    {
+        uint16_t addr = (uint16_t)(0x02FE + i);
+        assert(verify_loop[1] == (addr & 0xFF) && verify_loop[2] == (addr >> 8));
+        assert(action_verify_byte(&v, image[i], verify_loop) ==
+               (i + 1 == sizeof image ? VERIFY_COMPLETE : VERIFY_NEXT));
+    }
+    assert(v.pos == sizeof image && !v.failed);
+    assert(action_verify_byte(&v, 0, verify_loop) == VERIFY_MISMATCH);
+    action_verify_init(&v, image, sizeof image, 0x0200, verify_loop);
+    assert(action_verify_byte(&v, image[0] ^ 0x80, verify_loop) == VERIFY_MISMATCH);
+    assert(v.pos == 0 && v.failed);
+    assert(action_verify_byte(&v, image[0], verify_loop) == VERIFY_MISMATCH);
+
     puts("Action load state machine tests passed");
     return 0;
 }

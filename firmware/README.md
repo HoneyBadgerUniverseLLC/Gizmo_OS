@@ -23,12 +23,16 @@ for the pin map, timing and reset notes.
 
 ## Scope
 
-The bench bring-up has been replaced by the real RIA boot path: safe startup
-(outputs high impedance, RESB held low), slow PHI2, the `$FFF0` memory-load
-bootstrap loop, a swap to the kernel entry and console serving over USB.
-The VGA remains a bench diagnostic until the scanvideo renderer lands.
+The experimental RIA uses a software-paced diagnostic PHI2 clock. It
+serves one read or write before starting the next cycle; the PIO bus
+implementation is retained for future high-speed work but not enabled by
+this candidate. The boot loader runs the native copy loop, then a second
+CPU loop reads the entire SRAM image into a verification mailbox. A
+mismatch or timeout holds the CPU in reset. Only successful verification
+allows the kernel vectors and final reset release.
 
-The hardware-independent halves are host-tested with `sh tests/*.sh`; the
-PIO/DMA bus layer calls into them on the real board. The boot sequence and
-the bootstrap-loop patch protocol are validated in
-[tests/busmodel/action_boot_test.py](../tests/busmodel/action_boot_test.py).
+The native C loader and readback state machines pass the instruction-level
+65C02 model (`sh tests/busmodel.sh`), including corruption rejection at
+three locations. These tests do not establish physical bus timing, GPIO
+ownership or VGA output. Use a logic analyzer and recovery-capable bench
+setup before hardware qualification. VGA is still a diagnostic target.

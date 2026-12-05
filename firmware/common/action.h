@@ -41,4 +41,23 @@ action_event_t action_load_read(action_load_t *a, uint8_t reg,
                                 uint8_t loop[7], uint8_t byte_off,
                                 uint8_t addr_off);
 
+/* Readback loop: LDA $addr; STA $FFE3; BRA $FFF0. The mailbox
+ * is reserved for boot verification and is not exposed to the kernel. */
+#define ACTION_VERIFY_LEN 8
+#define ACTION_VERIFY_MAILBOX 0x03
+
+typedef struct {
+    const uint8_t *image;
+    size_t len;
+    size_t pos;
+    uint16_t base;
+    bool failed;
+} action_verify_t;
+
+typedef enum { VERIFY_NEXT, VERIFY_COMPLETE, VERIFY_MISMATCH } action_verify_result_t;
+void action_verify_init(action_verify_t *v, const uint8_t *image, size_t len,
+                        uint16_t base, uint8_t loop[ACTION_VERIFY_LEN]);
+action_verify_result_t action_verify_byte(action_verify_t *v, uint8_t value,
+                                          uint8_t loop[ACTION_VERIFY_LEN]);
+
 #endif /* GIZMO_ACTION_H */

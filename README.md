@@ -6,7 +6,7 @@
 
 GizmoOS is an independent operating system for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/). It targets the physical W65C02 processor with its own kernel, system-call ABI, boot process and RIA/VGA firmware. It is not a port of Mellivora OS or Pico/OS.
 
-The standalone kernel boots in a host bus model and implements console system calls. The experimental RIA firmware builds for Pico 2 W; physical boot is not yet qualified. VGA firmware for Pico 2 is still a diagnostic target. The original stock-firmware shell and applications remain a development reference, not the final runtime.
+The standalone kernel boots in a host bus model and implements console system calls. The experimental RIA firmware builds for Pico 2 W; the paced bus and CPU-driven SRAM readback are implemented, with readback tested in the model. Physical boot is not yet qualified. VGA firmware for Pico 2 is still a diagnostic target. The original stock-firmware shell and applications remain a development reference, not the final runtime.
 
 ## Standalone development
 

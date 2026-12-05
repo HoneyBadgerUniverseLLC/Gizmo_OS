@@ -47,3 +47,37 @@ action_event_t action_load_read(action_load_t *a, uint8_t reg,
     a->final_store_pending = true;
     return ACTION_NO_CHANGE;
 }
+
+static void verify_address(action_verify_t *v, uint8_t loop[ACTION_VERIFY_LEN])
+{
+    uint16_t addr = (uint16_t)(v->base + v->pos);
+    loop[1] = (uint8_t)addr;
+    loop[2] = (uint8_t)(addr >> 8);
+}
+
+void action_verify_init(action_verify_t *v, const uint8_t *image, size_t len,
+                        uint16_t base, uint8_t loop[ACTION_VERIFY_LEN])
+{
+    *v = (action_verify_t){ .image = image, .len = len, .base = base };
+    loop[0] = 0xAD; /* LDA abs */
+    loop[3] = 0x8D; /* STA $FFE3 */
+    loop[4] = 0xE3;
+    loop[5] = 0xFF;
+    loop[6] = 0x80; /* BRA -8 */
+    loop[7] = 0xF8;
+    verify_address(v, loop);
+}
+
+action_verify_result_t action_verify_byte(action_verify_t *v, uint8_t value,
+                                          uint8_t loop[ACTION_VERIFY_LEN])
+{
+    if (v->failed || v->pos >= v->len || value != v->image[v->pos])
+    {
+        v->failed = true;
+        return VERIFY_MISMATCH;
+    }
+    if (++v->pos == v->len)
+        return VERIFY_COMPLETE;
+    verify_address(v, loop);
+    return VERIFY_NEXT;
+}

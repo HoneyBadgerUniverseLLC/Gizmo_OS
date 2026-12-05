@@ -44,4 +44,13 @@ void ria_bus_dir_init(void);
 void ria_bus_read_serve_init(void);
 bool ria_bus_read_poll(uint8_t (*reg_read)(void *ctx, uint8_t reg), void *ctx);
 
+/* Diagnostic paced clock: a complete bus cycle is serviced before the
+ * next rising edge. The W65C02S is static; PHI2 can remain low between
+ * cycles. Do not initialize the PIO bus machines in this mode. */
+typedef uint8_t (*ria_bus_read_cb)(void *ctx, uint8_t reg);
+typedef void (*ria_bus_write_cb)(void *ctx, uint8_t reg, uint8_t value);
+void ria_bus_paced_init(void);
+void ria_bus_paced_step(ria_bus_read_cb read_cb, ria_bus_write_cb write_cb,
+                        void *ctx);
+
 #endif /* GIZMO_RIA_BUS_H */

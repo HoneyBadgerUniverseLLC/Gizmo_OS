@@ -324,3 +324,11 @@ establish video output.
 - Fixed an out-of-bounds empty XSTACK read and added regression coverage.
 - Verified: RIA core and console, action event state machine, PIO cycle filter (3 tests), native modeled boot, full 64,768-byte modeled load and BRK ABI tests. Both RP2350 firmware targets compiled with the existing Pico SDK.
 - No hardware accessed or flashed in this increment. The firmware is experimental; poll-serving timing, data-bus direction and SRAM verification remain release gates. VGA is still a diagnostic target.
+
+## Standalone SRAM readback and paced bus — December 4, 2026
+
+- Added a second native 65C02 boot loop (`LDA abs; STA $FFE3; BRA`) with a C verifier that compares each SRAM byte, advances the address, and latches mismatches. The kernel is released only after all 64,768 bytes match; mismatch, unexpected boot write or timeout holds reset.
+- Replaced free-running PIO polling in the diagnostic candidate with software-paced SIO bus cycles. The CPU clock stays low between serviced cycles, and selected read data is driven only during the serviced read. Existing PIO sources remain available for later high-speed development. This is a diagnostic design choice, not a claim of measured timing or production performance.
+- New instruction-level test compiles and exercises the actual C copy/readback state machines using the native CPU model. Verified full image copy and readback, kernel banner and BRK echo; injected corruption at $0200, $0300 and $FEFF independently prevented kernel entry.
+- Passed action, boot, bus decode, memory-load, RIA core/console, PHI2, IPC, VGA text, PIO filter and native bus-model tests. Both RP2350 firmware targets build successfully. No hardware access or flashing in this increment.
+- Remaining gate: verify electrical timing and GPIO ownership, then qualify boot on the actual board using recovery-capable hardware setup. VGA scanout remains unimplemented.

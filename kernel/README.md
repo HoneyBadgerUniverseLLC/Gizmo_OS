@@ -48,3 +48,9 @@ The test asserts the kernel boots at `$0200`, prints
 `hello\r\n`, and that `BRK GET_VERSION` returns `X:A = 0x0100`. No stock
 firmware or emulator is involved.
 
+
+The independent RIA candidate now runs a second native loop to read SRAM
+back through a boot mailbox. `tests/busmodel/verified_boot_test.py` uses
+the firmware's C load and verification logic to test the complete modeled
+copy/readback sequence, including rejection of corrupted SRAM before the
+reset vectors are installed. This does not establish physical readback.
