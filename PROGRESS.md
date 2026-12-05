@@ -361,3 +361,7 @@ Preserved the byte-identical, physically proven RIA image outside the repository
 ## Physical native shell qualification
 
 The owner authorized the 8e8c08a shell candidate. Verified the RIA identity and candidate hash; flashed and verified the device. Observed physical load and readback of all 64,768 bytes, native kernel banner and shell prompt. Nine USB console tests passed: help, mixed-case version with CRLF, about, sysinfo, echo, backspace, Ctrl-C, unknown command and clear. Transcript preserved at `~/Gizmo-recovery/ria-8e8c08a-shell.log`; exact passing UF2 preserved locally alongside the previous kernel and stock recovery images. RIA is running the shell; VGA unchanged. Independent display, storage and full-speed bus remain unqualified.
+
+## Independent VGA candidate
+
+Added 640x480 nominal 60 Hz PIO/DMA scanout, monochrome 80x30 text rendering, ASCII glyphs, cursor and clear handling, and a transmit-only framed console link from RIA to VGA. Corrected the GPIO11 alpha-hole/PIX clock documentation. Both RP2350 firmware builds pass. Host regression checked 420,000 sync positions, blanking, raster and framed terminal behavior; IPC, text, bus and native shell regressions pass. Physical display output remains unverified. The connected RIA still runs the previously qualified shell firmware. VGA chip identity and stock recovery image must be obtained before any VGA flash; do not flash the paired RIA transmitter before the independent VGA receiver is installed.

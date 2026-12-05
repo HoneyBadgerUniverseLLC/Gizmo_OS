@@ -10,6 +10,8 @@
 #include "memload.h"
 #include "action.h"
 #include "bus.h"
+#include "ipc.h"
+#include <hardware/uart.h>
 
 #include <pico/stdlib.h>
 #include <stdio.h>
@@ -96,6 +98,12 @@ static void console_tx(void *ctx, uint8_t byte)
     if (cpu_prefix_len < sizeof cpu_prefix)
         cpu_prefix[cpu_prefix_len++] = byte;
     putchar_raw((int)byte);
+    /* Independent display link, transmit only. The CPU is between paced
+     * cycles here; UART service cannot shorten a bus phase. */
+    ipc_frame_t frame = { .version=IPC_PROTOCOL_VERSION, .type=IPC_CONSOLE, .len=1, .payload={byte} };
+    uint8_t wire[IPC_MAX_PAYLOAD+5];
+    size_t n=ipc_encode(&frame,wire,sizeof wire);
+    if(n) uart_write_blocking(uart1,wire,n);
 }
 
 static bool console_rx(void *ctx, uint8_t *byte)
@@ -213,6 +221,8 @@ int main(void)
 {
     ria_bus_safe_start(); /* Hold reset before USB setup. */
     stdio_init_all();
+    uart_init(uart1,115200);
+    gpio_set_function(4,GPIO_FUNC_UART);
     /* USB need not be present to boot; state is replayed when it connects. */
     sleep_ms(2000);
     set_stage("initializing");

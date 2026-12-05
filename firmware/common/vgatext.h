@@ -23,6 +23,8 @@ typedef struct {
     uint8_t cursor_row;
     bool cursor_visible;
     uint8_t attr;
+    uint8_t escape_state;
+    uint8_t escape_arg;
 } vgatext_t;
 
 void vgatext_init(vgatext_t *t);

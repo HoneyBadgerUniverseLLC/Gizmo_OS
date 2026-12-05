@@ -46,3 +46,15 @@ GPL-3.0-only for original Gizmo OS code pending maintainer confirmation.
 
 The cc65 toolchain files in tools/ are part of the RP6502 SDK template and
 are unused while LLVM_MOS_PLATFORM is set; they remain for template parity.
+
+## Independent VGA diagnostic renderer
+
+The ASCII bitmap table in `firmware/common/fonts/font8x8_basic.h` is
+Daniel Hepper's public-domain font8x8, pinned at
+`8e279d2d864e79128e96188a6b9526cfa3fbfef9`,
+https://github.com/dhepper/font8x8. The original author and public-domain
+notice are retained; the array declaration is changed to static const
+uint8_t. The raster, PIO and DMA implementation is GizmoOS code. The
+pinned RP6502 pixel-format and UART definitions were consulted as
+electrical references: RGB bits 0-4, 6-10, 11-15 map from GPIO6; bit 5
+(GPIO11) is the alpha hole and must not be driven.

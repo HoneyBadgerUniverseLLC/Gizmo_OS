@@ -59,7 +59,7 @@ variant. GizmoOS therefore builds and would flash the **RP2350** variants
         v
   +-----------+
   |  VGA      |
-  |  Pico 2   |---> VGA connector (RGB DAC 6..21, HSYNC 26, VSYNC 27)
+  |  Pico 2   |---> VGA connector (RGB DAC 6..21 except 11, HSYNC 26, VSYNC 27)
   |  (RP2350) |
   +-----------+
 ```
@@ -126,7 +126,7 @@ Source: `src/host/pico/vga/sys/pix.h`, `sys/vga.c`, `scanvideo/scanvideo.c`,
 | 4 | UART1 TX | out | console wire to RIA RX |
 | 5 | UART1 RX | in | wire from RIA TX; reconfigured as backchannel TX output |
 | 11 | PIX_PHI2 | in | PIX bus clock (RIA PHI2 / GPIO21) |
-| 6-21 | RGB DAC | out | 16-pin resistor-ladder video DAC |
+| 6-10, 12-21 | RGB DAC | out | 15 resistor-ladder RGB bits; GPIO11 is the alpha hole / PIX clock input |
 | 26 | HSYNC | out | VGA horizontal sync |
 | 27 | VSYNC | out | VGA vertical sync |
 | 25 | LED | out | status LED (plain Pico 2 built-in LED) |

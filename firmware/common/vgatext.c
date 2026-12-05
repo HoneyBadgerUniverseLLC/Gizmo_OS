@@ -7,6 +7,7 @@ void vgatext_init(vgatext_t *t)
 {
     memset(t, 0, sizeof *t);
     t->cursor_visible = true;
+    vgatext_clear(t);
 }
 
 void vgatext_clear(vgatext_t *t)
@@ -43,6 +44,22 @@ static void newline(vgatext_t *t)
 
 void vgatext_putchar(vgatext_t *t, uint8_t ch)
 {
+    /* Bounded subset: the native shell emits ESC[2J and ESC[H. */
+    if (ch == 27) { t->escape_state = 1; t->escape_arg = 0; return; }
+    if (t->escape_state == 1) {
+        t->escape_state = ch == '[' ? 2 : 0;
+        return;
+    }
+    if (t->escape_state == 2) {
+        if (ch >= '0' && ch <= '9') {
+            t->escape_arg = t->escape_arg < 25 ? (uint8_t)(t->escape_arg * 10 + ch - '0') : 255;
+            return;
+        }
+        if (ch == 'J' && t->escape_arg == 2) vgatext_clear(t);
+        if (ch == 'H' && t->escape_arg == 0) t->cursor_col = t->cursor_row = 0;
+        t->escape_state = 0;
+        return;
+    }
     switch (ch)
     {
     case '\r':
@@ -63,6 +80,7 @@ void vgatext_putchar(vgatext_t *t, uint8_t ch)
         t->cells[t->cursor_row][t->cursor_col].ch = ' ';
         return;
     default:
+        if (ch < 32 || ch > 126) return;
         t->cells[t->cursor_row][t->cursor_col].ch = ch;
         t->cells[t->cursor_row][t->cursor_col].attr = t->attr;
         if (t->cursor_col + 1 >= VGATEXT_COLS)

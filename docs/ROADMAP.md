@@ -14,3 +14,7 @@ GizmoOS targets a standalone RP6502 system with its own native 65C02 kernel and 
 | Recovery, installation and physical qualification | Pending |
 
 No physical boot claim is made until the native kernel banner and console round trip have been observed on the verified RP6502. The diagnostic boot gate passed on physical hardware. Independent VGA output and production bus timing remain open. Native USB shell passed nine physical console tests. Independent VGA is the next hardware milestone. Maintain a recoverable stock image and keep hardware testing separate from model tests.
+
+Independent VGA diagnostic raster and paired UART console firmware now
+build and pass host regressions. Physical scanout and UART qualification
+remain pending; preserve stock VGA recovery before replacing it.

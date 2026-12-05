@@ -1,0 +1,8 @@
+.program gizmo_vga_pixel
+.wrap_target
+    out pins, 1
+.wrap
+.program gizmo_vga_sync
+.wrap_target
+    out pins, 2
+.wrap
