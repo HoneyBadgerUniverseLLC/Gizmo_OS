@@ -127,6 +127,12 @@ drive; no physical media has been accessed.
 No step may be run without owner authorization. The firmware has no write
 path, but treat the drive as disposable anyway.
 
+The keyboard-only build is already owner-confirmed on the physical machine
+(`f99b6b9`). The new variable in this trial is mass storage enumerating
+alongside HID on the same RIA host port: MSC initialisation, hub behaviour
+and keyboard responsiveness during a read are the parts that have never
+run.
+
 1. Prepare a disposable USB drive with 512-byte logical sectors, FAT16 or
    FAT32, root-only 8.3 names: one small text file, one file large enough
    to span clusters (ideally fragmented), one empty file, and one file
