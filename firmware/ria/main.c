@@ -17,7 +17,11 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <pico/stdio.h>
+#ifdef GIZMO_KEYBOARD_HOST
+#include "keyboard_host.h"
+#else
 #include <pico/stdio_usb.h>
+#endif
 
 extern const unsigned char gizmo_kernel_image[];
 extern const size_t gizmo_kernel_image_len;
@@ -50,6 +54,9 @@ static uint32_t last_report;
 
 static void report_status(void)
 {
+#ifdef GIZMO_KEYBOARD_HOST
+    return; /* Physical USB port belongs to the host controller. */
+#else
     bool connected = stdio_usb_connected();
     if (!connected)
     {
@@ -78,6 +85,7 @@ static void report_status(void)
         last_report = now;
     }
     usb_was_connected = true;
+#endif
 }
 
 static void set_stage(const char *stage)
@@ -97,7 +105,9 @@ static void console_tx(void *ctx, uint8_t byte)
     (void)ctx;
     if (cpu_prefix_len < sizeof cpu_prefix)
         cpu_prefix[cpu_prefix_len++] = byte;
+#ifndef GIZMO_KEYBOARD_HOST
     putchar_raw((int)byte);
+#endif
     /* Independent display link, transmit only. The CPU is between paced
      * cycles here; UART service cannot shorten a bus phase. */
     ipc_frame_t frame = { .version=IPC_PROTOCOL_VERSION, .type=IPC_CONSOLE, .len=1, .payload={byte} };
@@ -109,11 +119,15 @@ static void console_tx(void *ctx, uint8_t byte)
 static bool console_rx(void *ctx, uint8_t *byte)
 {
     (void)ctx;
+#ifdef GIZMO_KEYBOARD_HOST
+    return keyboard_host_pop(byte);
+#else
     int c = getchar_timeout_us(0);
     if (c == PICO_ERROR_TIMEOUT)
         return false;
     *byte = (uint8_t)c;
     return true;
+#endif
 }
 
 /* Serve one register read from the 65C02. */
@@ -188,6 +202,12 @@ static void boot_failed(const char *reason)
 {
     hold_reset();
     boot_error = reason;
+#ifdef GIZMO_KEYBOARD_HOST
+    const char *prefix="\r\n[BOOT FAILED] ";
+    while(*prefix) console_tx(NULL,(uint8_t)*prefix++);
+    while(*reason) console_tx(NULL,(uint8_t)*reason++);
+    console_tx(NULL,'\r'); console_tx(NULL,'\n');
+#endif
     set_stage("failed");
     for (;;) { report_status(); sleep_ms(100); }
 }
@@ -220,7 +240,9 @@ static void program_loop(void)
 int main(void)
 {
     ria_bus_safe_start(); /* Hold reset before USB setup. */
+#ifndef GIZMO_KEYBOARD_HOST
     stdio_init_all();
+#endif
     uart_init(uart1,115200);
     gpio_set_function(4,GPIO_FUNC_UART);
     /* USB need not be present to boot; state is replayed when it connects. */
@@ -278,12 +300,20 @@ int main(void)
         boot_failed("unexpected write during reset");
     if (!ria_core_release_reset(&core))
         boot_failed("kernel release refused");
+#ifdef GIZMO_KEYBOARD_HOST
+    if (!keyboard_host_init()) boot_failed("USB host init failed");
+    uint32_t keyboard_poll = time_us_32();
+#endif
     ria_bus_release_reset();
     set_stage("kernel released");
 
     for (;;)
     {
         bus_step();
+#ifdef GIZMO_KEYBOARD_HOST
+        uint32_t now = time_us_32();
+        if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }
+#endif
         ria_console_task(&core, &console);
         report_status();
     }

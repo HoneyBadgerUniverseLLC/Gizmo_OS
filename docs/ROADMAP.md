@@ -24,3 +24,7 @@ hardware. Next gate: paired RIA console forwarding to the monitor, with
 USB command input.
 
 Paired independent RIA-to-VGA console output passed physical testing, with owner visual confirmation. Next: local keyboard input and standalone interaction, then storage.
+
+Separate standalone RIA USB keyboard host firmware builds and passes host
+keyboard/FIFO tests. Physical keyboard enumeration and input, cold boot
+without a Mac, and storage remain open.

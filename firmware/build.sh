@@ -20,12 +20,15 @@ python3 embed_kernel.py ../build/kernel/gizmo-kernel.bin ria/kernel_image.c
 
 build_role() {
   role=$1
+  host=${2:-OFF}
   dir="../build/firmware-rp2350-${role}"
+  if [ "$host" = ON ]; then dir="${dir}-keyboard"; fi
   mkdir -p "$dir"
   cmake -S . -B "$dir" \
     -DPICO_SDK_PATH="$SDK" \
     -DGIZMO_ROLE="$role" \
     -DGIZMO_MCU=rp2350 \
+    -DGIZMO_KEYBOARD_HOST="$host" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$TOOL/arm-none-eabi-gcc" \
     -DCMAKE_ASM_COMPILER="$TOOL/arm-none-eabi-gcc" \
@@ -37,3 +40,4 @@ build_role() {
 
 build_role ria
 build_role vga
+build_role ria ON

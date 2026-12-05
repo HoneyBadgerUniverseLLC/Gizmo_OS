@@ -62,3 +62,32 @@ not enable RIA UART TX while stock VGA may be driving the same wire.
 `sh tests/vga_raster.sh` validates the generated timing words, blanking,
 glyphs and framed console rendering on the host. Actual scanout and wire
 behavior must be checked on hardware.
+
+## Standalone keyboard candidate
+
+`sh firmware/build.sh` also builds `build/firmware-rp2350-ria-keyboard/gizmo_ria.uf2`,
+using `GIZMO_KEYBOARD_HOST=ON`. The regular RIA USB serial device build
+and VGA build remain separate. The keyboard build uses the native RP2350
+USB controller in host mode with TinyUSB; it cannot provide the Mac USB
+serial console at the same time. The independent VGA firmware is unchanged.
+The boot keyboard decoder supports US ASCII, Shift, Caps Lock (software
+state only), Enter, Backspace, Delete and Ctrl-C. Held keys produce a single
+character until released; typematic repeat, keyboard LEDs, non-boot HID
+layouts and Bluetooth are not implemented. Malformed or rollover reports
+are ignored, and the bounded queue backpressures the RIA RX FIFO. Host
+queue overflow counts dropped new characters; physical enumeration,
+USB interrupt effects on paced bus timing, and hub behavior are untested.
+
+Hardware trial: first verify exact RIA identity in BOOTSEL, and the
+known-good paired recovery UF2. Load with verification **without** `-x`
+so it stays in BOOTSEL. Disconnect the Mac USB data cable before booting
+this host image. Power the machine through its documented VGA power input
+and connect a wired USB keyboard via the usual RIA host adapter. Refer to
+https://picocomputer.github.io/pico.html for the standard hardware wiring.
+Do not connect the running RIA host port to a Mac USB host. To restore
+serial operation, power off and enter BOOTSEL before reconnecting the Mac.
+Test help, version, echo, editing, Ctrl-C, keyboard replug and cold boot.
+Boot failures should appear on the VGA monitor in the keyboard variant.
+
+`sh tests/keyboard.sh` covers report translation, held/released keys,
+modifiers, rollover, bounds and keyboard-to-RIA FIFO integration.

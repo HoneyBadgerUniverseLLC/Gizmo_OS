@@ -377,3 +377,15 @@ After the c1f3df4 VGA flash, the owner reported readable monitor text: `Gizmo VG
 ## First paired independent RIA/VGA qualification
 
 The paired c1f3df4 RIA candidate was flashed and verified on the identified RIA. All 64,768 SRAM bytes passed physical readback. Four USB shell tests passed (help, version, about and echo HB-VGA-LINK-OK). The owner confirmed the monitor showed exactly the expected native shell transcript, including HB-VGA-LINK-OK. Both independent firmware images are now preserved as a matched known-good pair outside the repository. This qualifies the native console output path to the monitor; input remains USB on the RIA, and local keyboard, storage, and production bus speed remain open.
+
+## Standalone USB keyboard candidate
+
+Added separate RIA USB-host build with TinyUSB and native boot-protocol
+keyboard input through the existing console FIFO. US ASCII mapping,
+modifier handling, cancellation, rollover, held-key suppression and
+backpressure tests pass. Existing shell, SRAM readback/corruption, paced
+bus, VGA raster and RIA core tests pass. All three firmware variants build.
+The paired physically verified UF2 images remain untouched in recovery.
+No device was flashed. A physical keyboard trial requires the normal
+RP6502 host cabling and independent power, not a Mac data connection
+while the keyboard firmware is running.
