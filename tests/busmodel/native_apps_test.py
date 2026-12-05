@@ -156,3 +156,59 @@ def test_network_ui():
     finally:
         storage.close()
 test_network_ui()
+
+def test_httpget():
+    _, image = read_package(ROOT / "build/sdk/httpget.gpk")
+    for scenario in ("success","send_failure","dns_failure","old_firmware"):
+        storage=StorageModel(make_volume(app=image))
+        class Mailbox:
+            def __init__(self):
+                self.calls=[]; self.polls=0; self.sends=0; self.reads=0
+            def execute(self,ram,cmd):
+                if cmd<0x30: return storage.execute(ram,cmd)
+                self.calls.append(cmd)
+                ram[0xf100]=0
+                if scenario=="old_firmware": return 6
+                if cmd==0x33:
+                    assert bytes(ram[0xf000:0xf00f])==bytes([11,2])+b"example.com80"
+                    return 0
+                if cmd==0x37:
+                    self.polls+=1
+                    if scenario=="dns_failure": return 19
+                    return 17 if self.polls==1 else 0
+                if cmd==0x34:
+                    request=b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"
+                    assert ram[0xf000]==len(request)
+                    assert bytes(ram[0xf001:0xf001+len(request)])==request
+                    self.sends+=1
+                    if scenario=="send_failure": return 19
+                    return 20 if self.sends==1 else 0
+                if cmd==0x35:
+                    self.reads+=1
+                    if self.reads==1: return 20
+                    if self.reads==4: return 21
+                    b=(b"HTTP/1.1 200 OK\r\n\r\nHi",b"\x1b[2J")[self.reads-2]
+                    ram[0xf100:0xf101+len(b)]=bytes([len(b)])+b
+                return 0
+        try:
+            s=Session(storage); m=Mailbox(); s.machine.ria.storage=m
+            before=len(s.machine.ria.tx); stack=s.cpu.sp
+            s.machine.ria.feed_rx(b"run APP.BIN\r")
+            assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(b"Host/IP: "))
+            s.machine.ria.feed_rx(b"example.com\r")
+            assert run_until(s.cpu,s.machine,lambda:s.machine.ria.tx.endswith(PROMPT))
+            out=bytes(s.machine.ria.tx[before:])
+            if scenario=="success":
+                assert b"HTTP/1.1 200 OK\r\n\r\nHi.[2J" in out,out
+                assert b"[Remote closed]" in out
+                assert m.calls==[0x36,0x33,0x37,0x37,0x34,0x34,0x35,0x35,0x35,0x35,0x36],m.calls
+            else:
+                assert b"Network status (hex): "+(b"06" if scenario=="old_firmware" else b"13") in out
+                assert 0x35 not in m.calls
+            assert m.calls[-1]==0x36
+            assert s.cpu.sp==stack
+            assert bytes(s.machine.ria.xram[0xf000:0xf100])==bytes(256)
+            print("PASS HTTPGET",scenario)
+        finally:
+            storage.close()
+test_httpget()

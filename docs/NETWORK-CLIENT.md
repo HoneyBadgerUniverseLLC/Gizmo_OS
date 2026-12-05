@@ -48,3 +48,25 @@ library with time, trust roots and hostname validation; for SSH, evaluate
 a maintained embedded client with verified host keys and secure entropy.
 No custom cryptography. Add NTP, bounded HTTP parser, file transfer and
 terminal handling only after transport qualification.
+
+## Physical trial and HTTPGET
+
+Owner reported successful association and DHCP (192.168.1.210), DNS and
+TCP connected, and successful local two-way test. Mac independently
+received 2/2 ICMP replies and accepted a TCP connection from that address
+on port 8765. It sent a greeting, received seven bytes (not an exact
+HELLO + CRLF match), and sent a reply. Owner reported success; the exact
+received payload and client display were not independently verified.
+Manual internet HTTP sends returned status 19; premature peer closure
+is plausible but not established. Do not claim Internet HTTP retrieval.
+
+HTTPGET.BIN uses the same firmware; join with NETCTL, exit to the shell,
+then run /NET/HTTPGET.BIN and enter a hostname. It requests the root
+page on port 80 with a complete HTTP/1.1 request, Host and Connection:
+close, in one mailbox send immediately after connect. Polls pending
+connection and receive, retries only an explicitly unqueued send,
+limits display to 64 receive chunks of at most 128 bytes each, sanitizes
+control characters, closes the stream on exit and supports Esc/Ctrl-C.
+Poll budgets (not calibrated wall-clock time) bound retries; this is a
+raw response viewer, not a parser, TLS client or browser. Host model
+tests cover exact wire request, retry, response, EOF and failures.

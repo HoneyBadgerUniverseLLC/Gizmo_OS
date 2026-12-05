@@ -1168,3 +1168,11 @@ verified each SHA256 and the unchanged EhBASIC/EHBACC/FORTH binaries.
 Created DEMOS and NET directories; no overwrites. Y safely ejected.
 NETCTL requires the separate netclient1 RIA firmware. Original PICO6502
 volume was not modified by the installation.
+
+Owner reported FROG.BIN working on physical Gizmo. Network trial:
+owner-reported Wi-Fi/DHCP, DNS/connect and local TCP test success;
+Mac observed 2/2 ping replies and accepted the Gizmo TCP connection,
+received 7 bytes (not exact expected HELLO match). Local listener closed.
+Manual HTTP send unsuccessful; built separate HTTPGET.BIN to automate
+connect/request/receive on the existing firmware. Model tests passed;
+physical HTTP not yet tested. Staged NET/HTTPGET.BIN; Y not mounted.
