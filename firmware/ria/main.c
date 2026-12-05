@@ -32,6 +32,9 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #include "keyboard_host.h"
 #endif
 #include "storage_service.h"
+#ifdef GIZMO_RIA_AUDIO
+#include "audio_hw.h"
+#endif
 #ifdef GIZMO_NET_CLIENT
 #include "net_client.h"
 #include "net_client_protocol.h"
@@ -98,6 +101,10 @@ static void storage_poll(void)
     if (!core.svc_pending)
         return;
     uint8_t command = core.svc_command;
+#ifdef GIZMO_RIA_AUDIO
+    if(command>=AUDIO_CAPS_CMD&&command<=AUDIO_STATUS_CMD) core.svc_status=audio_hw_service(xram,command);
+    else
+#endif
 #ifdef GIZMO_NET_CLIENT
 #ifdef GIZMO_NET_PERSIST
     if(command>=NC_STATUS && command<=NC_USE_SAVED) core.svc_status=net_client_service(xram,command);

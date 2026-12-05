@@ -74,3 +74,11 @@ f and y disconnects and forgets, l disconnects for this boot, j joins
 without updating the saved profile. i reports the saved status without
 printing credentials. See docs/PERSISTENCE.md. Old RIA refuses profile
 operations; ordinary network commands retain their meaning.
+
+## SOUND.BIN
+
+Optional RIA stereo audio test. Requests three simultaneous triangle-wave
+voices with finite duration, stereo pan and envelopes. Any key stops the
+notes. Requires the media1 RIA or Pico 2 audio1 candidate; older RIA refuses
+cleanly. Connect only to the board's documented audio output. Start at
+low amplifier volume. Physical audio qualification pending.

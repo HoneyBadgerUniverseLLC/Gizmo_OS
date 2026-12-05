@@ -1229,3 +1229,7 @@ Owner confirmed TesseraGrid 0.2 runs on physical Gizmo (response transcript not 
 ## Persistent Wi-Fi candidate
 
 Added opt-in Wi-Fi profile journal and native NETPREF utility. Save only after successful join, boot auto-join, temporary disconnect, reconnect and forget. Plaintext local flash requires explicit confirmation. Guarded two-sector layout, CRC, verified write and tombstone; mock flash tests covered foreign data, overlap and torn/failed writes. Native application confirmation and credential scrubbing tests passed. persist1 RP2350 build SHA256 385783466c6b8000ea8bbb53bce645210b3ac68f8643ffb33050374743f6226e. Actual cold-boot and flash programming tests pending. Original TLS4 and VGA gfx1 images preserved.
+
+## Stereo audio output candidates
+
+Added optional RP2350 RIA PWM stereo audio driver and native SOUND test. Eight-voice synth and mailbox model tests pass. Combined media1 Pico 2 W firmware compiled with TLS4 and persistent profiles; SHA256 c3e7a7dd151b2e3282599380239176eb4d618e6d91cc30fbb642401866769a94. Also built separate Pico 2 audio1 offline candidate. Actual audio, PWM filtering, latency and concurrent peripheral performance need physical testing. Staged GFXDEMO, NETPREF and SOUND together in build/multimedia-trial. No device flash or media change performed.

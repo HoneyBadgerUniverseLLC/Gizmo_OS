@@ -1,4 +1,7 @@
 #include "profile_flash.h"
+#ifdef GIZMO_RIA_AUDIO
+#include "audio_hw.h"
+#endif
 #include <hardware/flash.h>
 #include <hardware/regs/addressmap.h>
 #include <pico/flash.h>
@@ -46,6 +49,9 @@ profile_state_t profile_flash_load(net_profile_t *p){
 typedef struct {uint32_t off;const uint8_t *page;} write_t;
 static void program(void *arg){write_t *w=arg;flash_range_erase(w->off,FLASH_SECTOR_SIZE);if(w->page)flash_range_program(w->off,w->page,FLASH_PAGE_SIZE);}
 static bool write_slot(unsigned i,const uint8_t *page){
+#ifdef GIZMO_RIA_AUDIO
+    audio_hw_mute(); /* Never leave a non-neutral sample held during flash stall. */
+#endif
     write_t w={offset(i),page};
     if(flash_safe_execute(program,&w,1000)!=PICO_OK)return false;
     return page?memcmp(address(i),page,PROFILE_BYTES)==0&&erased(address(i)+PROFILE_BYTES,FLASH_SECTOR_SIZE-PROFILE_BYTES):erased(address(i),FLASH_SECTOR_SIZE);

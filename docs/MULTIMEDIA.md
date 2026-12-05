@@ -45,3 +45,22 @@ and returns on a key; tests include older VGA refusal and matched ACKs.
 Host graphics/raster tests and RP2350 firmware build passed. Physical
 qualification is pending. Keep the known-good coproc2 VGA recovery image,
 and do not reflash RIA for the VGA trial.
+
+## RIA media1 / offline audio1 candidates
+
+Eight-voice stereo synthesis is connected to PWM GPIO27 (right) and GPIO28
+(left), using the board's documented audio outputs. The two PWM slices are
+started together at approximately 32 kHz. First valid note enables the
+output, idle duty is neutral, note length is capped at ten seconds and a
+repeated sample overrun mutes the voices. Audio is not initialized at boot.
+Flash profile writes explicitly mute audio first. The PWM carrier, filtering,
+sample timing, IRQ latency and interaction with bus, USB and TLS need physical
+qualification. This is a bench candidate, not a claim of audible quality.
+
+Mailbox commands 0x50 caps, 0x51 note, 0x52 mute, 0x53 master gain, 0x54
+status. Note request: length 14, voice, waveform, frequency millihertz LE32,
+volume, pan, duration ms LE16, attack LE16, release LE16. SOUND.BIN tests
+three triangle voices and explicit mute. Synth and native mailbox model
+tests passed. General automatic audio cleanup on arbitrary app exit, PCM,
+tracker, volume persistence, mouse support and higher-performance scanout
+remain development work. media1 includes opt-in Wi-Fi profile support.
