@@ -625,3 +625,23 @@ rebuild; the storage candidate is now
 The physical device still runs the previous build (`7236acbc…`), where a
 valid `cat NAME` works but an invalid name produces a garbled message. A
 reflash is needed to carry the fix.
+
+## Fixed storage candidate flashed — December 5, 2026
+
+Owner authorization covered the corrected build. The RIA was presented in
+BOOTSEL reporting the previous `gizmo_ria_storage` image, and the fixed
+candidate was written with `picotool load -v`, confirmed by `picotool
+verify` (OK), and re-checked with a second `picotool verify` (OK).
+
+- Candidate: `1da94fe8d211fb82d6924fc830247e5b07f83e1f3a53396c0f05223757d6892e`
+- Preserved as `~/Gizmo-recovery/gizmo-ria-1da94fe8-storage-fixed.uf2`
+- Previous build still preserved as
+  `~/Gizmo-recovery/gizmo-ria-7236acbc-storage-candidate.uf2`
+
+Both images occupy the same 403-block extent, so `picotool info`'s
+`binary end` is identical between them; the post-write `verify` against the
+new file is the evidence that the device holds the fixed build, not the
+old one.
+
+The device stayed in BOOTSEL. Physical boot and the shell transcript on
+this build remain to be observed by the owner.

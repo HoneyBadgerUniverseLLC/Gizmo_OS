@@ -57,8 +57,9 @@ before the flash was preserved as
 `$0C40-$0C49` after the move to `$1000`, so they overwrote the string table
 and corrupted the invalid-name message; bare `cat`/`stat` also fell through
 to "Unknown command". Both fixed, with a build-time guard against workspace
-addresses inside kernel text. The corrected candidate is `1da94fe8…` and
-still needs a flash.
+addresses inside kernel text. The corrected candidate `1da94fe8…` is now
+flashed and verified on the device (preserved in recovery) and is awaiting
+a boot transcript.
 
 **Not qualified:** the Wi-Fi link has only been compiled, with synthetic
 placeholder credentials, and that build was deleted. No association, no
