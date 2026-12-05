@@ -48,3 +48,30 @@ Optional full instruction-model test (py65 1.2.0 in a local venv):
 
 Physical execution requires the expanded loader. Neither this port nor
 the expanded firmware has yet been hardware-qualified.
+
+## Optional VGA coprocessor demonstration
+
+Build with `EHBASIC_COPROC=1 sh ports/ehbasic/build.sh` to produce
+EHBACC.BIN (10734 bytes), separate from the unchanged EHBASIC.BIN.
+Requires the return-capable coprocessor 2 paired firmware. `USR(x)`
+requests a binary32 multiplication of x by itself from VGA core 1.
+Examples: `PRINT USR(12)` -> 144; `PRINT USR(-3.5)` -> 12.25.
+Regular BASIC operators remain local. Conversion uses the pinned FAC
+layout and rejects string operands, nonrepresentable inputs/results,
+NaN, infinity, underflow, malformed replies and mailbox errors.
+A previously uncollected job must be collected with cpget before entry.
+The worker result is matched by request id and operation. No retry.
+Scratch FC81-FC86 is outside the input and saved-context regions.
+
+Model tests run the actual 65C02 interpreter and portable C compute worker
+with a simulated mailbox and one pending poll. PRINT 3.5*3.5 used 18270
+modeled CPU cycles; PRINT USR(3.5) used 15365, including command processing
+and formatting but excluding physical transport delays. This is not an
+end-to-end speedup measurement. Individual small jobs may be slower than
+local arithmetic; bulk/vector work is the intended acceleration target.
+
+    EHBASIC_COPROC_TEST=1 EHBASIC_IMAGE="$PWD/build/ehbasic/EHBACC.BIN" build/ehbasic/venv/bin/python tests/busmodel/ehbasic_test.py
+
+Keep this separately licensed local build out of releases until the
+redistribution review is complete. Copy to Y as LANG/EHBACC.BIN only;
+leave the original EHBASIC.BIN intact. Physical test pending.

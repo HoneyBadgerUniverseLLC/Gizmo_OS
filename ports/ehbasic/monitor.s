@@ -38,7 +38,9 @@ V_OUTP:
     rts
 V_LOAD:
 V_SAVE:
+.ifndef EHBASIC_COPROC
 V_USR:
+.endif
     jmp LAB_FCER
 leave_basic:
     sei
@@ -55,5 +57,8 @@ restore_context:
     txs
     lda #0
     rts
+.ifdef EHBASIC_COPROC
+    .include "coproc_usr.inc"
+.endif
 .segment "RODATA"
     .asciiz "Derived from EhBASIC"

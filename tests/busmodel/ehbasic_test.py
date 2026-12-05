@@ -18,6 +18,10 @@ class Bus:
 
 image = Path(os.environ.get("EHBASIC_IMAGE", str(ROOT / "build/ehbasic/EHBASIC.BIN"))).read_bytes()
 storage = StorageModel(make_volume(app=image))
+accelerated = os.environ.get("EHBASIC_COPROC_TEST")=="1"
+if accelerated:
+    from coproc_model import CoprocModel
+    storage = CoprocModel(storage)
 m = Machine()
 m.load_image(kernel_image())
 m.ria.storage = storage
@@ -57,6 +61,39 @@ try:
         if result:
             assert result.lower() in out[len(cmd)+1:].lower(), (cmd, out)
         print("PASS", repr(cmd), repr(out))
+    if accelerated:
+        for cmd, result in (
+            (b'PRINT USR(12)\r', b' 144\r\n'),
+            (b'PRINT USR(-3.5)\r', b' 12.25\r\n'),
+            (b'PRINT USR(0)\r', b' 0\r\n'),
+            (b'PRINT USR(.125)\r', b' .015625\r\n'),
+            (b'PRINT 2+USR(3)*4\r', b' 38\r\n'),
+            (b'PRINT USR(USR(2))\r', b' 16\r\n'),
+            (b'PRINT USR("BAD")\r', b'Function call'),
+            (b'PRINT USR(1E20)\r', b'Function call'),
+            (b'PRINT USR(1E-30)\r', b'Function call'),
+            (b'PRINT USR(7)\r', b' 49\r\n'),
+        ):
+            start=len(m.ria.tx)
+            cycles=cpu.processorCycles
+            m.ria.feed_rx(cmd)
+            until(lambda: not m.ria.rx and cpu.pc==0x2019 and b"Ready\r\n" in m.ria.tx[start:])
+            out=bytes(m.ria.tx[start:])
+            assert result.lower() in out[len(cmd)+1:].lower(), (cmd,out)
+            print("PASS",repr(cmd),repr(out),cpu.processorCycles-cycles,"modeled cycles")
+        assert storage.completed==10,storage.completed
+        for cmd in (b'PRINT 3.5*3.5\r',b'PRINT USR(3.5)\r'):
+            start=len(m.ria.tx); cycles=cpu.processorCycles
+            m.ria.feed_rx(cmd)
+            until(lambda: not m.ria.rx and cpu.pc==0x2019 and b"Ready\r\n" in m.ria.tx[start:])
+            assert b'12.25' in m.ria.tx[start:]
+            print("BENCH",repr(cmd),cpu.processorCycles-cycles,"modeled CPU cycles; no UART time")
+        storage.fail=True
+        start=len(m.ria.tx); m.ria.feed_rx(b'PRINT USR(4)\r')
+        until(lambda: not m.ria.rx and cpu.pc==0x2019 and b"Ready\r\n" in m.ria.tx[start:])
+        assert b'Function call' in m.ria.tx[start:]
+        print("PASS timeout returns BASIC error")
+        storage.fail=False
     m.ria.feed_rx(b"\x1b")
     until(lambda: m.ria.tx.endswith(PROMPT))
     assert cpu.sp == sp

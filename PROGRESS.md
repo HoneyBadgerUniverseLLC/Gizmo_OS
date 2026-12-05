@@ -1132,3 +1132,16 @@ physical return link still unqualified. Host tests and native kernel
 regression passed, both images compiled. RIA uses PIO1 and read-only Y.
 RIA 977b553df720d548a58978a05dde16ab698654056d0bb9f3f7453ac91a4089f4.
 VGA 198499221794dea03a852f33ba582af51f74a458cfb85deae2cccd5148066b42.
+
+## EhBASIC coprocessor adapter
+
+Owner confirmed coproc2 multiplication round trip on hardware. Added
+optional USR(x) square via existing FMUL service, no firmware change.
+Separate 10734-byte EHBACC.BIN SHA256
+5823643808666c777bca681a6e81c4187210f52ec90dacb4b7e663613d70373c.
+Default interpreter rebuild remains byte-identical to previous tested
+5ae5191c2d38a9a263b821912a312fc9b758ae9cc2c651d694914997cad21ee9.
+Actual interpreter and C worker tests passed, including normal/negative/
+fractional/zero, nested expression, overflow, underflow, string rejection,
+timeout and shell restoration. Physical UART latency not modeled.
+Y not mounted; no media changes. Local only pending license review.
