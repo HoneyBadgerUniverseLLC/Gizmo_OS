@@ -8,6 +8,8 @@ _app_start:
     jsr redraw
 read:
     GIZMO_CALL GIZMO_GETCHAR
+    cmp #3
+    beq done
     cmp #27
     beq done
     cmp #8
@@ -78,4 +80,4 @@ newline:
 length: .byte 0
 buffer: .space 240,0
 header: .byte 27
-    .asciz "[2JGizmo editor | 240 bytes | Backspace, Enter, Esc exits | RAM only\r\n\r\n"
+    .asciz "[2JGizmo editor | 240 bytes | Backspace, Enter, Esc/Ctrl-C exits | RAM only\r\n\r\n"

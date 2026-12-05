@@ -991,3 +991,12 @@ now includes an interactive seven-entry application launcher. The model
 passed launch, missing file, cancellation, arithmetic and editor tests.
 Corrected absolute,Y ALU decoding in the CPU model, exposed by the stack
 interpreter. No flash performed for the new launcher.
+
+## Escape key correction — December 5, 2026
+
+Maintainer reported the editor would not exit. The USB HID translator
+omitted usage 41 (Escape), even though native programs accepted ASCII 27.
+Added the mapping and regression checks for press, hold and repeat after
+release. Added Ctrl-C as an alternate exit to all five interactive native
+applications. Keyboard and 65C02 application tests passed. Hardware
+verification remains pending; the previous loader image is recoverable.

@@ -15,8 +15,11 @@ banner_loop:
     bra banner_loop
 read:
     GIZMO_CALL GIZMO_GETCHAR
+    cmp #3
+    beq exit_key
     cmp #27
     bne not_exit
+exit_key:
     jmp done
 not_exit:
     cmp #32

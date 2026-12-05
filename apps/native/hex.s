@@ -12,6 +12,8 @@ prompt_loop:
     bra prompt_loop
 read:
     GIZMO_CALL GIZMO_GETCHAR
+    cmp #3
+    beq done
     cmp #$1b
     beq done
     cmp #'0'

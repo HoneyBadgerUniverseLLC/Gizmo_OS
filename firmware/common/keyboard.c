@@ -23,6 +23,7 @@ static uint8_t translate(uint8_t key,uint8_t modifiers,bool caps) {
     if(key>=30 && key<=39) return (uint8_t)(shift?"!@#$%^&*()"[key-30]:"1234567890"[key-30]);
     switch(key) {
     case 40: case 88:return '\r';
+    case 41:return 27; /* Escape */
     case 42:return 8;
     case 44:return ' ';
     case 45:return shift?'_':'-';

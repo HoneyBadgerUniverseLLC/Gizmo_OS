@@ -19,7 +19,7 @@ int main(void) {
     keyboard_keys_reset(&k);
     report(0,4,0);expect('a');report(0,4,0);empty();report(0,1,0);report(0,4,0);empty();
     key(2,4);expect('A');key(0x20,30);expect('!');key(0,57);empty();key(0,4);expect('A');key(2,4);expect('a');key(0,57);empty();
-    key(0,40);expect(13);key(0,42);expect(8);key(0,76);expect(127);key(0x10,6);expect(3);key(1,4);empty();key(8,4);empty();key(4,4);empty();
+    key(0,40);expect(13);key(0,41);expect(27);report(0,41,0);empty();key(0,41);expect(27);key(0,42);expect(8);key(0,76);expect(127);key(0x10,6);expect(3);key(1,4);empty();key(8,4);empty();key(4,4);empty();
     report(0,0,0);report(0,4,4);expect('a');empty();report(0,4,5);expect('b');empty();
     { uint8_t bad[8]={0,1,6,0,0,0,0,0};keyboard_report(&k,&q,bad,8);keyboard_report(&k,&q,bad,7);empty(); }
     keyboard_keys_reset(&k);report(0,4,0);expect('a');empty();
