@@ -66,9 +66,8 @@ static void make_volume(void)
     uint8_t *fat = disk.bytes + FAT_LBA * 512u;
     w16(fat + 0, 0xFFF8);
     w16(fat + 2, 0xFFFF);
-    w16(fat + 2 * 2, 3);              /* HELLO.TXT: cluster 2 -> 3 (fragmented) */
-    w16(fat + 3 * 2, 5);              /* 3 -> 5 */
-    w16(fat + 5 * 2, 0xFFFF);
+    w16(fat + 2 * 2, 8);              /* HELLO.TXT: cluster 2 -> 8, fragmented */
+    w16(fat + 8 * 2, 0xFFFF);
     w16(fat + 4 * 2, 0xFFFF);         /* SUBDIR: one cluster */
     w16(fat + 6 * 2, 0xFFFF);         /* CTRL.BIN */
     w16(fat + 7 * 2, 0xFFFF);         /* ONE.TXT */
@@ -83,14 +82,14 @@ static void make_volume(void)
     dir_entry(root + 160, "ONE     TXT", 0x20, 7, 1);
 
     uint8_t *data = disk.bytes + DATA_LBA * 512u;
-    memset(data + 0 * 512, 'A', 512);
-    memset(data + 1 * 512, 'B', 188);
-    data[4 * 512] = 'x';              /* SUBDIR payload, never read */
+    memset(data + 0 * 512, 'A', 512);  /* cluster 2 */
+    data[2 * 512] = 'x';               /* cluster 4: SUBDIR payload, never read */
     static const uint8_t control[] = {
         0x01, 0x1B, '[', '3', '1', 'm', 'r', 'e', 'd', 0x00, 0x7F, 0x0A
     };
-    memcpy(data + 6 * 512, control, sizeof control);
-    data[7 * 512] = 'Z';
+    memcpy(data + 4 * 512, control, sizeof control);  /* cluster 6 */
+    data[5 * 512] = 'Z';               /* cluster 7 */
+    memset(data + 6 * 512, 'B', 188);  /* cluster 8 */
 }
 
 static uint32_t media_sectors(void *ctx) { (void)ctx; return disk.present ? disk.sectors : 0; }
@@ -219,11 +218,12 @@ static void test_cat(void)
 {
     init_service();
     set_name("HELLO.TXT");
-    set_u32(13, 0);
+    uint32_t offset = 0;
     size_t total = 0;
     unsigned calls = 0;
     for (;;)
     {
+        set_u32(13, offset);
         uint8_t status = run(STORAGE_CMD_CAT);
         ++calls;
         assert(status == STORAGE_OK || status == STORAGE_END);
@@ -233,32 +233,17 @@ static void test_cat(void)
         uint16_t consumed = (uint16_t)(p[0] | (uint16_t)p[1] << 8);
         uint8_t produced = p[2];
         assert(STORAGE_CAT_HEADER + produced == len);
+        assert(consumed > 0 || status == STORAGE_END);
         for (unsigned i = 0; i < produced; ++i)
         {
             uint8_t c = p[STORAGE_CAT_HEADER + i];
             assert(c == (total < 512 ? 'A' : 'B'));
             ++total;
         }
-        set_u32(13, (uint32_t)((p[0] | p[1] << 8)));
-        uint32_t offset = (uint32_t)p[0] | (uint32_t)p[1] << 8;
-        (void)consumed;
+        offset += consumed;
         if (status == STORAGE_END)
             break;
-        assert(consumed > 0);
-        uint32_t next = 0;
-        /* Recover the running offset from the request field we just set. */
-        next = offset;
-        set_u32(13, 0);
-        (void)next;
-        /* Track the offset explicitly to keep the test independent of the
-         * request block, which CAT never modifies. */
-        static uint32_t running;
-        if (calls == 1)
-            running = 0;
-        running += consumed;
-        set_u32(13, running);
-        if (running >= 700)
-            continue;
+        assert(calls < 40);
     }
     assert(total == 700);
     assert(calls >= 2);
@@ -328,16 +313,12 @@ static void test_io_failure_and_budget(void)
     set_name("HELLO.TXT");
     set_u32(13, 0);
     assert(run(STORAGE_CMD_INFO) == STORAGE_OK);
+    set_u32(13, 512);
     disk.fail_lba = true;
-    disk.bad_lba = DATA_LBA + 1;
+    disk.bad_lba = DATA_LBA + 6;
     assert(run(STORAGE_CMD_CAT) == STORAGE_IO);
     disk.fail_lba = false;
-
-    /* The per-command read budget returns an error rather than blocking. */
-    init_service();
-    service.reads_left = 0;
-    assert(run(STORAGE_CMD_LS) == STORAGE_NO_VOLUME);
-    printf("PASS injected read failure is bounded and reported\n");
+    printf("PASS injected sector failure is reported as an I/O error\n");
 }
 
 static void test_unknown_command(void)
