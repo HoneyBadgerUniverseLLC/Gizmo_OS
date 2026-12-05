@@ -7,9 +7,9 @@ cmake_minimum_required(VERSION 3.21)
 #
 # One role is built per configure invocation. Board selection is per-role:
 #   GIZMO_ROLE=ria  GIZMO_MCU=rp2350 -> PICO_BOARD=pico2_w (default)
+#   GIZMO_ROLE=ria  -DPICO_BOARD=pico2 -> offline RIA
 #   GIZMO_ROLE=vga  GIZMO_MCU=rp2350 -> PICO_BOARD=pico2
-#   GIZMO_ROLE=*    GIZMO_MCU=rp2040 -> PICO_BOARD=pico
-# An explicit -DPICO_BOARD=... always wins. Build with firmware/build.sh.
+# Board selection is explicit for the separate offline build.
 
 option(GIZMO_KEYBOARD_HOST "Build standalone RIA USB-host keyboard variant" OFF)
 option(GIZMO_STORAGE_HOST "Enable experimental read-only MSC alongside keyboard" OFF)
@@ -66,7 +66,7 @@ if(GIZMO_NET_DIAG)
   endif()
 endif()
 set(GIZMO_ROLE "ria" CACHE STRING "Firmware role to build: ria or vga")
-set(GIZMO_MCU "rp2350" CACHE STRING "MCU generation (rp2350 only; the physical board is a Pico 2 W RIA + Pico 2 VGA)")
+set(GIZMO_MCU "rp2350" CACHE STRING "MCU generation (RP2350 Pico 2 / Pico 2 W)")
 set_property(CACHE GIZMO_ROLE PROPERTY STRINGS ria vga)
 set_property(CACHE GIZMO_MCU PROPERTY STRINGS rp2350)
 
@@ -87,6 +87,23 @@ if(NOT DEFINED PICO_BOARD)
   else()
     set(PICO_BOARD "pico2" CACHE STRING "Pico board" FORCE)
   endif()
+endif()
+
+# RP2040 is deliberately outside the supported hardware scope, even
+# when a caller overrides the SDK board while leaving GIZMO_MCU=rp2350.
+if(NOT PICO_BOARD STREQUAL "pico2" AND NOT PICO_BOARD STREQUAL "pico2_w")
+  message(FATAL_ERROR "GizmoOS supports RP2350 Pico 2 and Pico 2 W only; RP2040 boards are not supported")
+endif()
+if(GIZMO_ROLE STREQUAL "vga" AND NOT PICO_BOARD STREQUAL "pico2")
+  message(FATAL_ERROR "GizmoOS VGA requires PICO_BOARD=pico2")
+endif()
+if(DEFINED PICO_PLATFORM AND PICO_PLATFORM MATCHES "^rp2040")
+  message(FATAL_ERROR "RP2040 platform is not supported")
+endif()
+
+# Reject unsupported wireless combinations before importing the SDK.
+if((GIZMO_NET_DIAG OR GIZMO_NET_CLIENT OR GIZMO_NET_TLS) AND NOT PICO_BOARD STREQUAL "pico2_w")
+  message(FATAL_ERROR "Wireless features require PICO_BOARD=pico2_w; Pico 2 RIA is offline")
 endif()
 
 include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
@@ -232,6 +249,22 @@ if(GIZMO_COPROC AND GIZMO_ROLE STREQUAL "ria")
     pico_set_program_name(gizmo_ria "gizmo_ria_coproc2")
   else()
     pico_set_program_name(gizmo_ria "gizmo_ria_coproc1")
+  endif()
+endif()
+# Distinguish offline RIA images in picotool as well as by filename.
+if(GIZMO_ROLE STREQUAL "ria" AND PICO_BOARD STREQUAL "pico2")
+  if(GIZMO_COPROC_RETURN AND GIZMO_PIO_BURST AND GIZMO_PIO_PROFILE STREQUAL "1")
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2_offline")
+  elseif(GIZMO_COPROC)
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2_coproc")
+  elseif(GIZMO_STORAGE_WRITE)
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2_write")
+  elseif(GIZMO_STORAGE_HOST)
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2_storage")
+  elseif(GIZMO_KEYBOARD_HOST)
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2_keyboard")
+  else()
+    pico_set_program_name(gizmo_ria "gizmo_ria_pico2")
   endif()
 endif()
 pico_enable_stdio_uart(gizmo_${GIZMO_ROLE} 0)

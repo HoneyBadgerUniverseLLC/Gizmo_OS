@@ -8,15 +8,19 @@ GizmoOS is an independent operating system for the [Picocomputer 6502 (RP6502)](
 
 The native kernel runs on physical RP6502 hardware with verified SRAM loading, independent VGA output, USB keyboard input and read-only USB FAT32 storage. Native applications run directly on the 65C02. FAT16 support is host-tested. The original stock-firmware userland remains a development reference.
 
+## Hardware requirements
+
+GizmoOS targets RP2350 only: Pico 2 W RIA with optional networking, or Pico 2 RIA for offline operation, paired with Pico 2 VGA. Original Pico and Pico W (RP2040) are intentionally unsupported. Both RIA builds share the native kernel and application ABI. The Pico 2 W configuration has been exercised on physical hardware; the separate Pico 2 offline RIA build still needs physical qualification.
+
 ## Current hardware milestones (December 5, 2026)
 
 - Native shell, directory navigation and application loading from USB storage.
 - EhBASIC and native games, editors, utilities and SDK/package tooling. The EhBASIC port requires a separately supplied upstream source tree; see [port notes](ports/ehbasic/README.md).
 - Bounded VGA coprocessor operations with owner-confirmed multiplication result round trip; PIO1 paced bus and read-only sector cache tested on hardware.
 - Optional RIA Wi-Fi client: WPA2 association, IPv4 DHCP, DNS and outbound TCP. Local IP reachability and TCP acceptance were observed from the Mac; exact test payload did not match the expected text. The owner subsequently confirmed successful HTTPGET internet retrieval on the physical machine.
-- Eight extended native applications, including NETCTL and HTTPGET. All pass host-model tests; FROG and HTTPGET have owner-confirmed hardware tests.
+- Native TesseraGrid and HTTPSGET have owner-confirmed physical tests, alongside FROG and HTTPGET. The TLS 1.2 client uses a limited fingerprint-pinned trust store and required certificate verification.
 
-These are development milestones, not a general hardware certification or stable release. HTTPS, SSH, richer graphics, sound, writable storage and persistent network configuration remain work in progress. Networking is optional and off until a local join. See [network client](docs/NETWORK-CLIENT.md), [native applications](apps/native/README.md), [legacy port inventory](docs/LEGACY-PORTS.md) and [progress](PROGRESS.md).
+These are development milestones, not a general hardware certification or stable release. Broader HTTPS compatibility, SSH, richer graphics, sound, writable storage and persistent network configuration remain work in progress. Networking is optional and off until a local join. See [network client](docs/NETWORK-CLIENT.md), [native applications](apps/native/README.md), [legacy port inventory](docs/LEGACY-PORTS.md) and [progress](PROGRESS.md).
 
 ## Standalone development
 
@@ -25,6 +29,7 @@ These are development milestones, not a general hardware certification or stable
     sh tests/action.sh
     python3 tests/pio_cycle_test.py
     sh firmware/build.sh
+    sh firmware/build-ria-pico2.sh   # offline Pico 2 RIA
 
 The firmware build produces experimental UF2 images. It does not flash hardware. Do not deploy until the board identity, recovery image and specific candidate are approved. See [hardware reference](docs/HARDWARE.md), [firmware](firmware/README.md) and [kernel ABI](kernel/README.md).
 

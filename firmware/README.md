@@ -15,6 +15,15 @@ firmware/build.sh   # RIA -> pico2_w, VGA -> pico2
 
 Outputs land in `build/firmware-rp2350-<role>/gizmo_<role>.uf2`.
 
+## RP2350 RIA editions
+
+- Pico 2 W: optional Wi-Fi and certificate-verified TLS, with the existing TLS4 candidate.
+- Pico 2: same native kernel, PIO1 paced bus, keyboard, read-only FAT storage and paired VGA coprocessor protocol, without wireless libraries.
+- VGA: Pico 2, unchanged.
+- Pico and Pico W (RP2040): deliberately unsupported; configuration is rejected.
+
+Build the offline RIA with `sh firmware/build-ria-pico2.sh`. The distinct output is `build/firmware-rp2350-ria-pico2-offline/gizmo_ria_pico2_offline.uf2`. Picotool reports board `pico2` and program `gizmo_ria_pico2_offline`. Offline network commands are unsupported. Use the existing matched coproc2 VGA and verify the actual RIA board and manifold wiring first. This new variant is build/model tested, not yet physically qualified. No changes to the working Pico 2 W firmware are needed.
+
 ## Board identity before flashing
 
 Never flash an image to an unverified board. Confirm the USB identity with

@@ -1209,3 +1209,7 @@ Owner confirmed native TesseraGrid runs on physical Gizmo; primitive 8x8 Life im
 ## Physical HTTPS milestone
 
 Owner reported successful HTTPSGET on physical GizmoOS with TLS4 after flashing the candidate and joining Wi-Fi, using example.com and owner-supplied UTC epoch 1796507453. Host TLS4 tests previously verified the same hostname and chain and encrypted HTTP; physical response transcript not independently captured. TLS4 candidate preserved in recovery with byte-identical SHA256 0743ea45e11f66c3f3fbbc4d4e09f9e3323fd0e7828801fc73c25e3601aae7ee. Limited CA store, TLS 1.2 only; broader hardware qualification pending.
+
+## RP2350-only hardware scope and offline RIA
+
+Owner requested a separate RIA build for Pico 2 (non-W), and explicitly excluded original Pico/Pico W (RP2040) machines. Added board guards and firmware/build-ria-pico2.sh. Offline RIA uses the same native kernel, USB keyboard, read-only FAT, PIO1 and coproc2 protocol, without network/TLS libraries. Picotool confirms pico2/RP2350 and gizmo_ria_pico2_offline; UF2 SHA256 5d57f752c25685edc3dc835731aa1691036a6b470cd2d1272e32ca2660605c24. Negative configure tests rejected pico, pico_w and Pico 2 wireless; symbol audit found no wireless/TLS implementation; native bus-model and TesseraGrid tests passed. Physical non-W qualification pending. Existing TLS4 firmware and recovery image unchanged.

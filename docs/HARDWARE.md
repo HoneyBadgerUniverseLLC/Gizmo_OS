@@ -30,7 +30,7 @@ The RIA/VGA MCU models are now confirmed by the stock console monitor's
 the official v0.32 build configuration, which accepts only `pico2_w`/`pico2`
 for the RIA and `pico2` for the VGA. The `W` suffix marks the Wi-Fi RIA
 variant. GizmoOS therefore builds and would flash the **RP2350** variants
-(`pico2_w` RIA, `pico2` VGA).
+(`pico2_w` or `pico2` RIA, `pico2` VGA).
 
 ## System topology
 
@@ -204,12 +204,12 @@ Reference reset sequence (to be re-implemented independently):
 
 ## Build variants
 
-The physical board is RP2350 only (confirmed 2026-12-04), so GizmoOS builds
-one variant per role:
+GizmoOS supports only RP2350 boards. The original Pico and Pico W (RP2040) are intentionally excluded. The physical development board uses Pico 2 W RIA and Pico 2 VGA; a separate offline Pico 2 RIA candidate has been built but not physically qualified.
 
 | Role | Board |
 | --- | --- |
-| RIA | `pico2_w` (Pico 2 W, RP2350) |
+| RIA, wireless | `pico2_w` (Pico 2 W, RP2350) |
+| RIA, offline | `pico2` (Pico 2, RP2350) |
 | VGA | `pico2` (Pico 2, RP2350) |
 
 See [firmware/README.md](../firmware/README.md) for build commands. Do not
