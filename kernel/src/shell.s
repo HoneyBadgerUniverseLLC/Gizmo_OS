@@ -37,6 +37,7 @@
 .set stor_bad_request, 6
 .set stor_unsupported, 7
 .set stor_end, 8
+.set stor_budget, 9
 
 .set svc_info, 1
 .set svc_mount, 2
@@ -663,6 +664,8 @@ stor_report:
     beq sr_bad_request
     cmp #stor_unsupported
     beq sr_unsupported
+    cmp #stor_budget
+    beq sr_budget
     PRINT msg_unknown_status
     rts
 sr_no_media:
@@ -685,6 +688,9 @@ sr_bad_request:
     rts
 sr_unsupported:
     PRINT msg_unsupported
+    rts
+sr_budget:
+    PRINT msg_budget
     rts
 
 bad_name:
@@ -892,4 +898,5 @@ msg_io: .asciz "read error\r\n"
 msg_range: .asciz "offset out of range\r\n"
 msg_bad_request: .asciz "invalid 8.3 name\r\n"
 msg_unsupported: .asciz "not supported\r\n"
+msg_budget: .asciz "directory too large to scan; try again\r\n"
 msg_unknown_status: .asciz "storage error\r\n"

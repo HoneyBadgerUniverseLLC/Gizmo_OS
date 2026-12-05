@@ -61,6 +61,12 @@ addresses inside kernel text. The corrected candidate `1da94fe8…` is now
 flashed and verified on the device (preserved in recovery) and is awaiting
 a boot transcript.
 
+**Open fix awaiting flash:** `stat` on a directory and `cat` on a missing
+name failed on the physical drive because a full `fat_ro_find` exhausted the
+per-command read budget; the directory reader also re-read one sector per
+entry. Fixed with a one-sector directory cache, a 256-read bound and a
+distinct `STORAGE_BUDGET` status; candidate `16555e61…` needs a flash.
+
 **Not qualified:** the Wi-Fi link has only been compiled, with synthetic
 placeholder credentials, and that build was deleted. No association, no
 connection, no coexistence measurement. Do not flash or claim networking

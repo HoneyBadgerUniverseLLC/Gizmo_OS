@@ -152,7 +152,7 @@ static void test_info(void)
 {
     init_service();
     assert(run(STORAGE_CMD_INFO) == STORAGE_OK);
-    assert(payload_is("GizmoOS storage v1.0: 5000 sectors, FAT16, mounted read-only\r\n"));
+    assert(payload_is("GizmoOS storage v1.1: 5000 sectors, FAT16, mounted read-only\r\n"));
     assert(service.mounted);
     printf("PASS info mounts a FAT16 volume\n");
 }
@@ -302,7 +302,7 @@ static void test_media_states(void)
     init_service();
     disk.present = false;
     assert(run(STORAGE_CMD_INFO) == STORAGE_NO_MEDIA);
-    assert(payload_is("GizmoOS storage v1.0: no USB media\r\n"));
+    assert(payload_is("GizmoOS storage v1.1: no USB media\r\n"));
     assert(run(STORAGE_CMD_LS) == STORAGE_NO_MEDIA);
 
     disk.present = true;
@@ -332,6 +332,36 @@ static void test_io_failure(void)
     printf("PASS injected sector failure is reported as an I/O error\n");
 }
 
+static void test_directory_scan_cost(void)
+{
+    make_volume();
+    init_service();
+    assert(run(STORAGE_CMD_INFO) == STORAGE_OK);
+
+    /* Finding the last of six entries must not cost one media read per
+     * entry: the directory sector is cached. */
+    unsigned before = disk.reads;
+    set_name("ONE.TXT");
+    assert(run(STORAGE_CMD_STAT) == STORAGE_OK);
+    unsigned used = disk.reads - before;
+    assert(used <= 3);
+    printf("PASS stat over the whole root costs %u reads\n", used);
+}
+
+static void test_budget_is_distinct(void)
+{
+    make_volume();
+    init_service();
+    /* The mount needs one read; the directory walk needs more, so a limit
+     * of one must report a budget failure rather than a media error. */
+    service.read_limit = 1;
+    set_name("hello.txt");
+    assert(run(STORAGE_CMD_STAT) == STORAGE_BUDGET);
+    service.read_limit = STORAGE_MAX_SECTOR_READS;
+    assert(run(STORAGE_CMD_STAT) == STORAGE_OK);
+    printf("PASS exhausted read budget is reported distinctly\n");
+}
+
 static void test_unknown_command(void)
 {
     init_service();
@@ -352,6 +382,8 @@ int main(void)
     test_cat_edges();
     test_media_states();
     test_io_failure();
+    test_directory_scan_cost();
+    test_budget_is_distinct();
     test_unknown_command();
     puts("storage service v1 tests passed");
     return 0;

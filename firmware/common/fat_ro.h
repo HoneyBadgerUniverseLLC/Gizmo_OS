@@ -19,6 +19,12 @@ typedef struct {
     uint8_t spc, bits;
     bool mounted;
     uint8_t buf[FAT_RO_SECTOR_SIZE];
+    /* Directory sectors are cached: one call per entry otherwise re-reads
+     * the same sector sixteen times, which exhausts a command budget on a
+     * real root directory. */
+    uint8_t dirbuf[FAT_RO_SECTOR_SIZE];
+    uint32_t dir_lba;
+    bool dir_valid;
 } fat_ro_t;
 typedef struct {
     char name[13]; /* ASCII 8.3 name, with optional dot */

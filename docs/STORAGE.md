@@ -17,7 +17,8 @@ the USB transport.
    timeout until completion or removal.
 3. `firmware/common/storage_service.c` — storage ABI v1. It owns the
    mounted volume, enforces a per-command sector-read budget
-   (`STORAGE_MAX_SECTOR_READS` = 64), validates 8.3 names, formats
+   (`STORAGE_MAX_SECTOR_READS` = 256, with a one-sector directory cache in
+   the FAT reader), validates 8.3 names, formats
    listings and escapes file bytes. It runs from the RIA main loop, never
    from a bus callback.
 4. `kernel/src/shell.s` — the 65C02 shell client (`ls`, `cat`, `stat`,
@@ -58,7 +59,7 @@ Response block: `+0` is the payload length (0-255); the payload starts at
 `+1`.
 
 - `INFO` (`$01`) and `MOUNT` (`$02`) return one status line ending in CRLF,
-  for example `GizmoOS storage v1.0: 5000 sectors, FAT16, mounted read-only`.
+  for example `GizmoOS storage v1.1: 5000 sectors, FAT16, mounted read-only`.
   `MOUNT` forces a fresh mount; `INFO` revalidates an existing one.
 - `LS` (`$03`) returns one formatted root entry per call:
   `HELLO.TXT    700 F` or `SUBDIR       dir`, CRLF terminated. Status
@@ -76,7 +77,11 @@ Response block: `+0` is the payload length (0-255); the payload starts at
 
 `0` OK, `1` no media, `2` no usable FAT volume, `3` not found, `4` I/O
 error, `5` out of range, `6` bad request (invalid 8.3 name), `7` not
-supported, `8` end of data.
+supported, `8` end of data, `9` directory scan exceeded the per-command
+read bound (try again; never reported as an I/O error).
+
+Version 1.1 adds result 9. The commands, block layout and register
+interface are unchanged from 1.0.
 
 Names must be ASCII 8.3 (up to 8 characters, optional dot, up to 3
 characters). Lower case is accepted and matched case-insensitively.

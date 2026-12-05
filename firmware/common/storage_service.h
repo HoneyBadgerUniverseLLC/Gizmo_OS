@@ -39,9 +39,9 @@
 #define STORAGE_PAYLOAD_MAX (STORAGE_BLOCK_SIZE - 1)
 #define STORAGE_CAT_HEADER 3u
 #define STORAGE_MAX_ENTRIES 512u
-#define STORAGE_MAX_SECTOR_READS 64u
+#define STORAGE_MAX_SECTOR_READS 256u
 #define STORAGE_VERSION_MAJOR 1u
-#define STORAGE_VERSION_MINOR 0u
+#define STORAGE_VERSION_MINOR 1u
 
 typedef enum {
     STORAGE_OK = 0,
@@ -52,7 +52,8 @@ typedef enum {
     STORAGE_RANGE = 5,
     STORAGE_BAD_REQUEST = 6,
     STORAGE_UNSUPPORTED = 7,
-    STORAGE_END = 8
+    STORAGE_END = 8,
+    STORAGE_BUDGET = 9 /* directory scan exceeded the per-command read bound */
 } storage_status_t;
 
 typedef enum {
@@ -80,7 +81,9 @@ typedef struct {
     bool mounted;
     uint32_t mounted_generation;
     fat_ro_result_t mount_result;
+    unsigned read_limit;   /* per-command bound; STORAGE_MAX_SECTOR_READS by default */
     unsigned reads_left;
+    bool budget_hit;
 
     /* Sequential listing cursor: one LS call advances one entry, so a large
      * root directory does not re-read every earlier entry for each line.

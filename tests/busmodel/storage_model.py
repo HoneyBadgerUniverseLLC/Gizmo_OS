@@ -100,7 +100,12 @@ def _library():
         os.path.join(ROOT, "firmware", "common", "fat_ro.c"),
         os.path.join(HERE, "storage_model_adapter.c"),
     ]
-    newest = max(os.path.getmtime(path) for path in sources)
+    # Headers matter too: a version or layout change must trigger a rebuild.
+    headers = [
+        os.path.join(ROOT, "firmware", "common", "storage_service.h"),
+        os.path.join(ROOT, "firmware", "common", "fat_ro.h"),
+    ]
+    newest = max(os.path.getmtime(path) for path in sources + headers)
     if not os.path.exists(out) or os.path.getmtime(out) < newest:
         subprocess.run([
             os.environ.get("CC", "cc"), "-std=c99", "-O2", "-shared", "-fPIC",

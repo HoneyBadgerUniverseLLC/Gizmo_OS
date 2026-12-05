@@ -645,3 +645,43 @@ old one.
 
 The device stayed in BOOTSEL. Physical boot and the shell transcript on
 this build remain to be observed by the owner.
+
+## Physical use: directory scan fixes — December 5, 2026
+
+The owner reported that `stat` worked on files but errored on a directory
+name, and that `cat` on a missing name reported a read error. Both trace to
+one defect.
+
+`ls` pages one entry per service call, but `stat` and `cat` run a full
+`fat_ro_find`, and the directory reader re-read the same 512-byte sector for
+every entry. With a 64-read command budget, a root directory holding a few
+dozen files exhausted the budget part-way through the scan; the failure was
+then mapped to `STORAGE_IO`, which is why it surfaced as "read error".
+
+Fixes:
+
+- `fat_ro` keeps a one-sector directory cache (`dirbuf`, 512 bytes), so
+  walking a directory costs one read per sector instead of one per entry.
+  The geometry test's total read count fell from 71 to 36, and a full-root
+  `stat` in the service test costs one read.
+- The per-command budget rose from 64 to 256 sector reads and is exposed as
+  `read_limit` for tuning.
+- Exhausting the budget now reports `STORAGE_BUDGET` (9) instead of
+  `STORAGE_IO`, and the shell prints `directory too large to scan; try
+  again`, so a budget stop can never masquerade as a media failure.
+
+The new result code is an ABI addition, so storage is now v1.1: commands,
+block layout and the register interface are unchanged, and the INFO line
+reports the version. `tests/busmodel/storage_model.py` now rebuilds its
+shared library when the service or FAT headers change, which the bump
+exposed.
+
+Verified: `tests/fat_ro.sh`, `tests/fat_ro_geometry.sh`,
+`tests/storage_service.sh` (including the scan-cost and distinct-budget
+cases), `tests/native_host.sh` and `tests/busmodel.sh` pass. The storage
+candidate is now
+`214feabfe129869f8163682e8b2a9e463ea5ee0067fa8879f0ff5967fe8f09b0`
+(106,972 text / 73,544 BSS).
+
+Not yet flashed; the device runs `1da94fe8…`, where directory `stat` and
+missing-file `cat` on a large root still report a read error.

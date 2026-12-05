@@ -60,8 +60,11 @@ static void whex2(storage_service_t *svc, writer_t *w, uint8_t value)
     wput(svc, w, hex_digit(value));
 }
 
-static uint8_t map_result(fat_ro_result_t result)
+static uint8_t map_result(const storage_service_t *svc, fat_ro_result_t result)
 {
+    /* A read refused by the budget is not a media failure; say so. */
+    if (result == FAT_RO_IO && svc->budget_hit)
+        return STORAGE_BUDGET;
     switch (result)
     {
     case FAT_RO_OK: return STORAGE_OK;
@@ -79,8 +82,13 @@ static uint8_t map_result(fat_ro_result_t result)
 static bool sector_read(void *ctx, uint32_t lba, uint8_t *out)
 {
     storage_service_t *svc = ctx;
-    if (!svc->media.read || !svc->reads_left)
+    if (!svc->media.read)
         return false;
+    if (!svc->reads_left)
+    {
+        svc->budget_hit = true;
+        return false;
+    }
     svc->reads_left--;
     return svc->media.read(svc->media.ctx, svc->mounted_generation, lba, out);
 }
@@ -102,6 +110,7 @@ void storage_service_init(storage_service_t *svc, uint8_t *xram,
     svc->xram = xram;
     if (media)
         svc->media = *media;
+    svc->read_limit = STORAGE_MAX_SECTOR_READS;
 }
 
 /* Mount or revalidate the volume. A changed medium generation forces a new
@@ -121,7 +130,7 @@ static void refresh_mount(storage_service_t *svc)
     if (svc->mounted && svc->mounted_generation == generation)
         return;
     svc->mounted_generation = generation;
-    svc->reads_left = STORAGE_MAX_SECTOR_READS;
+    svc->reads_left = svc->read_limit ? svc->read_limit : STORAGE_MAX_SECTOR_READS;
     fat_ro_result_t result = fat_ro_mount(&svc->fs, sector_read, svc, sectors);
     svc->mount_result = result;
     svc->mounted = result == FAT_RO_OK;
@@ -134,8 +143,10 @@ static uint8_t require_volume(storage_service_t *svc)
     if (!media_sectors(svc))
         return STORAGE_NO_MEDIA;
     if (!svc->mounted)
-        return svc->mount_result == FAT_RO_UNSUPPORTED
-            ? STORAGE_UNSUPPORTED : STORAGE_NO_VOLUME;
+    {
+        uint8_t status = map_result(svc, svc->mount_result);
+        return status == STORAGE_OK ? STORAGE_NO_VOLUME : status;
+    }
     return STORAGE_OK;
 }
 
@@ -238,7 +249,7 @@ static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
         if (result != FAT_RO_OK)
         {
             svc->ls_valid = false;
-            return result == FAT_RO_END ? STORAGE_END : map_result(result);
+            return result == FAT_RO_END ? STORAGE_END : map_result(svc, result);
         }
         ++svc->ls_next;
     }
@@ -247,7 +258,7 @@ static uint8_t cmd_ls(storage_service_t *svc, writer_t *w)
         if (result != FAT_RO_OK)
         {
             svc->ls_valid = false;
-            return result == FAT_RO_END ? STORAGE_END : map_result(result);
+            return result == FAT_RO_END ? STORAGE_END : map_result(svc, result);
         }
         ++svc->ls_next;
     }
@@ -286,7 +297,7 @@ static uint8_t cmd_stat(storage_service_t *svc, writer_t *w)
     fat_ro_entry_t entry;
     fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
     if (result != FAT_RO_OK)
-        return map_result(result);
+        return map_result(svc, result);
 
     wstr(svc, w, name);
     wstr(svc, w, ": ");
@@ -314,7 +325,7 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
     fat_ro_entry_t entry;
     fat_ro_result_t result = fat_ro_find(&svc->fs, name, &entry);
     if (result != FAT_RO_OK)
-        return map_result(result);
+        return map_result(svc, result);
     if (entry.attr & 0x18)
         return STORAGE_UNSUPPORTED;
 
@@ -337,7 +348,7 @@ static uint8_t cmd_cat(storage_service_t *svc, writer_t *w)
         result = fat_ro_read(&svc->fs, &entry, offset + consumed,
                              raw, sizeof raw, &got);
         if (result != FAT_RO_OK)
-            return map_result(result);
+            return map_result(svc, result);
         size_t i = 0;
         for (; i < got; ++i)
         {
@@ -380,7 +391,8 @@ uint8_t storage_service_execute(storage_service_t *svc, uint8_t command)
     uint8_t status;
     if (!svc || !svc->xram)
         return STORAGE_IO;
-    svc->reads_left = STORAGE_MAX_SECTOR_READS;
+    svc->reads_left = svc->read_limit ? svc->read_limit : STORAGE_MAX_SECTOR_READS;
+    svc->budget_hit = false;
     switch (command & 0x7F)
     {
     case STORAGE_CMD_INFO: status = cmd_info(svc, &writer); break;

@@ -12,6 +12,15 @@ static fat_ro_result_t sector(fat_ro_t *fs, uint32_t lba) {
     if (lba >= fs->sectors) return FAT_RO_RANGE;
     return fs->read(fs->ctx, lba, fs->buf) ? FAT_RO_OK : FAT_RO_IO;
 }
+/* Read a directory sector through the one-sector cache. */
+static fat_ro_result_t dir_sector(fat_ro_t *fs, uint32_t lba) {
+    if (fs->dir_valid && fs->dir_lba == lba) return FAT_RO_OK;
+    if (lba >= fs->sectors) return FAT_RO_RANGE;
+    if (!fs->read(fs->ctx, lba, fs->dirbuf)) return FAT_RO_IO;
+    fs->dir_lba = lba;
+    fs->dir_valid = true;
+    return FAT_RO_OK;
+}
 static bool signature(const uint8_t *p) {
     return p[510] == 0x55 && p[511] == 0xaa;
 }
@@ -135,9 +144,9 @@ fat_ro_result_t fat_ro_next(fat_ro_t *fs, fat_ro_dir_t *d, fat_ro_entry_t *e) {
             if (!valid_cluster(fs,d->cluster)) return FAT_RO_FORMAT;
             lba=cluster_lba(fs,d->cluster)+d->sector;
         }
-        fat_ro_result_t r=sector(fs,lba);
+        fat_ro_result_t r=dir_sector(fs,lba);
         if (r!=FAT_RO_OK) return r;
-        const uint8_t *p=fs->buf+d->offset;
+        const uint8_t *p=fs->dirbuf+d->offset;
         ++d->index;
         d->offset+=32;
         if (d->offset==512) { d->offset=0; ++d->sector; }
