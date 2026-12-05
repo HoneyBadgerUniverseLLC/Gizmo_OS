@@ -422,6 +422,70 @@ static void test_raw_read(void)
     printf("PASS raw read is verbatim, chunked and reports partial I/O failure\n");
 }
 
+/* Stream an EhBASIC-sized fragmented application through the real service.
+ * Check every byte, compare physical read counts, and reject stale data
+ * after both generation change and explicit remount. */
+static void test_application_cache(void)
+{
+    make_volume();
+    const uint32_t size = 10376;
+    const unsigned count = (size + 511u) / 512u;
+    uint8_t *fat = disk.bytes + FAT_LBA * 512u;
+    uint8_t *root = disk.bytes + ROOT_LBA * 512u;
+    dir_entry(root + 192, "BIG     BIN", 0x20, 20, size);
+    for (unsigned i = 0; i < count; ++i)
+    {
+        unsigned cluster = 20 + i * 3;
+        w16(fat + cluster * 2, i + 1 == count ? 0xFFFF : cluster + 3);
+        for (unsigned j = 0; j < 512; ++j)
+            disk.bytes[(DATA_LBA + cluster - 2) * 512u + j] =
+                (uint8_t)((i * 512u + j) * 13u + i);
+    }
+    init_service();
+    assert(run(STORAGE_CMD_MOUNT) == STORAGE_OK);
+    unsigned before = disk.reads;
+    set_name("BIG.BIN");
+    for (uint32_t offset = 0; offset < size;)
+    {
+        set_u32(13, offset);
+        assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+        unsigned n = payload_len() - STORAGE_READ_HEADER;
+        assert(n > 0 && n <= 253 && n <= size - offset);
+        for (unsigned j = 0; j < n; ++j)
+        {
+            uint32_t pos = offset + j;
+            assert(payload()[STORAGE_READ_HEADER + j] ==
+                   (uint8_t)(pos * 13u + pos / 512u));
+        }
+        offset += n;
+    }
+    unsigned used = disk.reads - before;
+    printf("PASS 10376-byte fragmented application: %u physical sector reads\n", used);
+#if !defined(GIZMO_STORAGE_WRITE) && !defined(GIZMO_STORAGE_NO_CACHE)
+    assert(used <= 40);
+#endif
+    set_u32(13, 0);
+    assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+    assert(payload()[STORAGE_READ_HEADER] == 0);
+    disk.bytes[(DATA_LBA + 18) * 512u] = 0xA5;
+    ++disk.generation;
+    assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+    assert(payload()[STORAGE_READ_HEADER] == 0xA5);
+    disk.bytes[(DATA_LBA + 18) * 512u] = 0x5A;
+    assert(run(STORAGE_CMD_MOUNT) == STORAGE_OK);
+    assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+    assert(payload()[STORAGE_READ_HEADER] == 0x5A);
+    disk.present = false;
+    ++disk.generation;
+    assert(run(STORAGE_CMD_READ) == STORAGE_NO_MEDIA);
+    disk.present = true;
+    ++disk.generation;
+    disk.bytes[(DATA_LBA + 18) * 512u] = 0xC3;
+    assert(run(STORAGE_CMD_READ) == STORAGE_OK);
+    assert(payload()[STORAGE_READ_HEADER] == 0xC3);
+    puts("PASS cache invalidated on remount, removal and generation change");
+}
+
 static void test_unknown_command(void)
 {
     init_service();
@@ -445,6 +509,7 @@ int main(void)
     test_directory_scan_cost();
     test_budget_is_distinct();
     test_raw_read();
+    test_application_cache();
     test_unknown_command();
     puts("storage service v1 tests passed");
     return 0;

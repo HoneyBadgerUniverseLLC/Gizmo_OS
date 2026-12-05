@@ -1068,3 +1068,15 @@ cycles reduced from 1734942 to 15843; 44031 bytes free and BASIC
 regressions unchanged. Full scan remains available with EHBASIC_FULL_SCAN=1.
 Original image preserved locally; optimized image not installed on Y.
 No bus timing change.
+
+## Read-only storage cache
+
+Owner confirmed faster EhBASIC startup on Y. Added eight-sector read-only
+cache; identical 10,376-byte fragmented application test reduced physical
+read callback count from 483 to 25. Remount, removal, replacement, partial
+read errors, write-disabled behavior, native app loader and verified boot
+regressions passed. All five firmware variants built; optional networking
+variant skipped because local credentials are absent. Read-only candidate
+SHA256 a661a64f97a04fba22e91e7d7f70b0bb7933e1215264fb9c05f2bf5dec53121a.
+Previous physically verified firmware preserved in Gizmo-recovery.
+New candidate not installed. No changes to CPU clock or Y.

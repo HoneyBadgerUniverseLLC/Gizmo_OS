@@ -110,6 +110,14 @@ typedef struct {
     unsigned read_limit;   /* per-command bound; STORAGE_MAX_SECTOR_READS by default */
     unsigned reads_left;
     bool budget_hit;
+#if !defined(GIZMO_STORAGE_WRITE) && !defined(GIZMO_STORAGE_NO_CACHE)
+    /* Eight read-only sector slots. All invalidated on remount or media
+     * change. No cache in the experimental writable firmware. */
+    uint8_t cache_valid, cache_next;
+    uint32_t cache_lba[8];
+    uint8_t cache_data[8][FAT_RO_SECTOR_SIZE];
+#endif
+
 
     /* Sequential listing cursor: one LS call advances one entry, so a large
      * root directory does not re-read every earlier entry for each line.

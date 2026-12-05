@@ -77,20 +77,55 @@ static uint8_t map_result(const storage_service_t *svc, fat_ro_result_t result)
     }
 }
 
+static uint32_t media_sectors(const storage_service_t *svc);
+static uint32_t media_generation(const storage_service_t *svc);
+
+static void clear_cache(storage_service_t *svc)
+{
+#if !defined(GIZMO_STORAGE_WRITE) && !defined(GIZMO_STORAGE_NO_CACHE)
+    svc->cache_valid = 0;
+    svc->cache_next = 0;
+#else
+    (void)svc;
+#endif
+}
+
 /* FAT callbacks run with the service as context so the media generation and
  * the per-command read budget are both enforced here. */
 static bool sector_read(void *ctx, uint32_t lba, uint8_t *out)
 {
     storage_service_t *svc = ctx;
-    if (!svc->media.read)
+    if (!svc->media.read || lba >= media_sectors(svc) ||
+        media_generation(svc) != svc->mounted_generation)
         return false;
+#if !defined(GIZMO_STORAGE_WRITE) && !defined(GIZMO_STORAGE_NO_CACHE)
+    for (unsigned i = 0; i < 8; ++i)
+        if ((svc->cache_valid & (1u << i)) && svc->cache_lba[i] == lba)
+        {
+            memcpy(out, svc->cache_data[i], FAT_RO_SECTOR_SIZE);
+            return true;
+        }
+#endif
     if (!svc->reads_left)
     {
         svc->budget_hit = true;
         return false;
     }
     svc->reads_left--;
-    return svc->media.read(svc->media.ctx, svc->mounted_generation, lba, out);
+    if (!svc->media.read(svc->media.ctx, svc->mounted_generation, lba, out) ||
+        media_generation(svc) != svc->mounted_generation)
+    {
+        clear_cache(svc);
+        return false;
+    }
+#if !defined(GIZMO_STORAGE_WRITE) && !defined(GIZMO_STORAGE_NO_CACHE)
+    unsigned slot = svc->cache_next;
+    svc->cache_lba[slot] = lba;
+    memcpy(svc->cache_data[slot], out, FAT_RO_SECTOR_SIZE);
+    svc->cache_valid |= (uint8_t)(1u << slot);
+    svc->cache_next = (uint8_t)((slot + 1u) % 8u);
+#endif
+    return true;
 }
 
 static uint32_t media_sectors(const storage_service_t *svc)
@@ -121,6 +156,7 @@ static void refresh_mount(storage_service_t *svc)
     uint32_t generation = media_generation(svc);
     if (!sectors || !svc->media.read)
     {
+        clear_cache(svc);
         svc->mounted = false;
         svc->mount_result = FAT_RO_IO;
         svc->mounted_generation = generation;
@@ -130,6 +166,7 @@ static void refresh_mount(storage_service_t *svc)
     }
     if (svc->mounted && svc->mounted_generation == generation)
         return;
+    clear_cache(svc);
     svc->mounted_generation = generation;
     svc->cwd_depth = 0;
     svc->reads_left = svc->read_limit ? svc->read_limit : STORAGE_MAX_SECTOR_READS;

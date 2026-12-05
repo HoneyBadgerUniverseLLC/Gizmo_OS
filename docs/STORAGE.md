@@ -281,3 +281,12 @@ Host tests cover FAT16/FAT32 fragmented subdirectories, nested shell
 navigation, relative and absolute paths, execution from a directory,
 failed CD preserving cwd, and reset after remount or media change.
 Hardware qualification is pending.
+
+### Read-only sector cache
+
+The RIA storage service retains eight 512-byte sectors (4 KiB of RIA RAM).
+Cache entries are invalidated at mount, media generation change, removal,
+and transfer failure. A hit consumes no USB read budget. The cache is
+excluded from writable builds. On a synthetic fragmented 10,376-byte
+application, the same service test reads 25 sectors with caching versus 483
+without it. This is a transfer count, not a measured hardware speedup.
