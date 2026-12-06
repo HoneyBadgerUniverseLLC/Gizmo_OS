@@ -91,3 +91,5 @@ Independent projects, shared engineering standards, optional interoperability. S
 Gizmo OS is an independent community project and is not affiliated with the Picocomputer creators.
 
 License: proposed GPL-3.0-only for original Gizmo OS code, pending maintainer confirmation. Upstream tooling retains its own terms; audit before distribution.
+
+Part of the [Honey Badger Universe workshop](https://github.com/James-HoneyBadger/James-HoneyBadger#philosophy--open-source-commitment). Built for curiosity; shared for anyone interested.
