@@ -68,6 +68,13 @@
 .set GIZMO_GFX_SPRITE, 0x47
 .set GIZMO_GFX_PRESENT, 0x48
 .set GIZMO_GFX_TEXT, 0x49
+; Optional display diagnostics (gfx5 VGA firmware and later).
+.set GIZMO_GFX_SELFTEST, 0x4a
+.set GIZMO_GFX_STATS, 0x4b
+.set GFX_STAT_PRESENTED, 0
+.set GFX_STAT_DEFERRED, 1
+.set GFX_STAT_PIO_STALL, 2
+.set GFX_STAT_PLANE_SKEW, 3
 
 ; Optional local Wi-Fi profile service (persist1).
 .set GIZMO_NET_JOIN_SAVE, 0x3a

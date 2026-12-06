@@ -37,6 +37,7 @@ int main(void) {
     vgatext_init(&text);
 #ifdef GIZMO_VGA_GFX
     gfx_service_init(&graphics);
+    graphics.stats=scanout_stat;
     gfx_service_splash(&graphics);
 #endif
     static const uint8_t intro[]="GizmoOS VGA\r\nWaiting for native RIA console...\r\n";

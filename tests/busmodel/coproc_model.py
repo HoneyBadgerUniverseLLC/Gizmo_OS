@@ -42,6 +42,9 @@ class CoprocModel:
         # Corrupt the population field of Life results to exercise the
         # client's result validation.
         self.corrupt_pop=False
+        # Simulated display telemetry for GFX_STATS, as a gfx5 VGA would
+        # report it. Empty by default so the "no provider" path is exercised.
+        self.stats={}
     def execute(self,ram,cmd):
         if cmd not in (0x20,0x21): return self.storage.execute(ram,cmd)
         ram[0xf100]=0
@@ -54,11 +57,16 @@ class CoprocModel:
             j.args[:n]=ram[0xf002:0xf002+n]
             r=Result()
             self.jobs.append((op,bytes(j.args[:n])))
-            if not self.graphics or not self.lib.gfx_service_job(self.gfx,c.byref(j),c.byref(r)):
+            if j.op in self.reject:
+                r.id=j.id; r.op=j.op; r.status=1; r.len=0
+            elif self.graphics and j.op==0x4b and j.len==1 and j.args[0] in self.stats:
+                r.id=j.id; r.op=j.op; r.status=0; r.len=4
+                v=self.stats[j.args[0]]
+                r.data[0]=v&255; r.data[1]=(v>>8)&255
+                r.data[2]=(v>>16)&255; r.data[3]=(v>>24)&255
+            elif not self.graphics or not self.lib.gfx_service_job(self.gfx,c.byref(j),c.byref(r)):
                 if self.legacy and j.op>8:
                     r.id=j.id; r.op=j.op; r.status=2; r.len=0
-                elif j.op in self.reject:
-                    r.id=j.id; r.op=j.op; r.status=1; r.len=0
                 else:
                     self.lib.cp_execute(self.worker,c.byref(j),c.byref(r))
                     if self.corrupt_pop and j.op==9 and r.status==0:

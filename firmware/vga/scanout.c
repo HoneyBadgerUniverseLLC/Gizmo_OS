@@ -79,6 +79,36 @@ void scanout_render_row(const vgatext_t *text,unsigned y) {
 void scanout_stats(uint32_t *presented,uint32_t *deferred) {
     *presented=frames_presented;*deferred=swap_deferred;
 }
+/* Display health counters exposed through the graphics service.
+ *   presented/deferred  swap counts
+ *   PIO stalls          fdebug TXSTALL bits, one per state machine, latched
+ *                       by the PIO when a stream runs dry. A rising count
+ *                       means the pixel stream starved, which shows as a
+ *                       horizontal displacement or a dropped line.
+ *   plane skew          spread of the three planes' current read offsets. A
+ *                       value that stays near zero means red, green and blue
+ *                       are scanning the same words; growth means the planes
+ *                       are drifting apart, which shows as colour fringing. */
+bool scanout_stat(uint8_t which,uint32_t *value) {
+    switch(which) {
+    case GFX_STAT_PRESENTED:*value=frames_presented;return true;
+    case GFX_STAT_DEFERRED:*value=swap_deferred;return true;
+    case GFX_STAT_PIO_STALL:*value=(pio0->fdebug>>24)&0xfu;return true;
+    case GFX_STAT_PLANE_SKEW:{
+        uint32_t lo=0xffffffffu,hi=0;
+        for(unsigned i=0;i<3;i++){
+            uintptr_t base=(uintptr_t)frames[front][i];
+            uintptr_t addr=dma_hw->ch[rgb_dma[i]].read_addr;
+            uint32_t off=(uint32_t)(addr>=base&&addr<base+VGA_PIX_BYTES
+                                    ? addr-base : VGA_PIX_BYTES);
+            if(off<lo)lo=off;
+            if(off>hi)hi=off;
+        }
+        *value=hi-lo;return true;
+    }
+    default:return false;
+    }
+}
 void scanout_render_graphics(const gfx_service_t *g,unsigned y) {
     if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,plane(1)+y*(VGA_HTOTAL/8u),
                                     plane(0)+y*(VGA_HTOTAL/8u),

@@ -159,3 +159,36 @@ in AGENTS.md still applies before any port is opened.
    whether the RIA USB device re-enumerates. This distinguishes a
    VGA-only reset from a full reboot and settles the open question in the
    handoff.
+
+## Display characterisation with GFXCHECK
+
+`GFXCHECK.BIN` turns the flicker question into something observable. It draws
+the firmware's reference image (eight vertical bars, then four solid
+quadrants), presents it once, then prints four counters:
+
+| Counter | Meaning | A healthy reading |
+|---|---|---|
+| presented | completed frame swaps | increases while an app is animating |
+| deferred | swaps that had to wait for a safe window | small and not growing per frame |
+| pio stall | PIO TXSTALL bits, one per state machine | stays 0 |
+| plane skew | spread of the three planes' scan offsets | 0 or a few words, not growing |
+
+Build it with `sh sdk/build-app.sh apps/native/gfxcheck.s gfxcheck 0.1.0`
+and copy `build/sdk/gfxcheck.gpk`'s payload as `/APPS/GFXCHECK.BIN`.
+
+Interpreting the result:
+
+- Bars torn along a horizontal seam but counters clean: the swap window is
+  still too tight for that frame rate. Raise `SCANOUT_SWAP_MARGIN` and
+  compare.
+- `pio stall` non-zero: a stream starved, so the pixel or sync output was
+  displaced. That is a DMA/PIO timing fault, not a memory one.
+- `plane skew` growing: the three colour planes are drifting apart. Expect
+  colour fringing on vertical edges in the reference bars.
+- Counters clean and the image still flickers: the cause is outside the
+  digital path — power, ground, cabling or the monitor's sync recovery.
+  Capture with a camera at fixed exposure to tell brightness flicker from
+  geometric instability.
+
+An older VGA image prints `n/a` for every counter; that is the expected
+refusal, not a fault.
