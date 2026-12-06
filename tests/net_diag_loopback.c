@@ -9,6 +9,7 @@
  *
  * Usage: net_diag_loopback --key-file <path to 32 raw bytes>
  */
+#define _POSIX_C_SOURCE 200809L
 #include "../firmware/common/net_diag.h"
 
 #include <arpa/inet.h>
@@ -19,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -121,7 +123,7 @@ int main(int argc, char **argv)
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(0x7f000001u) /* IPv4 loopback */;
     addr.sin_port = 0;
     if (bind(listener, (struct sockaddr *)&addr, sizeof addr) < 0 ||
         listen(listener, 4) < 0)

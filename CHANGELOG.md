@@ -1,8 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — Developer preview (2026-12-05)
+
+First experimental source snapshot. Native 65C02 kernel and ABI, USB keyboard,
+read-only FAT storage, VGA coprocessor, native application SDK and optional
+Wi-Fi client. Physical milestones are documented in README and QUALIFICATION.
+No firmware binaries are distributed; newer integration work is not included.
+The reference userland and standalone OS have separate qualification scopes.
+
+### Development history leading to this preview
 - Established the public repository foundation and project documentation.
-- Release qualification remains pending.
+- Stable-release and broader physical qualification remain pending.
 - Initial HB template and RP6502 SDK foundation.
 - Minimal native shell, host smoke test, architecture and phased roadmap.
 - Added platform adapter, live CPU clock and runtime diagnostics, current directory and bounded read-only directory listing.

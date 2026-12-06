@@ -1,12 +1,19 @@
 <p align="center"><img src="hb-classic-banner.svg" alt="Gizmo OS — Honey Badger Universe LLC" width="960"></p>
 
-# Gizmo OS
+# Gizmo/OS
 
 *Honey Badger Universe LLC*
 
 GizmoOS is an independent operating system for the [Picocomputer 6502 (RP6502)](https://picocomputer.github.io/). It targets the physical W65C02 processor with its own kernel, system-call ABI, boot process and RIA/VGA firmware. It is not a port of Mellivora OS or Pico/OS.
 
 The native kernel runs on physical RP6502 hardware with verified SRAM loading, independent VGA output, USB keyboard input and read-only USB FAT32 storage. Native applications run directly on the 65C02. FAT16 support is host-tested. The original stock-firmware userland remains a development reference.
+
+## Developer preview
+
+Version 0.1.0 is an experimental source snapshot, not a production firmware
+release. The runtime retains its development version marker. No prebuilt
+firmware or device-specific credentials are shipped. See the hardware and
+qualification notes before building or flashing.
 
 ## Hardware requirements
 
