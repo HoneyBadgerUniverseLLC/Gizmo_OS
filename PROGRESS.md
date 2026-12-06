@@ -1379,3 +1379,34 @@ event delivery beyond boot-mouse-less keyboard. Both remain open.
 
 TESSERA4.BIN is now `00576a004442f65d4690b2c0dbd0232543bb7ea9488579072001922c3b498aa8`;
 TESSERA2.BIN is unchanged at `9ee5ea12…`. Nothing flashed.
+
+## 2026-12-05 display diagnostics and the flicker question
+
+The owner's remaining report is flicker, and the handoff requires deciding
+whether it is tearing, pixel drift, sync loss or power/signal before
+changing the scanout again. That decision needs evidence the firmware
+currently cannot produce, so this increment adds it:
+
+- `GFX_SELFTEST` (0x4A) draws a deterministic reference image — eight
+  vertical bars then four solid quadrants — into the back buffer. It reaches
+  the screen through one acknowledged `GFX_PRESENT`, so the image itself is
+  never assembled on screen.
+- `GFX_STATS` (0x4B) returns display counters through a platform hook: swaps
+  presented, swaps deferred, the PIO `TXSTALL` bits (a starved pixel
+  stream), and the spread of the three planes' scan offsets (colours
+  drifting apart). A build without a provider refuses, so a caller cannot
+  mistake "no telemetry" for "zero faults".
+- `apps/native/gfxcheck.s` packages it as one command: draw, present, press
+  a key, read the numbers.
+
+Host evidence: `sh tests/gfx_service.sh` (reference image pixels, telemetry
+passthrough, refusal, argument validation) and the new
+`tests/busmodel/gfxcheck_test.py` inside `sh tests/busmodel.sh` (image in
+the presented buffer, formatted report with and without a provider, and a
+refused selftest that must exit without presenting or unbalancing the
+65C02 stack). docs/HARDWARE-TESTING.md explains how to read each counter.
+
+Limitation: none of the counters have been observed on hardware, and a
+clean reading does not rule out an analogue cause. The gfx5 VGA image was
+rebuilt with the diagnostics (`3f030beb…`, later commits rebuild it again);
+no image was flashed.
