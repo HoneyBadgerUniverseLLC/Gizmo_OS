@@ -22,6 +22,7 @@ for src in NODES:
         assert digest==hashlib.sha256(data).hexdigest()
         actual=b"".join(bytes.fromhex(f.handle(["get",*a,id,str(off)]).split()[-1]) for off in range(0,len(data),CHUNK))
         assert data==actual
+        assert f.handle(["raw",*a,id])==data
         refuse(["put",*a,id,"0","00"])
         f.handle(["discard",*a,id]);refuse(["get",*a,id,"0"])
 refuse(["begin","mac","pico","../secret","4"])

@@ -21,5 +21,11 @@ with Relay(("127.0.0.1",0),secrets.token_hex(8)) as s:
             urllib.request.urlopen(base.replace(s.room,"0000000000000000")+"/mac",timeout=2)
             raise AssertionError("wrong room accepted")
         except urllib.error.HTTPError as e:assert e.code==404
-        print("PASS all six peer directions, repeat reads, room isolation and text bounds")
+        assert get("/f/begin/mac/pico/test.bin/5")=="FILE id 1 begin"
+        assert get("/f/put/mac/pico/1/0/0001ff0d0a")=="FILE received 5"
+        assert get("/f/seal/mac/pico/1").startswith("FILE SHA256 ")
+        with urllib.request.urlopen(base+"/f/raw/mac/pico/1",timeout=2) as r:
+            assert r.headers.get_content_type()=="application/octet-stream"
+            assert r.read()==bytes.fromhex("0001ff0d0a")
+        print("PASS all six peer directions, room isolation, text bounds and raw binary HTTP")
     finally:s.shutdown();t.join()

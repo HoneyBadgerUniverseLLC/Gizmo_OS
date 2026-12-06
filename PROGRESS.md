@@ -1493,3 +1493,15 @@ Physical Pico/OS upload -> Mac digest -> Gizmo/OS hex read passed for
 c3a8529fe7cb92cfcf3e060e7291cee8a9e5075e757866cee21c962746574d84.
 No device disk writes, native filesystem transfer UI, peer-to-peer
 listener or OTA implemented in this increment. Existing firmware intact.
+
+## Verified file exchange and package deployment — December 5, 2026
+
+Read-only wireless Gizmo/OS export of /APPS/HELLO.BIN passed:
+61 bytes matched the SDK original and SHA-256
+5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def.
+GPK validation and explicit volatile deployment passed with the same
+native application. Invalid hashes, truncated and oversized packages
+are rejected in host tests. Binary HTTP endpoint tests pass.
+Pico/OS hbput and hbget compile; existing 1692 host checks pass.
+The new Pico/OS commands are not yet physically tested. Neither
+device's installed firmware or storage was changed in this increment.

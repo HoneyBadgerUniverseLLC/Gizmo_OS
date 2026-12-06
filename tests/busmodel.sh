@@ -39,3 +39,5 @@ python3 tests/hb_relay_test.py
 python3 tests/hb_apps_test.py
 
 python3 tests/hb_files_test.py
+
+python3 tests/hb_package_run_test.py

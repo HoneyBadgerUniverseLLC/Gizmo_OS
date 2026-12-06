@@ -37,6 +37,8 @@ class Files:
             s[3].extend(b);return f"FILE received {len(s[3])}"
         if op=="seal" and len(p)==3 and len(s[3])==s[2]:
             s[4]=hashlib.sha256(s[3]).hexdigest();return "FILE SHA256 "+s[4]
+        if op=="raw" and len(p)==3 and s[4]:
+            return bytes(s[3])
         if op=="get" and len(p)==4 and s[4] and re.fullmatch(r"[0-9]{1,4}",p[3]):
             off=int(p[3])
             if off>=s[2] or off%CHUNK:raise ValueError("invalid offset")

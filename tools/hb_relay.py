@@ -36,10 +36,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass  # URLs contain the ephemeral room identifier.
     def reply(self, status, message):
-        body = (message + "\n").encode("ascii")
+        binary=isinstance(message,bytes)
+        body=message if binary else (message+"\n").encode("ascii")
+        content_type="application/octet-stream" if binary else "text/plain; charset=us-ascii"
         reason = self.responses[status][0]
         header = (f"HTTP/1.0 {status} {reason}\r\n"
-                  f"Content-Type: text/plain; charset=us-ascii\r\n"
+                  f"Content-Type: {content_type}\r\n"
                   f"Content-Length: {len(body)}\r\n"
                   "Cache-Control: no-store\r\nConnection: close\r\n\r\n").encode("ascii")
         self.wfile.write(header + body)

@@ -106,3 +106,30 @@ data on a trusted LAN and stop the room when finished.
 The desktop GUI smoke test uses synthetic files, checks its actual
 upload and receive methods, verifies the bytes and checks that an
 existing output file is not overwritten. It does not use personal files.
+
+## Binary download and authenticated deployment
+
+The room supports f/raw/FROM/TO/ID for sealed binary offers. Existing
+hex-chunk paths remain available. The HTTP integration test verifies
+embedded NUL, high-bit and newline bytes without text conversion.
+
+For an explicitly selected existing Gizmo/OS file of 1 to 256 bytes,
+authenticated link2 can export a read-only copy:
+
+    python3 tools/hb_gizmo_export.py --host DEVICE /APPS/HELLO.BIN NEW.bin
+
+The exporter compares two reads, checks file size and contiguous
+offsets, and refuses to overwrite a Mac destination. The physical
+61-byte hello application matched the SDK original exactly.
+
+For trusted GPK packages:
+
+    python3 tools/hb_package_run.py --host DEVICE PACKAGE.gpk
+    python3 tools/hb_package_run.py --host DEVICE --run PACKAGE.gpk
+
+The first command only verifies the package. Explicit --run checks
+manifest, ABI, size (maximum 8192 bytes), and digest before the paired
+GizmoLink transport checks the uploaded payload and executes it.
+This is volatile deployment, not persistent installation. GPK hashes
+verify integrity, not publisher authenticity. Run only trusted code.
+The hello package was physically deployed and returned to its shell.
