@@ -23,6 +23,17 @@
 .set GIZMO_CP_RAM_WRITE, 7
 .set GIZMO_CP_RAM_READ, 8
 
+; Life acceleration v1 (VGA core 1). The board lives in the worker arena,
+; packed row-major: cell (x,y) is bit (x&7) of byte y*stride+(x>>3), LSB
+; first. Upload with CP_RAM_WRITE, run CP_LIFESTEP, read the new rows back
+; with CP_RAM_READ. CP_LIFE_CAPS reports version and limits; an older worker
+; answers status 2 (unknown operation), which the caller must treat as
+; "keep the local engine". Life args: version,width,height,flags(bit0 wrap),
+; rule(0=B3/S23,1=B36/S23),src u16,dst u16,stride u16. Result: population
+; u32, changed cells u32, FNV-1a of the produced rows u32.
+.set GIZMO_CP_LIFESTEP, 9
+.set GIZMO_CP_LIFE_CAPS, 10
+
 ; Optional return-capable mailbox: fetch after submit, without overwriting
 ; other callers' pending jobs. 13 pending,14 expired,15 occupied,16 empty.
 ; Fetch success response: length,id low,id high,op,worker status,data.

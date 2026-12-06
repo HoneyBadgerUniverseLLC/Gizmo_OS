@@ -32,6 +32,24 @@ int main(void) {
     for(unsigned i=0;i<RIA_RX_FIFO;++i)assert(ria_core_reg_read(&core,2)==(i%2?'b':'a'));
     assert(ria_console_task(&core,&console));assert(core.rx_count==8&&q.count==0);
     for(unsigned i=0;i<8;++i)assert(ria_core_reg_read(&core,2)==(i%2?'b':'a'));
+    /* Ctrl+Alt+Del reboots once per press and never emits text. */
+    keyboard_keys_reset(&k);
+    assert(!keyboard_take_reboot(&k));
+    { uint8_t del[8]={0x05,0,76,0,0,0,0,0}; /* left Ctrl + left Alt + Del */
+      keyboard_report(&k,&q,del,8); empty(); }
+    assert(keyboard_take_reboot(&k) && !keyboard_take_reboot(&k));
+    { uint8_t hold[8]={0x05,0,76,0,0,0,0,0}; keyboard_report(&k,&q,hold,8); }
+    assert(!keyboard_take_reboot(&k)); /* still held: no repeat */
+    { uint8_t rel[8]={0x05,0,0,0,0,0,0,0}; keyboard_report(&k,&q,rel,8); empty(); }
+    { uint8_t again[8]={0x05,0,76,0,0,0,0,0}; keyboard_report(&k,&q,again,8); }
+    assert(keyboard_take_reboot(&k));
+    /* Del alone, Ctrl+Del and Alt+Del are ordinary input, not reboots. */
+    keyboard_keys_reset(&k);
+    { uint8_t d[8]={0,0,76,0,0,0,0,0}; keyboard_report(&k,&q,d,8); }
+    { uint8_t c[8]={0x01,0,76,0,0,0,0,0}; keyboard_report(&k,&q,c,8); }
+    { uint8_t a[8]={0x04,0,76,0,0,0,0,0}; keyboard_report(&k,&q,a,8); }
+    assert(!keyboard_take_reboot(&k));
+    puts("PASS: Ctrl+Alt+Del latches one reboot per press and stays out of the text queue");
     puts("PASS: boot HID key translation, modifiers, Ctrl-C, release/rollover, duplicates, queue bounds and RIA FIFO backpressure");
     return 0;
 }

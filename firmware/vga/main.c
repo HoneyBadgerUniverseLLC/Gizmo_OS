@@ -77,6 +77,9 @@ int main(void) {
                     last_boot_stage=stage;
                     if(stage==IPC_BOOT_START){
                         vgatext_clear(&text);linked=false;
+#ifdef GIZMO_COPROC
+                        vga_cp_reset(); /* the old 65C02 session is gone */
+#endif
 #ifdef GIZMO_VGA_GFX
                         reply_pending=false; /* old RIA no longer exists */
 #endif

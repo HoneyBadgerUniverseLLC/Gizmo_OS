@@ -1291,3 +1291,59 @@ application code or assets incorporated, original drive untouched.
 ## media4/gfx4 reboot coordination
 
 Owner reported reset button not working; whether RIA physically restarts remains unverified. Added validated boot notifications and actual phase indicators. Host IPC partial-frame recovery, raster, graphics, native graphical app, Wi-Fi policy and profile tests passed. New RIA SHA256 e8deb22b728519a47beaff078bf81c2ee8532880601c1b932d232d1d500fd2d5; VGA SHA256 3a0be273178952a5be8df260458669025c0551be612f45776d0d3e460ba8ab0c. Previous media3 and gfx2/gfx3 preserved. Physical reboot and display stability need testing.
+
+## 2026-12-05 multicore Life, reset and display increment
+
+Life acceleration is now a real, tested worker operation rather than a
+proposal. `CP_LIFE_CAPS` (10) and `CP_LIFESTEP` (9) are implemented in
+[firmware/common/coproc.c](firmware/common/coproc.c) with a packed
+row-major bit grid, disjoint arena source/destination ranges, a documented
+bit order, wrap/fixed boundaries, Conway and HighLife rules, and full
+validation before any arena write. Results carry population, changed-cell
+count and an FNV-1a hash of the produced rows so a caller can reject a
+truncated reply. Older workers answer status 2 and clients must keep their
+own engine.
+
+Evidence (all host, no hardware): `sh tests/coproc.sh` (glider, blinker,
+block, lightweight spaceship, corner wrap, HighLife, padded stride, dense
+pseudo-random grids, 14 malformed cases with an untouched-arena check,
+against an independent per-cell reference) and
+`sh tests/busmodel.sh` including the new `tests/busmodel/life_test.py`
+(capability handshake, same reference agreement through the 65C02 mailbox,
+legacy-worker refusal, timeout recovery).
+
+TesseraGrid 0.4 adds an opt-in VGA engine with the 65C02 as the
+authoritative fallback: capability probe at startup, `V` toggle, `C`/`V`
+in the status line, population cross-check before committing a generation,
+and automatic reversion on any refusal, mismatch or timeout. The new
+`TesseraGrid-GizmoOS/tests/tessera_accel_test.py` covers accelerated
+generations, wrap/HighLife, pattern stamps, cursor edits, refusal fallback,
+population mismatch and a legacy worker. Measured in the model: 52 064
+cycles per CPU generation versus 59 165 for the accelerated path (+13.6%),
+so the 36x22 board is explicitly *not* faster; see
+[docs/COPROCESSOR.md](docs/COPROCESSOR.md).
+
+Reset: the USB keyboard host latches Ctrl+Alt+Del once per press and keeps
+it out of the text queue (`tests/keyboard.sh`), and the RIA now re-runs the
+whole load/verify/release sequence from a reset-held state, announcing
+`IPC_BOOT_START` so the VGA drops its session and any stale core 1 result
+(`vga_cp_reset`). Requests are only honoured between service calls, so a
+storage or flash transfer can never be interrupted. This is
+compile-verified and model-reasoned only; no physical chord has been sent.
+
+Display: the double-buffer swap now requires 128 bytes (about 17 us) of
+slack on every plane instead of 32, records presented and deferred swaps
+through `scanout_stats`, and the frame-boundary reasoning is documented in
+[firmware/vga/scanout.c](firmware/vga/scanout.c). Flicker is still not
+characterised on hardware: tearing, pixel drift, sync loss and power/signal
+problems remain indistinguishable without a captured signal.
+
+Candidates built but not flashed:
+`build/firmware-rp2350-vga-lifecore1/gizmo_vga.uf2`
+(`gizmo_vga_gfx5`, SHA256 `0575c1dde7b3a1c7d0b8a6a8e57e3f9534a8558bac9a8ce9896668c736810f9b`)
+and `build/firmware-rp2350-ria-lifecore1/gizmo_ria.uf2`
+(`gizmo_ria_coproc2`, SHA256 `b8b58abd6e617336b61f2d59993c550ec6f94e6ad5a52bd5403aa296658bc071`).
+Limitation to disclose: an earlier cleanup removed the untracked `build/`
+tree, including the previous gfx4/media4 UF2 artifacts quoted in the
+handoff; the gfx3/media3 and other recovery images in `~/Gizmo-recovery`
+are untouched, and the previous source revisions remain in git.

@@ -44,8 +44,8 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #endif
 #ifdef GIZMO_NET_DIAG
 #include "net_link.h"
-#include <string.h>
 #endif
+#include <string.h>
 #ifndef GIZMO_KEYBOARD_HOST
 #include <pico/stdio_usb.h>
 #endif
@@ -425,6 +425,20 @@ static void program_loop(void)
     ria_core_set_reset_vector(&core, MEMLOAD_BASE);
 }
 
+static bool reboot_requested;
+
+/* Ctrl+Alt+Del on the USB host keyboard. The diagnostic link and the
+ * console have no reboot command; this is the only trigger today. */
+static bool take_reboot_request(void)
+{
+    bool requested = reboot_requested;
+    reboot_requested = false;
+#ifdef GIZMO_KEYBOARD_HOST
+    requested |= keyboard_host_take_reboot();
+#endif
+    return requested;
+}
+
 int main(void)
 {
     ria_bus_safe_start(); /* Hold reset before USB setup. */
@@ -440,9 +454,23 @@ int main(void)
     gpio_pull_up(5);
     ipc_decoder_init(&cp_rx);
 #endif
+    bool first_boot = true;
+reboot_kernel:
+    /* A reboot repeats every step below from a clean, reset-held state.
+     * Requests are only honoured between service calls, so no storage or
+     * flash transfer can be interrupted. */
+    if (!first_boot)
+    {
+        memset(xram, 0, sizeof xram);
+#ifdef GIZMO_COPROC_RETURN
+        memset(&cp_client, 0, sizeof cp_client);
+        ipc_decoder_init(&cp_rx);
+#endif
+    }
     /* USB need not be present to boot; state is replayed when it connects. */
     boot_notice(IPC_BOOT_START);
-    sleep_ms(2000);
+    sleep_ms(first_boot ? 2000 : 200);
+    first_boot = false;
     set_stage("initializing",IPC_BOOT_START);
     if (gizmo_kernel_image_len != KERNEL_IMAGE_LEN ||
         gizmo_kernel_image[VECTOR_OFFSET + 2] != (SRAM_IMAGE_BASE & 0xFF) ||
@@ -551,6 +579,15 @@ int main(void)
 #endif
         ria_console_task(&core, &console);
         report_status();
+        /* Safe point: every service call above has returned, so a reboot
+         * cannot split a storage or flash transfer. BOOT_START was already
+         * announced by the next iteration, which invalidates the VGA
+         * session and any stale coprocessor reply. */
+        if (take_reboot_request())
+        {
+            hold_reset();
+            goto reboot_kernel;
+        }
     }
 
     return 0;

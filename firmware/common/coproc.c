@@ -19,6 +19,91 @@ bool cp_encode(const cp_job_t *j,ipc_frame_t *f) {
     f->payload[0]=(uint8_t)j->id; f->payload[1]=(uint8_t)(j->id>>8); f->payload[2]=j->op;
     memcpy(f->payload+3,j->args,j->len); return true;
 }
+
+/* Life rule tables: birth and survival neighbour counts per rule ID. */
+static uint32_t life_birth_mask(unsigned rule) {
+    return rule==CP_LIFE_RULE_HIGHLIFE ? (1u<<3)|(1u<<6) : (1u<<3);
+}
+static uint32_t life_survive_mask(unsigned rule) {
+    (void)rule; /* Conway and HighLife share B3/S23 survival counts. */
+    return (1u<<2)|(1u<<3);
+}
+static unsigned life_cell(const uint8_t *plane,uint32_t stride,unsigned x,unsigned y) {
+    return (plane[(size_t)y*stride+(x>>3)]>>(x&7))&1u;
+}
+static void life_set(uint8_t *plane,uint32_t stride,unsigned x,unsigned y,unsigned live) {
+    uint8_t *p=&plane[(size_t)y*stride+(x>>3)];
+    uint8_t bit=(uint8_t)(1u<<(x&7));
+    *p=(uint8_t)(live?(*p|bit):(*p&(uint8_t)~bit));
+}
+/* Count the eight neighbours of (x,y); a fixed boundary contributes none. */
+static unsigned life_neighbours(const uint8_t *plane,uint32_t stride,
+                               unsigned w,unsigned h,unsigned x,unsigned y,bool wrap) {
+    unsigned total=0;
+    for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
+        if(!dx&&!dy) continue;
+        int nx=(int)x+dx, ny=(int)y+dy;
+        if(wrap) {
+            nx=(nx+(int)w)%(int)w; ny=(ny+(int)h)%(int)h;
+        } else if(nx<0||ny<0||nx>=(int)w||ny>=(int)h) continue;
+        total+=life_cell(plane,stride,(unsigned)nx,(unsigned)ny);
+    }
+    return total;
+}
+/* Validate a Life step job completely before touching any arena byte. */
+static bool life_validate(const uint8_t *a,unsigned n,uint32_t *stride,
+                         unsigned *w,unsigned *h,bool *wrap,unsigned *rule,
+                         uint32_t *src,uint32_t *dst) {
+    if(n!=CP_LIFE_ARGS || a[0]!=CP_LIFE_VERSION) return false;
+    unsigned width=a[1], height=a[2];
+    if(width<2||width>CP_LIFE_MAX_DIM||height<2||height>CP_LIFE_MAX_DIM) return false;
+    if(a[3]&(uint8_t)~CP_LIFE_FLAG_WRAP) return false;
+    if(a[4]!=CP_LIFE_RULE_CONWAY&&a[4]!=CP_LIFE_RULE_HIGHLIFE) return false;
+    uint32_t s=get16(a+5), d=get16(a+7), st=get16(a+9);
+    uint32_t row_bytes=(width+7u)/8u;
+    if(st<row_bytes) return false;
+    uint32_t span=st*(height-1u)+row_bytes;
+    if(s+d==0) return false;
+    if(s+span>CP_ARENA_SIZE||d+span>CP_ARENA_SIZE) return false;
+    /* Disjoint ranges: a streaming read must not observe its own writes. */
+    if(s<d+span&&d<s+span) return false;
+    *stride=st; *w=width; *h=height; *wrap=(a[3]&CP_LIFE_FLAG_WRAP)!=0;
+    *rule=a[4]; *src=s; *dst=d;
+    return true;
+}
+/* Apply one generation. Output bytes are cleared first so stale margin bits
+ * in the destination range cannot survive outside the packed width. */
+static void life_step(cp_worker_t *w,const uint8_t *a,cp_result_t *r) {
+    uint32_t stride,src,dst; unsigned width,height,rule; bool wrap;
+    if(!life_validate(a,CP_LIFE_ARGS,&stride,&width,&height,&wrap,&rule,&src,&dst))
+        return; /* r->status stays CP_BAD_ARGS and no arena byte changed */
+    const uint8_t *from=w->ram+src;
+    uint8_t *to=w->ram+dst;
+    uint32_t row_bytes=(width+7u)/8u;
+    uint32_t span=stride*(height-1u)+row_bytes;
+    memset(to,0,span);
+    uint32_t birth=life_birth_mask(rule), survive=life_survive_mask(rule);
+    uint32_t pop=0, changed=0;
+    for(unsigned y=0;y<height;y++) for(unsigned x=0;x<width;x++) {
+        unsigned n=life_neighbours(from,stride,width,height,x,y,wrap);
+        unsigned live=life_cell(from,stride,x,y);
+        unsigned next=live?((survive>>n)&1u):((birth>>n)&1u);
+        if(next) { life_set(to,stride,x,y,1); pop++; }
+        if(next!=live) changed++;
+    }
+    /* FNV-1a over the produced rows lets the caller verify the board it
+     * downloads is byte-identical to the one the worker computed. */
+    uint32_t hash=2166136261u;
+    for(unsigned y=0;y<height;y++) {
+        const uint8_t *row=to+(size_t)y*stride;
+        for(uint32_t i=0;i<row_bytes;i++) { hash^=row[i]; hash*=16777619u; }
+    }
+    put32(r->data,pop);
+    put32(r->data+4,changed);
+    put32(r->data+8,hash);
+    r->len=12;
+    r->status=CP_OK;
+}
 void cp_execute(cp_worker_t *w,const cp_job_t *j,cp_result_t *r) {
     memset(r,0,sizeof *r); r->id=j->id; r->op=j->op; r->status=CP_BAD_ARGS;
     if(j->len>CP_ARGS_MAX) return;
@@ -26,7 +111,20 @@ void cp_execute(cp_worker_t *w,const cp_job_t *j,cp_result_t *r) {
     switch(j->op) {
     case CP_CAPS:
         if(j->len) return;
-        r->data[0]=1; r->data[1]=8; put32(r->data+2,CP_ARENA_SIZE); r->len=6; break;
+        /* Op count covers the contiguous 1..CP_LIFE_CAPS range. Older
+         * clients that read only data[0..1] keep working unchanged. */
+        r->data[0]=1; r->data[1]=CP_LIFE_CAPS; put32(r->data+2,CP_ARENA_SIZE); r->len=6; break;
+    case CP_LIFE_CAPS:
+        if(j->len) return;
+        r->data[0]=CP_LIFE_CAPS_VERSION;
+        r->data[1]=(uint8_t)CP_LIFE_MAX_DIM;
+        r->data[2]=(uint8_t)CP_LIFE_MAX_DIM;
+        put32(r->data+3,CP_ARENA_SIZE);
+        r->data[7]=(uint8_t)(CP_LIFE_CAP_WRAP|CP_LIFE_CAP_HIGHLIFE|CP_LIFE_CAP_STRIDE);
+        r->data[8]=(uint8_t)((1u<<CP_LIFE_RULE_CONWAY)|(1u<<CP_LIFE_RULE_HIGHLIFE));
+        r->len=9; break;
+    case CP_LIFESTEP:
+        life_step(w,a,r); return;
     case CP_MUL32:
         if(j->len!=8) return;
         put64(r->data,(uint64_t)get32(a)*get32(a+4)); r->len=8; break;

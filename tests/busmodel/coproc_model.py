@@ -33,6 +33,15 @@ class CoprocModel:
         self.completed=0
         self.fail=False
         self.wait=False
+        # Simulate a VGA worker flashed before the Life op existed: unknown
+        # operations answer status 2 so a client must fall back to its CPU.
+        self.legacy=False
+        # Ops answered with a fast refusal (status 1), as a worker with an
+        # unavailable service would. Set of opcodes.
+        self.reject=set()
+        # Corrupt the population field of Life results to exercise the
+        # client's result validation.
+        self.corrupt_pop=False
     def execute(self,ram,cmd):
         if cmd not in (0x20,0x21): return self.storage.execute(ram,cmd)
         ram[0xf100]=0
@@ -46,7 +55,14 @@ class CoprocModel:
             r=Result()
             self.jobs.append((op,bytes(j.args[:n])))
             if not self.graphics or not self.lib.gfx_service_job(self.gfx,c.byref(j),c.byref(r)):
-                self.lib.cp_execute(self.worker,c.byref(j),c.byref(r))
+                if self.legacy and j.op>8:
+                    r.id=j.id; r.op=j.op; r.status=2; r.len=0
+                elif j.op in self.reject:
+                    r.id=j.id; r.op=j.op; r.status=1; r.len=0
+                else:
+                    self.lib.cp_execute(self.worker,c.byref(j),c.byref(r))
+                    if self.corrupt_pop and j.op==9 and r.status==0:
+                        r.data[0]=(r.data[0]+1)&0xFF
             self.result=r; self.wait=True
             ram[0xf100:0xf103]=bytes([2,self.id&255,self.id>>8])
             return 0
