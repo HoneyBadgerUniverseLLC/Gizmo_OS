@@ -1,0 +1,70 @@
+# HB Link applications
+
+An optional Mac-hosted LAN room shared by Pico/OS, Gizmo/OS and the Mac.
+No cloud service, account, internet dependency or persistent synchronization.
+Both operating systems remain usable independently. This is a relay, not a
+direct device-to-device socket connection.
+
+Start a room from the Gizmo_OS checkout:
+
+    python3 tools/hb_relay.py --bind YOUR_PRIVATE_IPV4 --port 8766 --seconds 600
+
+Use the printed room URL (called BASE below). On the Mac:
+
+    python3 tools/hb_peer.py BASE app help
+    python3 tools/hb_peer.py BASE app tally
+    python3 tools/hb_peer.py BASE app tally mac 0 plus
+
+On Pico/OS, use the existing fetch command:
+
+    fetch BASE/a/tally
+    fetch BASE/a/tally/pico/1/plus
+
+On Gizmo/OS, run HBLINK.BIN and enter the relay host, port and path, e.g.
+ /h/ROOM/a/tally/gizmo/2/plus (substitute actual room).
+During development, tools/hb_probe.py builds a noninteractive native
+client for a single explicit request; tools/gizmo_manage.py deploys it.
+
+## Shared applications
+
+All mutation commands take the current revision to prevent repeated
+or stale requests from applying twice. The Mac relay serializes changes.
+
+| App | Read path (relative to BASE) | Mutation path |
+| --- | --- | --- |
+| Message | NODE | FROM/TO/TEXT |
+| Tic-tac-toe | a/ttt/P1/P2 | a/ttt/P1/P2/ACTOR/REV/CELL |
+| Three-player Nim | a/nim | a/nim/ACTOR/REV/COUNT |
+| Shared Life | a/life | a/life/ACTOR/REV/toggle/XY or a/life/ACTOR/REV/step |
+| Shared counter | a/tally | a/tally/ACTOR/REV/plus or minus |
+| Short notes | a/note/NODE | a/note/NODE/REV/TEXT |
+
+Node names are mac, pico and gizmo. Tic-tac-toe supports all three
+two-player pairings independently; the third node may spectate. Cells
+are numbered 1 through 9. Nim starts at 15 stones, rotates mac, pico,
+gizmo; take 1 to 3, last stone wins. Life is an 8x8 fixed-edge Conway
+board, coordinates x,y both 0..7. The relay calculates generations;
+native TesseraGrid synchronization and offload remain separate work.
+Notes are 1..32 URL-safe ASCII characters. Messages are short printable
+ASCII; percent-encode spaces. Each room starts with fresh application state.
+
+## Limitations and qualification
+
+Plain HTTP is intentionally restricted to a trusted private LAN and
+non-sensitive game or test data. The ephemeral room identifier is a
+shared capability, not strong per-device authentication. Node labels
+are self-declared. No credentials, sensitive files, firmware, commands,
+or secrets belong in this protocol. The separately paired GizmoLink
+management service is unchanged. Close the relay to discard room state.
+The existing Pico/OS firmware uses fetch; a dedicated hblink command
+is being developed independently. The generic Gizmo/OS native client
+builds with the SDK, and unattended probes have been physically tested.
+
+Host tests cover all six message directions, all three TTT pairings,
+three-player Nim, Life, notes, tally, stale revisions and illegal moves.
+Physical messaging passed all six directions through the Mac relay.
+The shared counter passed a physical Mac/Pico/Gizmo sequence.
+
+A physical tic-tac-toe test also passed: Pico/OS played cell 1, Gizmo/OS
+played cell 5 and Mac read X../.O./... at revision 2. The physical
+tests used the existing firmware on both devices, without flashing.

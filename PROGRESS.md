@@ -1466,3 +1466,17 @@ executed it through runram, captured the greeting and gizmo> prompt, and
 received the explicit return-to-shell result. No USB media writes or OTA
 firmware updates were performed. VGA was unchanged. Private pairing key
 and paired firmware remain local; do not publish either.
+
+## HB Link applications — December 5, 2026
+
+All six message directions passed on physical Mac, Pico/OS 3.0.0 and
+Gizmo/OS link1, using the optional Mac relay. Pico/OS HTTP returned
+an empty response when the headers and body were sent separately;
+the relay now writes the complete small HTTP response together.
+Physical shared tally advanced Mac -> Pico -> Gizmo to revision 3,
+value 3. Physical tic-tac-toe Pico cell 1 -> Gizmo cell 5 -> Mac
+spectator confirmed revision 2 and matching board. Host tests cover
+all pairings, three-player Nim, shared 8x8 Life, notes, counter,
+revision conflicts and invalid moves. Dedicated Pico/OS hblink command
+compiled on its isolated branch; not flashed. No persistent install,
+direct peer socket, graphical TesseraGrid synchronization or OTA yet.
