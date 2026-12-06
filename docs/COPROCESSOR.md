@@ -154,3 +154,29 @@ RIA image; the RIA side needs no new service. `gizmo_ria_coproc2`
 (SHA256 `b8b58abd6e617336b61f2d59993c550ec6f94e6ad5a52bd5403aa296658bc071`)
 was rebuilt to prove the role still compiles and is not required if the
 installed media RIA already runs. Nothing here has been flashed.
+
+## Display diagnostics (gfx5)
+
+Two further operations help characterise the residual flicker on hardware
+without guessing:
+
+| Op | Service | Arguments | Result |
+|---|---|---|---|
+| 0x4A | Selftest | none | none; draws the reference image into the back buffer |
+| 0x4B | Stats | one counter id | u32 counter |
+
+The reference image is eight vertical bars in palette 1..8 followed by four
+solid quadrants in palette 8, 10, 12 and 15. Because its correct appearance
+is known, a torn seam, a dead colour channel or a plane that has slipped
+shows up immediately. The image is drawn into the back buffer only, so it
+reaches the screen through one acknowledged `GFX_PRESENT`.
+
+Counter ids: 0 presented swaps, 1 deferred swaps, 2 PIO TXSTALL bits (one
+per state machine, latched when a stream runs dry), 3 plane skew in bytes
+(spread of the three planes' current scan offsets). On the VGA all four are
+live; on a host build without a provider the request answers bad arguments
+and callers must report "no telemetry" rather than zero.
+
+`apps/native/gfxcheck.s` drives both and prints the counters, so the
+hardware test is one command. See docs/HARDWARE-TESTING.md for how to read
+the numbers.
