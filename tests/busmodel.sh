@@ -41,3 +41,7 @@ python3 tests/hb_apps_test.py
 python3 tests/hb_files_test.py
 
 python3 tests/hb_package_run_test.py
+
+python3 tests/busmodel/hblife_test.py
+python3 tests/hb_life_cluster_test.py
+python3 tests/hb_life_jobs_test.py

@@ -9,6 +9,7 @@ import secrets
 from urllib.parse import unquote
 from hb_apps import Apps
 from hb_files import Files
+from hb_life_jobs import LifeJobs
 NODES = ("mac", "pico", "gizmo")
 MAX_TEXT = 48
 class Relay(HTTPServer):
@@ -16,6 +17,7 @@ class Relay(HTTPServer):
         self.room = room
         self.apps = Apps()
         self.files = Files()
+        self.life_jobs = LifeJobs()
         self.inbox = {n: deque(maxlen=8) for n in NODES}
         super().__init__(address, Handler)
     def deliver(self, src, dst, message):
@@ -55,7 +57,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(parts) < 4 or parts[:2] != ["", "h"] or not re.fullmatch(r"[0-9a-f]{16}",parts[2]) or not secrets.compare_digest(parts[2], self.server.room):
                 self.reply(404, "NO ROOM")
                 return
-            if parts[3] == "f":
+            if parts[3] == "l":
+                self.reply(200,self.server.life_jobs.handle(parts[4:]))
+            elif parts[3] == "f":
                 self.reply(200,self.server.files.handle(parts[4:]))
             elif parts[3] == "a":
                 self.reply(200, self.server.apps.handle(parts[4:]))

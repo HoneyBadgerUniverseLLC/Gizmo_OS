@@ -1505,3 +1505,12 @@ are rejected in host tests. Binary HTTP endpoint tests pass.
 Pico/OS hbput and hbget compile; existing 1692 host checks pass.
 The new Pico/OS commands are not yet physically tested. Neither
 device's installed firmware or storage was changed in this increment.
+
+## Distributed Life work units — December 5, 2026
+
+Eight-column packed stripes with halos, Mac coordinator, Pico C worker,
+native Gizmo/OS VGA worker program and bounded Wi-Fi job/result protocol.
+Host tests pass 1000 partition cases, 256 cluster generations, native
+bus model and stale/duplicate job handling. Pico/OS builds and passes
+1700 host checks. Physical worker execution still pending: Gizmo/OS
+reports shell busy (launch refused); Pico firmware not yet flashed.
