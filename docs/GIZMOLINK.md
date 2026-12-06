@@ -82,3 +82,21 @@ media profile. The host CPU/storage model tests pass; link2 has
 compiled but has not been flashed or tested on physical hardware.
 The existing link1 firmware remains installed and is the known-good
 recovery image.
+
+### link2 physical qualification — December 5, 2026
+
+RIA serial D98BF77CCCA0054D: verified the installed link1 against
+the preserved recovery image, flashed link2, independently verified
+the programmed image, and confirmed the new program metadata.
+VGA firmware was untouched. After owner power cycle, Wi-Fi
+reassociated and authenticated status reported link2, shell ready,
+122880000 sectors, read-only storage.
+
+Remote help utils, uname -a, mem, wc /APPS/HELLO.BIN (1 8 61),
+and od /APPS/HELLO.BIN passed. Root ls executed but exceeded the
+1024-byte output capture; the host correctly reported truncation.
+Detached Nim launch, live prompt collection, remote key 71 (q),
+and return to shell passed. The final authenticated status at
+65 seconds uptime reported shell ready and done 103 complete.
+No storage writes. Extended stability and long-output streaming
+remain unqualified.
