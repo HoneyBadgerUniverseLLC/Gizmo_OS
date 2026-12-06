@@ -122,3 +122,40 @@ This checks digital sequencing only, not physical timing or signal
 integrity. Recovery: previously tested fast1 UF2. Keep Y disconnected
 until installation is verified; then test boot, mount, directories,
 BASIC arithmetic and repeated loops. All storage remains read-only.
+
+## Life worker, reboot chord and display stability (pending hardware gate)
+
+These tests need the owner present because they flash and reset the machine.
+Nothing below has been executed against hardware. The device identity gate
+in AGENTS.md still applies before any port is opened.
+
+1. Flash the paired images with Y disconnected
+   (`build/firmware-rp2350-vga-lifecore1/gizmo_vga.uf2`, optional
+   `build/firmware-rp2350-ria-lifecore1/gizmo_ria.uf2`), then confirm
+   `picotool info` reports `gizmo_vga_gfx5`.
+2. Run `/APPS/TESSERA4.BIN`. The status line must show `C`. Press `V`; it
+   must show `V` and the board must keep evolving correctly through `N`.
+   Any silent reversion to `C` means the worker refused a job and the CPU
+   took over, which is the expected safe behaviour but should be reported
+   with the key sequence that caused it.
+3. Repeat with the previous gfx4 image: `accel_ok` must stay zero, `V`
+   must do nothing, and `C` must remain, proving the capability check.
+4. Reset: hold Ctrl+Alt+Del for one second. Expect the 65C02 to restart,
+   the VGA splash to replay and the shell prompt to return. Repeat five
+   times, including once during continuous play (`P`). Stale worker
+   results must never appear after the prompt.
+5. Reset during storage: start a `cat` of a large file and press the chord
+   mid-read. The run must either finish the command before rebooting or
+   reboot cleanly; it must not corrupt the drive.
+6. Flicker: capture the display with a camera at a fixed exposure while a
+   dense random board animates (`R` then `P`). Compare against a static
+   board. Report whether artefacts are horizontal shifts (tearing), slow
+   pixel drift, loss of sync, or brightness variation (power/signal).
+   `scanout_stats` can be surfaced over the diagnostic console to count
+   presented versus deferred swaps; a healthy run defers only near frame
+   boundaries.
+7. RUN button: press the board's RUN button once with the console idle and
+   record whether the 65C02 restarts, whether the VGA splash replays, and
+   whether the RIA USB device re-enumerates. This distinguishes a
+   VGA-only reset from a full reboot and settles the open question in the
+   handoff.
