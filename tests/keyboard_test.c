@@ -25,7 +25,10 @@ int main(void) {
     keyboard_keys_reset(&k);report(0,4,0);expect('a');empty();
     for(unsigned i=0;i<KEYBOARD_FIFO+3;++i)key(0,4+(i%2));
     assert(q.count==KEYBOARD_FIFO&&q.dropped==3);
-    for(unsigned i=0;i<KEYBOARD_FIFO;++i)expect(i%2?'b':'a');empty();
+    for(unsigned i=0;i<KEYBOARD_FIFO;++i) {
+        expect(i%2?'b':'a');
+    }
+    empty();
     ria_core_t core;ria_core_init(&core,xram);ria_console_t console;ria_console_init(&console,discard,receive,&q);
     for(unsigned i=0;i<40;++i)key(0,4+i%2);
     assert(ria_console_task(&core,&console));assert(core.rx_count==RIA_RX_FIFO&&q.count==8);

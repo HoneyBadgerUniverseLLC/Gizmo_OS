@@ -243,6 +243,7 @@ def load_key(path):
 # --------------------------------------------------------------------------
 
 def build_loopback(root, out_dir):
+    os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, "net_diag_loopback")
     sources = [
         os.path.join(root, "tests", "net_diag_loopback.c"),
