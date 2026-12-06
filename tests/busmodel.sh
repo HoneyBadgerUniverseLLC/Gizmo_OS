@@ -32,3 +32,10 @@ python3 tests/busmodel/life_test.py
 python3 tests/busmodel/tessera_gfx_test.py
 
 python3 tests/busmodel/management_test.py
+
+python3 tests/busmodel/hardware_apps_test.py
+
+python3 tests/hb_relay_test.py
+python3 tests/hb_apps_test.py
+
+python3 tests/hb_files_test.py

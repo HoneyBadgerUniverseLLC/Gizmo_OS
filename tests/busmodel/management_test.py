@@ -16,8 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     class Stage(c.Structure):
         _fields_=[("image",c.c_uint8*8192),("output",c.c_uint8*1024),
                   ("expected",c.c_uint16),("used",c.c_uint16),("output_len",c.c_uint16),
-                  ("input_pos",c.c_uint8),*[(x,c.c_bool) for x in
-                  ("sealed","ready","running","done","interrupted","truncated","prompt_pending")]]
+                  ("input_pos",c.c_uint8),("input_len",c.c_uint8),("input",c.c_uint8*64),*[(x,c.c_bool) for x in
+                  ("sealed","ready","running","done","interrupted","truncated","prompt_pending","ram_launch")]]
     dll.mgmt_stage_command.argtypes=[c.POINTER(Stage),c.c_char_p,c.c_char_p,c.c_size_t,c.POINTER(c.c_size_t)]
     dll.mgmt_stage_command.restype=c.c_bool
     dll.mgmt_stage_service.argtypes=[c.POINTER(Stage),c.POINTER(c.c_uint8),c.c_uint8]
@@ -72,8 +72,32 @@ with tempfile.TemporaryDirectory() as tmp:
     result=m.cmd("result").split();assert result[0]=="done"
     out=b"".join(bytes.fromhex(m.cmd(f"out:{i:04x}")) for i in range(0,int(result[1]),44))
     assert b"Hello from a native GizmoOS application!" in out,out
+    # The remote shell line is executed by the same physical-style CPU model.
+    assert m.cmd("shell:6563686f0d") is None
+    assert m.cmd("shell:"+("x"*41).encode().hex()) is None
+    assert m.cmd("shell:"+b"echo remote shell".hex())=="queued"
+    assert m.cmd("shell:"+b"echo overlap".hex()) is None
+    assert m.cmd("key:71") is None  # earlier command not delivered
+    machine.ria.feed_rx(m.input())
+    wait(lambda:m.stage.done)
+    out=b"".join(bytes.fromhex(m.cmd(f"out:{i:04x}")) for i in range(0,m.stage.output_len,44))
+    assert b"remote shell\r\n" in out
+    # Exercise actual interactive shell Nim: observe prompt before input.
+    assert m.cmd("shell:"+b"nim".hex())=="queued"
+    machine.ria.feed_rx(m.input())
+    wait(lambda:m.stage.output_len>=50)
+    assert m.cmd("result").startswith("running")
+    out=b"".join(bytes.fromhex(m.cmd(f"out:{i:04x}")) for i in range(0,m.stage.output_len,44))
+    assert b"Nim" in out
+    assert m.cmd("key:00") is None
+    assert m.cmd("key:71")=="queued"
+    assert m.cmd("key:71") is None
+    machine.ria.feed_rx(m.input())
+    wait(lambda:m.stage.done)
+    out=b"".join(bytes.fromhex(m.cmd(f"out:{i:04x}")) for i in range(0,m.stage.output_len,44))
+    assert b"Game ended." in out
     assert m.cmd("launch")=="queued"
     dll.mgmt_stage_local_input(c.byref(m.stage))
     assert m.cmd("result").startswith("interrupted") and not m.input()
     assert m.cmd("launch") is None
-    print("PASS volatile upload, strict offsets, digest, native execution, captured greeting, return and local-input interruption")
+    print("PASS volatile upload, strict offsets, digest, native execution, captured greeting, shell command, interactive key, return and local-input interruption")

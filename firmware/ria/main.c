@@ -276,7 +276,12 @@ static bool console_rx(void *ctx, uint8_t *byte)
     (void)ctx;
 #ifdef GIZMO_KEYBOARD_HOST
 #ifdef GIZMO_NET_MGMT
-    if(keyboard_host_pop(byte)){mgmt_stage_local_input(&management);return true;}
+    if(keyboard_host_pop(byte)){
+        /* Local keyboard wins. Discard only still-buffered remote bytes
+         * when a remote operation owned the receive path. */
+        if(management.running){core.rx_count=0;core.rx_head=0;}
+        mgmt_stage_local_input(&management);return true;
+    }
     return mgmt_stage_input(&management,byte);
 #else
     return keyboard_host_pop(byte);
@@ -446,12 +451,15 @@ static void program_loop(void)
 static bool management_command(void *ctx,const char *name,char *out,size_t cap,size_t *len) {
     (void)ctx;
     int written=-1;
-    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link1 / native ABI 1.0");
-    else if(!strcmp(name,"help"))written=snprintf(out,cap,"version status mount begin put seal launch result out stage");
+    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link2 / native ABI 1.0");
+    else if(!strcmp(name,"help"))written=snprintf(out,cap,"version status mount begin put seal launch result out stage shell key");
     else if(!strcmp(name,"status"))written=snprintf(out,cap,"uptime %lu s, shell %s",
         (unsigned long)(to_ms_since_boot(get_absolute_time())/1000u),management.ready?"ready":"busy");
     else if(!strcmp(name,"mount"))written=snprintf(out,cap,"storage %lu sectors, read-only",(unsigned long)storage_host_sectors());
-    else return mgmt_stage_command(&management,name,out,cap,len);
+    else {
+        if(!strncmp(name,"key:",4)&&core.rx_count)return false;
+        return mgmt_stage_command(&management,name,out,cap,len);
+    }
     if(written<0||(size_t)written>=cap)return false;
     *len=(size_t)written;return true;
 }
@@ -617,6 +625,10 @@ reboot_kernel:
 #ifdef GIZMO_KEYBOARD_HOST
         uint32_t now = time_us_32();
         if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }
+#endif
+#ifdef GIZMO_NET_MGMT
+        /* No unconsumed remote key may carry over into the next shell line. */
+        if(management.running&&management.prompt_pending){core.rx_count=0;core.rx_head=0;}
 #endif
         ria_console_task(&core, &console);
 #ifdef GIZMO_NET_MGMT

@@ -19,6 +19,11 @@ static bool number(const char *s, unsigned *v) {
 static bool reply(char *out,size_t cap,size_t *n,const char *s) {
     size_t len=strlen(s);if(len>=cap)return false;memcpy(out,s,len);*n=len;return true;
 }
+static void start(mgmt_stage_t *m,const uint8_t *input,uint8_t len,bool ram) {
+    m->running=true;m->ready=false;m->done=false;m->interrupted=false;
+    m->truncated=false;m->output_len=0;m->input_pos=0;m->input_len=len;
+    m->ram_launch=ram;memcpy(m->input,input,len);
+}
 bool mgmt_stage_command(mgmt_stage_t *m,const char *cmd,char *out,size_t cap,size_t *n) {
     unsigned v; char text[96]; size_t len=strlen(cmd);
     if(!strcmp(cmd,"stage")) {
@@ -30,7 +35,7 @@ bool mgmt_stage_command(mgmt_stage_t *m,const char *cmd,char *out,size_t cap,siz
                  m->output_len,m->truncated?"truncated":"complete");
         return reply(out,cap,n,text);
     }
-    if(!strncmp(cmd,"out:",4)&&len==8&&number(cmd+4,&v)&&v<=m->output_len&&!m->running) {
+    if(!strncmp(cmd,"out:",4)&&len==8&&number(cmd+4,&v)&&v<=m->output_len) {
         unsigned take=m->output_len-v;if(take>44)take=44;
         for(unsigned i=0;i<take;i++){uint8_t b=m->output[v+i];text[2*i]=hex[b>>4];text[2*i+1]=hex[b&15];}
         text[2*take]=0;return reply(out,cap,n,text);
@@ -54,7 +59,28 @@ bool mgmt_stage_command(mgmt_stage_t *m,const char *cmd,char *out,size_t cap,siz
         text[64]=0;m->sealed=true;return reply(out,cap,n,text);
     }
     if(!strcmp(cmd,"launch")&&m->sealed&&m->ready&&!m->running) {
-        m->running=true;m->ready=false;m->done=false;m->interrupted=false;m->truncated=false;m->output_len=0;m->input_pos=0;
+        start(m,(const uint8_t *)launch,sizeof launch-1,true);
+        return reply(out,cap,n,"queued");
+    }
+    /* The authenticated operator can send one printable shell line, but
+       not embedded line endings or control bytes. A single CR is added. */
+    if(!strncmp(cmd,"shell:",6)&&len>=8&&len<=86&&!(len&1u)&&m->ready&&!m->running) {
+        uint8_t tmp[41]; unsigned bytes=(unsigned)(len-6)/2;
+        for(unsigned i=0;i<bytes;i++){
+            int a=nibble(cmd[6+2*i]),b=nibble(cmd[7+2*i]);
+            if(a<0||b<0)return false;
+            unsigned v=(unsigned)(a*16+b);if(v<32||v>126)return false;tmp[i]=(uint8_t)v;
+        }
+        tmp[bytes]=13;start(m,tmp,(uint8_t)(bytes+1),false);
+        return reply(out,cap,n,"queued");
+    }
+    /* One key per request, not an unbounded terminal buffer. The caller
+       must wait for the application's prompt before sending input. */
+    if(!strncmp(cmd,"key:",4)&&len==6&&m->running&&!m->prompt_pending&&m->input_pos==m->input_len) {
+        int a=nibble(cmd[4]),b=nibble(cmd[5]);if(a<0||b<0)return false;
+        unsigned v=(unsigned)(a*16+b);
+        if(v!=3&&v!=8&&v!=9&&v!=10&&v!=13&&v!=27&&v!=127&&(v<32||v>126))return false;
+        m->input[0]=(uint8_t)v;m->input_len=1;m->input_pos=0;
         return reply(out,cap,n,"queued");
     }
     return false;
@@ -64,7 +90,7 @@ uint8_t mgmt_stage_service(mgmt_stage_t *m,uint8_t *ram,uint8_t op) {
     if(op==MGMT_READY) {
         m->prompt_pending=true;return STORAGE_OK;
     }
-    if(op!=MGMT_READ||!m->running||!m->sealed)return STORAGE_UNSUPPORTED;
+    if(op!=MGMT_READ||!m->running||!m->sealed||!m->ram_launch)return STORAGE_UNSUPPORTED;
     const uint8_t *q=ram+STORAGE_REQ_ADDR+13;
     uint32_t off=(uint32_t)q[0]|(uint32_t)q[1]<<8|(uint32_t)q[2]<<16|(uint32_t)q[3]<<24;
     if(off>=m->used)return STORAGE_END;
@@ -73,12 +99,13 @@ uint8_t mgmt_stage_service(mgmt_stage_t *m,uint8_t *ram,uint8_t op) {
     return STORAGE_OK;
 }
 bool mgmt_stage_input(mgmt_stage_t *m,uint8_t *b) {
-    if(!m->running||m->input_pos>=sizeof launch-1)return false;
-    *b=(uint8_t)launch[m->input_pos++];return true;
+    if(!m->running||m->prompt_pending||m->input_pos>=m->input_len)return false;
+    *b=m->input[m->input_pos++];return true;
 }
 void mgmt_stage_local_input(mgmt_stage_t *m) {
     m->ready=false;m->prompt_pending=false;
     if(m->running){m->running=false;m->interrupted=true;m->output_len=0;}
+    m->input_len=m->input_pos=0;m->ram_launch=false;
 }
 void mgmt_stage_output(mgmt_stage_t *m,uint8_t b) {
     if(!m->running)return;
@@ -90,5 +117,6 @@ void mgmt_stage_finish_prompt(mgmt_stage_t *m) {
     if(!m->prompt_pending)return;
     m->prompt_pending=false;
     if(m->running){m->running=false;m->done=true;}
+    m->input_len=m->input_pos=0;m->ram_launch=false;
     m->ready=true;
 }

@@ -60,3 +60,25 @@ returned to its shell. Client pacing was increased to 250 ms after a
 response because shorter gaps occasionally triggered rate limiting.
 Larger uploads, interactive programs and extended stability remain
 unqualified. BOOTSEL is still required for firmware changes.
+
+## link2 development candidate
+
+Adds a bounded authenticated remote shell line (up to 40 printable
+ASCII characters), detached execution, incremental console collection,
+and single-key input while a command is running. Local keyboard
+interrupts remote tracking; queued remote bytes are discarded on local
+takeover and prompt completion. A trusted application is still not
+sandboxed, and this is not a general terminal emulator. Output is
+limited to 1024 bytes; no OTA or persistent installation.
+
+    python3 tools/gizmo_manage.py --host DEVICE shell "help utils"
+    python3 tools/gizmo_manage.py --host DEVICE shell "nim" --detach
+    python3 tools/gizmo_manage.py --host DEVICE collect
+    python3 tools/gizmo_manage.py --host DEVICE key 71
+
+The native shell gained uname, mem, head, wc, bounded hex dump and
+aliases dir, cls, type, rm and mv. Storage remains read-only on the
+media profile. The host CPU/storage model tests pass; link2 has
+compiled but has not been flashed or tested on physical hardware.
+The existing link1 firmware remains installed and is the known-good
+recovery image.

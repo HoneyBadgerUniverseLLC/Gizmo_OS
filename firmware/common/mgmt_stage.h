@@ -10,7 +10,8 @@ typedef struct {
     uint8_t image[MGMT_STAGE_CAP], output[1024];
     uint16_t expected, used, output_len;
     uint8_t input_pos;
-    bool sealed, ready, running, done, interrupted, truncated, prompt_pending;
+    uint8_t input_len, input[64];
+    bool sealed, ready, running, done, interrupted, truncated, prompt_pending, ram_launch;
 } mgmt_stage_t;
 bool mgmt_stage_command(mgmt_stage_t *, const char *, char *, size_t, size_t *);
 uint8_t mgmt_stage_service(mgmt_stage_t *, uint8_t *, uint8_t);

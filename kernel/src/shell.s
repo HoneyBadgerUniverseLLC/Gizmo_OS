@@ -12,6 +12,17 @@
 .set last_cr, $1e42
 .set pkg_index, $1e4a
 .set run_service, $1e4b
+.set util_mode, $1e4c
+.set util_lines, $1e4d
+.set util_words, $1e51
+.set util_bytes, $1e55
+.set util_inword, $1e59
+.set util_value, $1e5a
+.set util_trial, $1e5e
+.set util_digit, $1e62
+.set util_power, $1e63
+.set util_started, $1e64
+.set util_byte, $1e65
 .set ptr, $10
 .set remaining, $12
 .set stor_status, $13
@@ -159,6 +170,79 @@ dispatch:
     bne nonempty
     jmp prompt
 nonempty:
+
+    MATCH cmd_utilhelp
+    bcc 1f
+    PRINT util_help
+    jmp prompt
+1:  MATCH cmd_uname
+    bcs util_uname
+    MATCH cmd_unamea
+    bcc 2f
+util_uname:
+    PRINT sysinfo_text
+    jmp prompt
+2:  MATCH cmd_mem
+    bcc 3f
+    PRINT mem_text
+    jmp prompt
+3:  MATCH cmd_dir
+    bcc 4f
+    jmp ls_command
+4:  MATCH cmd_cls
+    bcc 5f
+    PRINT clear_text
+    jmp prompt
+5:  MATCH cmd_head
+    bcs util_usage
+    MATCH cmd_wc
+    bcs util_usage
+    MATCH cmd_od
+    bcs util_usage
+    MATCH cmd_hexdump
+    bcc 6f
+util_usage:
+    PRINT util_file_usage
+    jmp prompt
+6:  ldx #<head_prefix
+    ldy #>head_prefix
+    jsr match_prefix
+    bcc 7f
+    lda #0
+    jmp util_file
+7:  ldx #<wc_prefix
+    ldy #>wc_prefix
+    jsr match_prefix
+    bcc 8f
+    lda #1
+    jmp util_file
+8:  ldx #<od_prefix
+    ldy #>od_prefix
+    jsr match_prefix
+    bcs util_hex
+    ldx #<hexdump_prefix
+    ldy #>hexdump_prefix
+    jsr match_prefix
+    bcc 9f
+util_hex:
+    lda #2
+    jmp util_file
+9:  ldx #<type_prefix
+    ldy #>type_prefix
+    jsr match_prefix
+    bcc 10f
+    jmp cat_command
+10: ldx #<rm_prefix
+    ldy #>rm_prefix
+    jsr match_prefix
+    bcc 11f
+    jmp del_command
+11: ldx #<mv_prefix
+    ldy #>mv_prefix
+    jsr match_prefix
+    bcc 12f
+    jmp ren_command
+12:
     MATCH cmd_help
     bcc not_help
     PRINT help_text
@@ -420,7 +504,7 @@ erase_text: .byte 8,32,8,0
 cancel_text: .asciz "^C\r\n"
 overflow_text: .asciz "Line too long (63 chars).\r\n"
 unknown_text: .asciz "Unknown command. Try help.\r\n"
-help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\n"
+help_text: .asciz "help  version  about  sysinfo  echo [text]  clear\r\nascii  calc HH+HH  nim\r\nls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\nrun NAME  apps  pkg list\r\nwrite NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\nhelp utils  (Unix-style utilities)\r\n"
 version_text: .asciz "GizmoOS 0.1.0-dev / ABI 1.0\r\n"
 about_text: .asciz "GizmoOS - Honey Badger Universe LLC\r\n"
 sysinfo_text: .asciz "RP6502 / W65C02S / native kernel / USB console\r\n"
@@ -1216,6 +1300,15 @@ del_command:
     bcs del_named
     jmp bad_name
 del_named:
+    lda line,y
+    beq del_send
+    cmp #32
+    bne del_bad_args
+    iny
+    bra del_named
+del_bad_args:
+    jmp bad_name
+del_send:
     lda #svc_delete
     jsr stor_cmd
     cmp #stor_ok
@@ -1237,18 +1330,31 @@ ren_first:
     jsr req_at
     ldy wtmp
     ldx #0
+ren_skip:
+    lda line,y
+    cmp #32
+    bne ren_copy
+    iny
+    bra ren_skip
 ren_copy:
     cpy line_len
     beq ren_end
     lda line,y
     iny
     cmp #$20
-    beq ren_copy          ; skip separators between the names
+    beq ren_trailing
     cpx #12
     bcs ren_bad
     sta rw0_data
     inx
     bra ren_copy
+ren_trailing:
+    lda line,y
+    beq ren_end
+    cmp #32
+    bne ren_bad
+    iny
+    bra ren_trailing
 ren_end:
     cpx #0
     beq ren_bad
@@ -1490,3 +1596,291 @@ run_bad_chunk:
 run_failed:
     jsr stor_report
     jmp prompt
+
+
+; Unix-style utilities. A single streaming reader serves three commands;
+; no file is loaded into the application's SRAM slot.
+util_file:
+    sta util_mode
+    jsr stor_path
+    bcs util_valid
+    jmp bad_name
+util_valid:
+    ldx #12
+    lda #0
+1:  sta util_lines,x
+    dex
+    bpl 1b
+    sta cat_off
+    sta cat_off+1
+    sta cat_off+2
+    sta cat_off+3
+util_next:
+    lda #13
+    jsr req_at
+    ldx #0
+2:  lda cat_off,x
+    sta rw0_data
+    inx
+    cpx #4
+    bne 2b
+    lda #svc_path_read
+    jsr stor_cmd
+    cmp #stor_end
+    bne 3f
+    jmp util_done
+3:  cmp #stor_ok
+    beq 4f
+    jmp util_error
+4:  jsr resp_begin
+    lda rw0_data
+    sta cat_count
+    lda rw0_data
+    sta cat_got
+    lda rw0_data
+    bne util_bad_reply
+    lda cat_got
+    beq util_bad_reply
+    cmp #254
+    bcs util_bad_reply
+    clc
+    adc #2
+    cmp cat_count
+    bne util_bad_reply
+    lda cat_got
+    sta cat_count
+util_read:
+    lda rw0_data
+    sta util_byte
+    ldx util_mode
+    beq util_head
+    cpx #1
+    beq util_wc
+    jmp util_dump
+util_bad_reply:
+    lda #stor_io
+util_error:
+    jsr stor_report
+    jmp prompt
+util_head:
+    lda util_byte
+    jsr util_safe_char
+    lda util_byte
+    cmp #10
+    bne util_advance
+    inc util_lines
+    lda util_lines
+    cmp #10
+    bne util_advance
+    jmp prompt
+util_wc:
+    lda util_byte
+    cmp #10
+    bne 5f
+    ldx #0
+    jsr util_inc
+5:  lda util_byte
+    cmp #32
+    beq util_space
+    cmp #9
+    bcc util_word
+    cmp #14
+    bcc util_space
+util_word:
+    lda util_inword
+    bne util_advance
+    lda #1
+    sta util_inword
+    ldx #4
+    jsr util_inc
+    bra util_advance
+util_space:
+    lda #0
+    sta util_inword
+    bra util_advance
+util_dump:
+    lda util_bytes
+    and #15
+    bne 6f
+    lda util_bytes
+    beq dump_address
+    PRINT newline_text
+dump_address:
+    lda util_bytes+1
+    jsr print_hex
+    lda util_bytes
+    jsr print_hex
+    lda #':'
+    jsr shell_putc
+6:  lda #' '
+    jsr shell_putc
+    lda util_byte
+    jsr print_hex
+util_advance:
+    ldx #8
+    jsr util_inc
+    lda util_mode
+    cmp #2
+    bne 7f
+    lda util_bytes+1
+    beq 7f
+    PRINT dump_limit
+    jmp prompt
+7:  dec cat_count
+    beq 8f
+    jmp util_read
+8:  clc
+    lda cat_off
+    adc cat_got
+    sta cat_off
+    lda cat_off+1
+    adc #0
+    sta cat_off+1
+    lda cat_off+2
+    adc #0
+    sta cat_off+2
+    lda cat_off+3
+    adc #0
+    sta cat_off+3
+    jmp util_next
+util_done:
+    lda util_mode
+    cmp #1
+    beq util_wc_done
+    cmp #2
+    bne 10f
+    lda util_bytes
+    beq 10f
+    PRINT newline_text
+10: jmp prompt
+util_wc_done:
+    ldx #0
+    jsr util_decimal
+    lda #' '
+    jsr shell_putc
+    ldx #4
+    jsr util_decimal
+    lda #' '
+    jsr shell_putc
+    ldx #8
+    jsr util_decimal
+    PRINT newline_text
+    jmp prompt
+
+; A printable byte or CR/LF/TAB; everything else is escaped.
+util_safe_char:
+    cmp #9
+    beq util_safe
+    cmp #10
+    beq util_safe
+    cmp #13
+    beq util_safe
+    cmp #32
+    bcc util_escape
+    cmp #127
+    bcc util_safe
+util_escape:
+    pha
+    lda #92
+    jsr shell_putc
+    lda #'x'
+    jsr shell_putc
+    pla
+    jmp print_hex
+util_safe:
+    jmp shell_putc
+
+; Increment one of the three 32-bit counters at offsets 0, 4, 8.
+util_inc:
+    inc util_lines,x
+    bne 11f
+    inc util_lines+1,x
+    bne 11f
+    inc util_lines+2,x
+    bne 11f
+    inc util_lines+3,x
+11: rts
+
+; Unsigned 32-bit decimal using powers of ten; at most 90 subtractions.
+util_decimal:
+    ldy #0
+12: lda util_lines,x
+    sta util_value,y
+    inx
+    iny
+    cpy #4
+    bne 12b
+    lda #0
+    sta util_power
+    sta util_started
+decimal_next:
+    lda #'0'
+    sta util_digit
+decimal_try:
+    ldx util_power
+    sec
+    lda util_value
+    sbc util_powers,x
+    sta util_trial
+    lda util_value+1
+    sbc util_powers+1,x
+    sta util_trial+1
+    lda util_value+2
+    sbc util_powers+2,x
+    sta util_trial+2
+    lda util_value+3
+    sbc util_powers+3,x
+    sta util_trial+3
+    bcc decimal_emit
+    ldx #3
+13: lda util_trial,x
+    sta util_value,x
+    dex
+    bpl 13b
+    inc util_digit
+    bra decimal_try
+decimal_emit:
+    lda util_digit
+    cmp #'0'
+    bne decimal_print
+    lda util_started
+    bne decimal_print
+    lda util_power
+    cmp #36
+    bne decimal_advance
+decimal_print:
+    lda #1
+    sta util_started
+    lda util_digit
+    jsr shell_putc
+decimal_advance:
+    clc
+    lda util_power
+    adc #4
+    sta util_power
+    cmp #40
+    bne decimal_next
+    rts
+util_powers:
+    .long 1000000000,100000000,10000000,1000000,100000,10000,1000,100,10,1
+cmd_utilhelp: .asciz "help utils"
+cmd_uname: .asciz "uname"
+cmd_unamea: .asciz "uname -a"
+cmd_mem: .asciz "mem"
+cmd_dir: .asciz "dir"
+cmd_cls: .asciz "cls"
+cmd_head: .asciz "head"
+cmd_wc: .asciz "wc"
+cmd_od: .asciz "od"
+cmd_hexdump: .asciz "hexdump"
+head_prefix: .asciz "head "
+wc_prefix: .asciz "wc "
+od_prefix: .asciz "od "
+hexdump_prefix: .asciz "hexdump "
+type_prefix: .asciz "type "
+rm_prefix: .asciz "rm "
+mv_prefix: .asciz "mv "
+util_help: .asciz "uname [-a]  mem  dir  cls  type PATH\r\nhead PATH (10 lines)  wc PATH (lines words bytes)\r\nod PATH / hexdump PATH (first 256 bytes, hex)\r\nrm NAME  mv OLD NEW (write-enabled media only)\r\n"
+mem_text: .asciz "0000-01FF zero page/stack; 0200-1DFF kernel\r\n1E00-1FFF shell; 2000-FEFF app; FF00-FFFF reserved\r\n64 KiB separate XRAM; not a free-memory counter.\r\n"
+util_file_usage: .asciz "Usage: head|wc|od|hexdump PATH\r\n"
+dump_limit: .asciz "\r\n[256-byte display limit]\r\n"
