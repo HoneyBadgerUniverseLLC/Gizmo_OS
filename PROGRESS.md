@@ -1450,3 +1450,19 @@ and a private local pairing key. No physical flash or live authenticated
 session yet. Mac received ICMP replies from the previously verified
 Gizmo address; the old firmware refuses the management TCP port.
 See docs/GIZMOLINK.md for limits and qualification.
+
+## GizmoLink physical qualification — December 5, 2026
+
+RIA chip d98bf77ccca0054d: media3 recovery verified before writing;
+link1 image b0d7c174b9b50d07dbe8da3c6bd8c94ea42a3d6a1431cceae5ced05d73962f05
+flashed and independently verified. Owner power-cycled. Mac authenticated
+at the previously recorded DHCP address 192.168.1.210; device reported
+link1, shell ready and read-only storage. Initial association took time;
+25 ms client pacing occasionally hit the device command gap. Mac client
+now waits 250 ms from the last successful response. Wirelessly uploaded
+61-byte hello.bin, matched SHA-256
+5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def,
+executed it through runram, captured the greeting and gizmo> prompt, and
+received the explicit return-to-shell result. No USB media writes or OTA
+firmware updates were performed. VGA was unchanged. Private pairing key
+and paired firmware remain local; do not publish either.

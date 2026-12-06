@@ -51,3 +51,12 @@ The link is not a general shell, interactive terminal, persistent package
 installer or OTA updater. Native applications are trusted machine code,
 not sandboxed; if a test hangs, use the local reset/recovery procedure.
 Firmware updates still require BOOTSEL. No automatic flash or reboot.
+
+### Physical result — December 5, 2026
+
+Owner booted link1; Mac authenticated and successfully staged, verified,
+ran and collected output from the native 61-byte HELLO.BIN. The device
+returned to its shell. Client pacing was increased to 250 ms after a
+response because shorter gaps occasionally triggered rate limiting.
+Larger uploads, interactive programs and extended stability remain
+unqualified. BOOTSEL is still required for firmware changes.

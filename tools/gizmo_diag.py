@@ -143,7 +143,7 @@ class Client:
         if ftype == COMMAND:
             # The device refuses commands that arrive faster than its fixed
             # gap, so pace them here instead of triggering rate limits.
-            wait = self.last_command_at + 0.025 - time.monotonic()
+            wait = self.last_command_at + 0.25 - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
             self.last_command_at = time.monotonic()
@@ -220,6 +220,7 @@ class Client:
         payload = self._expect(RESULT)
         if not payload or payload[0] != OK:
             raise DiagError("device reported a failed diagnostic")
+        self.last_command_at = time.monotonic()
         return payload[1:].decode("utf-8", "replace")
 
     def bye(self):
