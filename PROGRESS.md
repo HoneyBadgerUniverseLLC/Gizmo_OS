@@ -1514,3 +1514,7 @@ Host tests pass 1000 partition cases, 256 cluster generations, native
 bus model and stale/duplicate job handling. Pico/OS builds and passes
 1700 host checks. Physical worker execution still pending: Gizmo/OS
 reports shell busy (launch refused); Pico firmware not yet flashed.
+
+Physical three-node Life generation 1 passed after Pico/OS flash and
+Gizmo shell readiness: 0004080e00000000 -> 00000a0c04000000, exact
+match, 35.243 seconds including orchestration. No speedup claim.

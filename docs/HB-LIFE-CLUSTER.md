@@ -39,3 +39,17 @@ Physical Gizmo/OS stripe execution was blocked before launch by the
 busy shell. The new Pico/OS worker firmware is compiled, not flashed.
 This is a separate research tool, not yet graphical TesseraGrid integration,
 direct peer-to-peer mesh networking or a general distributed scheduler.
+
+## Physical qualification — December 5, 2026
+
+Pico/OS candidate b864fe29, UF2 SHA-256
+8b715e3f734348dc11dbc03285a94fcb3c95edde400c21c78c7b17abbd7ab075,
+was flashed after verification against the approved recovery firmware;
+independent flash verification passed. Gizmo/OS link2 remained installed.
+The physical three-node coordinator completed generation 1, changing
+packed board 0004080e00000000 to 00000a0c04000000, exact reference match.
+Elapsed 35.243 seconds including serial trigger, network operations,
+Gizmo native program build and upload, and verification. USB triggered
+Pico's Wi-Fi job; its work and result used Wi-Fi. Gizmo used the paired
+wireless management connection and native VGA computation service.
+This is one verified generation, not a performance or endurance test.
