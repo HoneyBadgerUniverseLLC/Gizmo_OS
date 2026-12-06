@@ -28,3 +28,5 @@ python3 tests/busmodel/netpref_test.py
 python3 tests/busmodel/sound_test.py
 
 python3 tests/busmodel/life_test.py
+
+python3 tests/busmodel/tessera_gfx_test.py

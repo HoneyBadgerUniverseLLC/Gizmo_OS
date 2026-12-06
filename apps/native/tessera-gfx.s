@@ -34,6 +34,9 @@ _app_start:
  sta speed
  sta cx
  sta cy
+ sta undo_valid
+ sta accel_on
+ sta accel_ok
  lda #$a7
  sta rng
  lda #$39
@@ -56,6 +59,7 @@ _app_start:
  lda #0
  sta jobidx
  jsr static_jobs
+ jsr probe_life
 draw:
  lda #0
  sta row
@@ -169,6 +173,8 @@ key:
  KEY 'q',quit
  KEY 'p',play
  KEY 'n',step_key
+ KEY 'u',undo_key
+ KEY 'v',engine_key
  KEY 'c',clear_key
  KEY 'g',glider_key
  KEY 'b',blinker_key
@@ -253,6 +259,7 @@ right:
  inc cx
  jmp draw
 toggle:
+ jsr snapshot
  lda #0
  sta running
  ldx cy
@@ -269,13 +276,16 @@ toggle:
  sta (mid),y
  jmp draw
 clear_key:
+ jsr snapshot
  jsr reset
  jmp draw
 glider_key:
+ jsr snapshot
  jsr reset
  jsr seed_glider
  jmp draw
 blinker_key:
+ jsr snapshot
  jsr reset
  lda #1
  sta board+S*11+18
@@ -283,6 +293,7 @@ blinker_key:
  sta board+S*11+20
  jmp draw
 ship_key:
+ jsr snapshot
  jsr reset
  ldx #0
 1: lda shipptrs,x
@@ -298,6 +309,7 @@ ship_key:
  bne 1b
  jmp draw
 pulsar_key:
+ jsr snapshot
  jsr reset
  ldx #0
 1: lda pulsarptrs,x
@@ -313,6 +325,7 @@ pulsar_key:
  bne 1b
  jmp draw
 random_key:
+ jsr snapshot
  jsr reset
  ldx #0
 random_row:
@@ -419,6 +432,17 @@ halo_ends:
  bne halo_ends
  rts
 step:
+ jsr snapshot
+ lda accel_on
+ beq local_step
+ jsr accelerated_step
+ bcs disable_accel
+ jmp copy_generation
+disable_accel:
+ lda #0
+ sta accel_on
+ sta accel_ok
+local_step:
  jsr halo
  ldx #0
  stx row
@@ -485,6 +509,7 @@ store:
  lda row
  cmp #H
  bne step_row
+copy_generation:
  ldx #0
 copy_pages:
  lda nextboard,x
@@ -506,6 +531,347 @@ copy_tail:
  bne 1f
  inc gen+1
 1: rts
+; One-level undo; rendering shadow is deliberately not restored.
+snapshot:
+ lda gen
+ sta undo_gen
+ lda gen+1
+ sta undo_gen+1
+ ldx #0
+1: lda board,x
+ sta undoboard,x
+ lda board+256,x
+ sta undoboard+256,x
+ lda board+512,x
+ sta undoboard+512,x
+ inx
+ bne 1b
+ ldx #0
+2: lda board+768,x
+ sta undoboard+768,x
+ inx
+ cpx #144
+ bne 2b
+ lda #1
+ sta undo_valid
+ rts
+undo_key:
+ lda #0
+ sta running
+ lda undo_valid
+ beq undo_done
+ ldx #0
+1: lda undoboard,x
+ sta board,x
+ lda undoboard+256,x
+ sta board+256,x
+ lda undoboard+512,x
+ sta board+512,x
+ inx
+ bne 1b
+ ldx #0
+2: lda undoboard+768,x
+ sta board+768,x
+ inx
+ cpx #144
+ bne 2b
+ lda undo_gen
+ sta gen
+ lda undo_gen+1
+ sta gen+1
+ lda #0
+ sta undo_valid
+undo_done:
+ jmp draw
+engine_key:
+ lda accel_ok
+ beq engine_done
+ lda accel_on
+ eor #1
+ sta accel_on
+engine_done:
+ jmp draw
+; Require the exact supported Life protocol, dimensions and feature bits.
+probe_life:
+ lda #GIZMO_CP_LIFE_CAPS
+ sta op
+ jsr req
+ sta $ffe4
+ lda #0
+ sta $ffe4
+ jsr transact
+ bcs probe_done
+ lda reply_len
+ cmp #13
+ bne probe_done
+ lda $ffe4
+ cmp #1
+ bne probe_done
+ lda $ffe4
+ cmp #W
+ bcc probe_done
+ lda $ffe4
+ cmp #H
+ bcc probe_done
+ lda $ffe4
+ lda $ffe4
+ lda $ffe4
+ cmp #1
+ bne probe_done
+ lda $ffe4
+ bne probe_done
+ lda $ffe4
+ and #3
+ cmp #3
+ bne probe_done
+ lda $ffe4
+ and #3
+ cmp #3
+ bne probe_done
+ lda #1
+ sta accel_ok
+probe_done:
+ rts
+
+; Pack 36x22 into 22 rows of five bytes, low bit first.
+pack_board:
+ lda #0
+ sta row
+ sta packedidx
+pack_row:
+ ldx row
+ txa
+ asl a
+ tax
+ lda rowptrs,x
+ sta mid
+ lda rowptrs+1,x
+ sta mid+1
+ lda #0
+ sta bitidx
+ sta packbyte
+ ldy #0
+pack_cell:
+ lda (mid),y
+ beq 1f
+ ldx bitidx
+ lda masks,x
+ ora packbyte
+ sta packbyte
+1: inc bitidx
+ iny
+ lda bitidx
+ cmp #8
+ bne 2f
+ jsr flush_pack
+2: cpy #W
+ bne pack_cell
+ jsr flush_pack
+ inc row
+ lda row
+ cmp #H
+ bne pack_row
+ rts
+flush_pack:
+ ldx packedidx
+ lda packbyte
+ sta packed,x
+ inc packedidx
+ lda #0
+ sta packbyte
+ sta bitidx
+ rts
+
+; Upload two disjoint 55-byte chunks; require a matching acknowledgement.
+upload_board:
+ lda #0
+ sta packedidx
+upload_chunk:
+ lda #GIZMO_CP_RAM_WRITE
+ sta op
+ jsr req
+ sta $ffe4
+ lda #57
+ sta $ffe4
+ lda packedidx
+ sta $ffe4
+ lda #0
+ sta $ffe4
+ ldx packedidx
+ ldy #55
+1: lda packed,x
+ sta $ffe4
+ inx
+ dey
+ bne 1b
+ stx packedidx
+ jsr transact
+ bcs upload_bad
+ lda reply_len
+ cmp #5
+ bne upload_bad
+ lda $ffe4
+ cmp #55
+ bne upload_bad
+ lda packedidx
+ cmp #110
+ bne upload_chunk
+ clc
+ rts
+upload_bad:
+ sec
+ rts
+
+accelerated_step:
+ jsr pack_board
+ jsr upload_board
+ bcs accel_bad
+ lda #GIZMO_CP_LIFESTEP
+ sta op
+ jsr req
+ sta $ffe4
+ lda #11
+ sta $ffe4
+ lda #1
+ sta $ffe4
+ lda #W
+ sta $ffe4
+ lda #H
+ sta $ffe4
+ lda wrap
+ sta $ffe4
+ lda rule
+ sta $ffe4
+ lda #0
+ sta $ffe4
+ sta $ffe4
+ sta $ffe4
+ lda #2
+ sta $ffe4
+ lda #5
+ sta $ffe4
+ lda #0
+ sta $ffe4
+ jsr transact
+ bcs accel_bad
+ lda reply_len
+ cmp #16
+ bne accel_bad
+ lda $ffe4
+ sta expected_pop
+ lda $ffe4
+ sta expected_pop+1
+ lda $ffe4
+ ora $ffe4
+ bne accel_bad
+ jsr download_board
+ bcs accel_bad
+ jsr unpack_board
+ lda actual_pop
+ cmp expected_pop
+ bne accel_bad
+ lda actual_pop+1
+ cmp expected_pop+1
+ bne accel_bad
+ clc
+ rts
+accel_bad:
+ sec
+ rts
+
+download_board:
+ lda #0
+ sta packedidx
+download_chunk:
+ lda #110
+ sec
+ sbc packedidx
+ cmp #32
+ bcc 1f
+ lda #32
+1: sta chunk
+ lda #GIZMO_CP_RAM_READ
+ sta op
+ jsr req
+ sta $ffe4
+ lda #3
+ sta $ffe4
+ lda packedidx
+ sta $ffe4
+ lda #2
+ sta $ffe4
+ lda chunk
+ sta $ffe4
+ jsr transact
+ bcs download_bad
+ lda chunk
+ clc
+ adc #4
+ cmp reply_len
+ bne download_bad
+ ldx packedidx
+ ldy chunk
+2: lda $ffe4
+ sta packed,x
+ inx
+ dey
+ bne 2b
+ stx packedidx
+ cpx #110
+ bne download_chunk
+ clc
+ rts
+download_bad:
+ sec
+ rts
+
+; Only nextboard changes until all rows and the population are validated.
+unpack_board:
+ lda #0
+ sta row
+ sta packedidx
+ sta actual_pop
+ sta actual_pop+1
+unpack_row:
+ ldx row
+ txa
+ asl a
+ tax
+ lda dstptrs,x
+ sta dst
+ lda dstptrs+1,x
+ sta dst+1
+ lda #0
+ sta bitidx
+ ldy #1
+unpack_cell:
+ ldx packedidx
+ lda packed,x
+ ldx bitidx
+ and masks,x
+ beq 1f
+ inc actual_pop
+ bne 2f
+ inc actual_pop+1
+2: lda #1
+1: sta (dst),y
+ iny
+ inc bitidx
+ lda bitidx
+ cmp #8
+ bne 3f
+ inc packedidx
+ lda #0
+ sta bitidx
+3: cpy #W+1
+ bne unpack_cell
+ inc packedidx
+ inc row
+ lda row
+ cmp #H
+ bne unpack_row
+ rts
+
 population:
  lda #0
  sta pop
@@ -617,6 +983,20 @@ shadowptrs: .word shadow+39,shadow+77,shadow+115,shadow+153,shadow+191,shadow+22
 shadow: .space 912,0
 board: .space 912,0
 nextboard: .space 912,0
+undoboard: .space 912,0
+undo_gen: .word 0
+undo_valid: .byte 0
+accel_ok: .byte 0
+accel_on: .byte 0
+packed: .space 110,0
+packedidx: .byte 0
+bitidx: .byte 0
+packbyte: .byte 0
+chunk: .byte 0
+expected_pop: .word 0
+actual_pop: .word 0
+reply_len: .byte 0
+masks: .byte 1,2,4,8,16,32,64,128
 
 ; Static graphics and acknowledged dirty-rectangle rendering.
 ; The mode uses 36x22 cells on an 8-pixel pitch. A full redraw occurs only
@@ -712,6 +1092,12 @@ status_line:
  clc
  adc #'1'
  sta statustext+34
+ lda accel_on
+ beq 11f
+ lda #'V'
+ bne 12f
+11: lda #'C'
+12: sta statustext+36
  ; Clear only status line, preserving the board and help.
  lda #GIZMO_GFX_RECT
  sta op
@@ -732,13 +1118,13 @@ status_line:
  sta op
  jsr req
  sta $ffe4
- lda #41
+ lda #43
  sta $ffe4
  ldx #0
 9: lda statusargs,x
  sta $ffe4
  inx
- cpx #41
+ cpx #43
  bne 9b
  jsr transact
  bcc 10f
@@ -784,6 +1170,7 @@ bad:
 ack:
     jsr resp
     lda $ffe4
+    sta reply_len
     cmp #4
     bcc bad
     lda $ffe4
@@ -837,13 +1224,14 @@ cellcolor: .byte 0
 statuspos: .byte 0
 statusrect: .byte 8,0,18,0,48,1,8,0,0
 statusargs: .byte 8,0,18,0,1,15
-statustext: .ascii "Gen 00000 Pop 00000 B3 /S23   F P 1"
+statustext: .ascii "Gen 00000 Pop 00000 B3 /S23   F P 1 C"
 jobs:
- .byte 64,0,65,1,1,66,1,0,68,9,16,0,32,0,32,1,176,0
- .byte 1,73,31,8,0,5,0,1,14,84,101,115,115,101,114,97,71,114
- .byte 105,100,32,48,46,51,32,124,32,71,105,122,109,111,79,83,73,40
- .byte 8,0,214,0,1,15,87,65,83,68,32,109,111,118,101,32,83,80
- .byte 65,67,69,32,101,100,105,116,32,80,32,112,108,97,121,32,78,32
- .byte 115,116,101,112,73,41,8,0,226,0,1,11,71,32,66,32,76,32
- .byte 79,32,82,32,67,32,112,97,116,116,101,114,110,115,32,84,32,72
- .byte 32,43,47,45,32,81,32,113,117,105,116,255
+ .byte 64,0,65,1,1,66,1,0,68,9,16,0,32,0,32,1
+ .byte 176,0,1,73,31,8,0,5,0,1,14,84,101,115,115,101
+ .byte 114,97,71,114,105,100,32,48,46,52,32,124,32,71,105,122
+ .byte 109,111,79,83,73,40,8,0,214,0,1,15,87,65,83,68
+ .byte 32,109,111,118,101,32,83,80,65,67,69,32,101,100,105,116
+ .byte 32,80,32,112,108,97,121,32,78,32,115,116,101,112,73,44
+ .byte 8,0,226,0,1,11,71,32,66,32,76,32,79,32,82,32
+ .byte 67,32,32,84,32,72,32,32,43,47,45,32,32,85,32,117
+ .byte 110,100,111,32,86,32,101,110,103,105,110,101,255

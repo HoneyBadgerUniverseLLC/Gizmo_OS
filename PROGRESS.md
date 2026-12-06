@@ -1410,3 +1410,28 @@ Limitation: none of the counters have been observed on hardware, and a
 clean reading does not rule out an analogue cause. The gfx5 VGA image was
 rebuilt with the diagnostics (`3f030beb…`, later commits rebuild it again);
 no image was flashed.
+
+## GFX5 hardware and combined RIA candidate — December 5, 2026
+
+Owner reported HELLO.BIN printed its greeting on media3 RIA. HELLO.BIN
+and GFXCHECK.BIN were installed on Y with checksum verification; nine
+existing applications were preserved. GFX5 was flashed and verified
+twice; the previous gfx4 was backed up and independently verified.
+Owner reported the quick graphics test was all good. No exact counters
+or extended stability evidence were captured. RIA remains media3.
+
+Combined RIA built from 4a12b74 with keyboard, read-only storage, PIO1,
+return-capable coprocessor, Wi-Fi client, TLS, profile persistence and
+audio enabled. Arm GNU 14.3.1 was used; the Homebrew toolchain lacked
+libc. Candidate build/ria-media-life-gcc14/gizmo_ria.uf2, media4,
+SHA256 c35c11c99e11e36139e44d445766d4cd2143e62076d3f1a6a2b16bb266d617b3.
+Busmodel, coproc, graphics, keyboard, network client, profile and TLS
+tests passed. No flash performed; inbound diagnostic server is off.
+
+The recorded P2 application source was absent from 4a12b74. Restored
+the reproducible graphical app build and regression test, implemented
+one-level undo and opt-in VGA Life engine with capability, reply
+length and population checks. Legacy/refused/mismatched worker paths
+fall back to the CPU. The graphical test passes against the actual C
+worker. Rotate/mirror and extra patterns from the earlier note have
+not yet been recovered or reimplemented; physical test pending.
