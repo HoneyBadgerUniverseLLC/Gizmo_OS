@@ -1480,3 +1480,16 @@ all pairings, three-player Nim, shared 8x8 Life, notes, counter,
 revision conflicts and invalid moves. Dedicated Pico/OS hblink command
 compiled on its isolated branch; not flashed. No persistent install,
 direct peer socket, graphical TesseraGrid synchronization or OTA yet.
+
+## HB Link Desktop and FileShare — December 5, 2026
+
+Tk desktop smoke test passed: messaging, tic-tac-toe move, Life cell,
+512-byte synthetic binary upload/download and SHA-256 verification,
+exclusive output creation, and clean shutdown. File protocol host
+tests passed all six ordered node pairings with invalid offset,
+premature seal/read, occupied slot, and unsafe filename rejection.
+Physical Pico/OS upload -> Mac digest -> Gizmo/OS hex read passed for
+12 binary bytes (including NUL and high-bit bytes), digest
+c3a8529fe7cb92cfcf3e060e7291cee8a9e5075e757866cee21c962746574d84.
+No device disk writes, native filesystem transfer UI, peer-to-peer
+listener or OTA implemented in this increment. Existing firmware intact.

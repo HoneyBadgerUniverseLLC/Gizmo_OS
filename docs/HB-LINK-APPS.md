@@ -68,3 +68,41 @@ The shared counter passed a physical Mac/Pico/Gizmo sequence.
 A physical tic-tac-toe test also passed: Pico/OS played cell 1, Gizmo/OS
 played cell 5 and Mac read X../.O./... at revision 2. The physical
 tests used the existing firmware on both devices, without flashing.
+
+## HB Link Desktop
+
+On macOS with Python 3 and Tk installed, run:
+
+    python3 tools/hb_desktop.py --bind YOUR_PRIVATE_IPV4 --port 8766
+
+The desktop owns a temporary relay for the lifetime of its window. Copy the
+displayed room URL into the existing Pico/OS and Gizmo/OS clients.
+Tabs cover messages, all tic-tac-toe pairings, three-player Nim, collaborative
+Life, counter and notes, and temporary file offers. Close the window to
+discard the room. No launch agent or permanent network service is installed.
+
+File exchange is bounded to 4096 bytes per direction, with one occupied slot
+per ordered pair. The sender begins a named offer, sends 24-byte hex chunks
+at strict sequential offsets, and seals it. The receiver reads the manifest
+and the sealed chunks, then verifies length and SHA-256. A desktop save
+requires an explicit destination and refuses to overwrite any file.
+For the device command clients, paths relative to the room are:
+
+    f/begin/FROM/TO/NAME/SIZE
+    f/put/FROM/TO/ID/OFFSET/HEX
+    f/seal/FROM/TO/ID
+    f/status/FROM/TO
+    f/get/FROM/TO/ID/OFFSET
+    f/discard/FROM/TO/ID
+
+The small physical test transferred bytes 00 01 02 03 41 7F 80 FE FF
+0A 0D 2A from Pico/OS via the Mac to Gizmo/OS, using the existing
+firmware. The Mac matched the SHA-256 digest, and Gizmo/OS returned the
+exact 12 bytes as hex text. This proves the transport, not native
+binary file save or autonomous transfer on either device. The room
+is not encrypted or authenticated per node. Use only non-sensitive
+data on a trusted LAN and stop the room when finished.
+
+The desktop GUI smoke test uses synthetic files, checks its actual
+upload and receive methods, verifies the bytes and checks that an
+existing output file is not overwritten. It does not use personal files.
