@@ -1347,3 +1347,35 @@ Limitation to disclose: an earlier cleanup removed the untracked `build/`
 tree, including the previous gfx4/media4 UF2 artifacts quoted in the
 handoff; the gfx3/media3 and other recovery images in `~/Gizmo-recovery`
 are untouched, and the previous source revisions remain in git.
+
+## 2026-12-05 P2 increment: undo, transforms and a larger catalog
+
+TesseraGrid 0.4 now carries the editing features the handoff asked for
+short of file I/O:
+
+- **Undo.** Every board mutation (step on either engine, pattern stamp,
+  clear, cursor edit, transform) snapshots board, generation and
+  population, so `U` restores exactly what was on screen and pauses. It is
+  single level and idempotent; a second press cannot walk further back.
+- **Rotate and mirror.** `[` and `]` rotate the 13 × 13 area centred on the
+  cursor; `X` mirrors it. That window is the size of the pulsar, so every
+  built-in pattern can be reoriented. The window is copied to a scratch
+  buffer first, so a transform never reads cells it already overwrote, and
+  an operation within six cells of a board edge is ignored rather than
+  clipped.
+- **Catalog.** Beacon, acorn and pentadecathlon join glider, blinker,
+  lightweight spaceship and pulsar. The on-screen help is regenerated to
+  list the new keys.
+
+`tests/tessera_accel_test.py` checks undo semantics, all three transforms
+against an independent window-rotation reference, the four-turn identity,
+the edge refusal, the help text itself, and that an edited board still
+steps correctly on the VGA worker. Text and graphics app tests still pass.
+
+Not done yet in P2: save/load and screenshot export both need writable
+storage, which is a separate unqualified path (read-only storage is the
+current hardware-qualified configuration); mouse and gamepad need HID
+event delivery beyond boot-mouse-less keyboard. Both remain open.
+
+TESSERA4.BIN is now `00576a004442f65d4690b2c0dbd0232543bb7ea9488579072001922c3b498aa8`;
+TESSERA2.BIN is unchanged at `9ee5ea12…`. Nothing flashed.
