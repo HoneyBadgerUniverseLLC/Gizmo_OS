@@ -541,7 +541,13 @@ int platform_listdir(const char *path, gizmo_dirent_t *entries, int max)
         }
         entries[count].name[n] = '\0';
         entries[count].size = 0;
-        entries[count].isdir = (de->d_type == DT_DIR);
+        /* d_type is not part of POSIX and may be unavailable or unknown.
+         * Query the directory entry instead of relying on an extension. */
+        char fullpath[4096];
+        struct stat st;
+        int len = snprintf(fullpath, sizeof fullpath, "%s/%s", path, de->d_name);
+        entries[count].isdir = len >= 0 && (size_t)len < sizeof fullpath &&
+                               stat(fullpath, &st) == 0 && S_ISDIR(st.st_mode);
         ++count;
     }
     closedir(dir);
