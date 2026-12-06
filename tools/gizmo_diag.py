@@ -182,7 +182,9 @@ class Client:
             self.buffer += chunk
 
     def _expect(self, wanted):
-        ftype, _seq, payload = self._recv()
+        ftype, seq, payload = self._recv()
+        if seq != self.seq:
+            raise DiagError("response sequence mismatch")
         if ftype == ERROR:
             code = payload[0] if payload else BAD_STATE
             text = payload[1:].decode("ascii", "replace")
@@ -210,9 +212,9 @@ class Client:
         self.max_payload = struct.unpack("<H", info[2:4])[0]
         return session_id
 
-    def command(self, name):
+    def command(self, name, extended=False):
         text = name.encode("ascii")
-        if not 0 < len(text) < NAME_MAX:
+        if not 0 < len(text) < (MAX_PAYLOAD if extended else NAME_MAX):
             raise DiagError("command name length")
         self._send(COMMAND, text)
         payload = self._expect(RESULT)

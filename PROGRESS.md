@@ -1435,3 +1435,18 @@ length and population checks. Legacy/refused/mismatched worker paths
 fall back to the CPU. The graphical test passes against the actual C
 worker. Rotate/mirror and extra patterns from the earlier note have
 not yet been recovered or reimplemented; physical test pending.
+
+## GizmoLink — December 5, 2026
+
+Implemented a shared-Wi-Fi authenticated development listener, bounded
+volatile upload, SHA-256 sealing, native runram loader and captured
+console results. Fresh challenge randomness replaces the former
+clock-derived nonce. The real C service and 65C02 model executed the
+SDK greeting, checked the loaded image, returned to the prompt and
+tested local keyboard interruption. Existing bus, Life, graphics,
+network, profile, TLS, protocol and keyboard suites passed. Firmware
+gizmo_ria_link1 built with all media features enabled, read-only USB,
+and a private local pairing key. No physical flash or live authenticated
+session yet. Mac received ICMP replies from the previously verified
+Gizmo address; the old firmware refuses the management TCP port.
+See docs/GIZMOLINK.md for limits and qualification.

@@ -11,6 +11,7 @@
 .set overflow, $1e41
 .set last_cr, $1e42
 .set pkg_index, $1e4a
+.set run_service, $1e4b
 .set ptr, $10
 .set remaining, $12
 .set stor_status, $13
@@ -82,6 +83,8 @@ prompt:
     sta overflow
     sta line
     PRINT prompt_text
+    lda #$61             ; optional management prompt-ready notification
+    jsr stor_cmd
 read_line:
     lda #$03
     brk
@@ -238,6 +241,10 @@ not_stat_bare:
     bcc not_stat
     jmp stat_command
 not_stat:
+    MATCH cmd_runram
+    bcc not_runram
+    jmp runram_command
+not_runram:
     MATCH cmd_run
     bcc not_run_bare
     PRINT run_usage_text
@@ -1097,6 +1104,7 @@ cmd_ls: .asciz "ls"
 cmd_cat: .asciz "cat"
 cmd_stat: .asciz "stat"
 cmd_run: .asciz "run"
+cmd_runram: .asciz "runram"
 cmd_apps: .asciz "apps"
 cmd_pkg: .asciz "pkg list"
 cmd_write: .asciz "write"
@@ -1365,7 +1373,13 @@ pkg_done:
 pkg_header: .asciz "Starter package inventory (USB root)\r\n"
 
 
+runram_command:
+    lda #$60
+    sta run_service
+    jmp run_named
 run_command:
+    lda #svc_path_read
+    sta run_service
     jsr stor_path
     bcs run_named
     jmp bad_name
@@ -1392,7 +1406,7 @@ run_chunk:
     sta rw0_data
     lda cat_off+3
     sta rw0_data
-    lda #svc_path_read
+    lda run_service
     jsr stor_cmd
     cmp #stor_end
     beq run_start

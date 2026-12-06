@@ -42,6 +42,11 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #ifdef GIZMO_STORAGE_HOST
 #include "storage_host.h"
 #endif
+#ifdef GIZMO_NET_MGMT
+#include "mgmt_link.h"
+#include "mgmt_stage.h"
+static mgmt_stage_t management;
+#endif
 #ifdef GIZMO_NET_DIAG
 #include "net_link.h"
 #endif
@@ -101,6 +106,10 @@ static void storage_poll(void)
     if (!core.svc_pending)
         return;
     uint8_t command = core.svc_command;
+#ifdef GIZMO_NET_MGMT
+    if(command==MGMT_READ || command==MGMT_READY) core.svc_status=mgmt_stage_service(&management,xram,command);
+    else
+#endif
 #ifdef GIZMO_RIA_AUDIO
     if(command>=AUDIO_CAPS_CMD&&command<=AUDIO_STATUS_CMD) core.svc_status=audio_hw_service(xram,command);
     else
@@ -200,6 +209,9 @@ static uint8_t loop_addr_off;
 static void console_tx(void *ctx, uint8_t byte)
 {
     (void)ctx;
+    #ifdef GIZMO_NET_MGMT
+    mgmt_stage_output(&management,byte);
+    #endif
     if (cpu_prefix_len < sizeof cpu_prefix)
         cpu_prefix[cpu_prefix_len++] = byte;
 #ifndef GIZMO_KEYBOARD_HOST
@@ -263,7 +275,12 @@ static bool console_rx(void *ctx, uint8_t *byte)
 {
     (void)ctx;
 #ifdef GIZMO_KEYBOARD_HOST
+#ifdef GIZMO_NET_MGMT
+    if(keyboard_host_pop(byte)){mgmt_stage_local_input(&management);return true;}
+    return mgmt_stage_input(&management,byte);
+#else
     return keyboard_host_pop(byte);
+#endif
 #else
     int c = getchar_timeout_us(0);
     if (c == PICO_ERROR_TIMEOUT)
@@ -425,6 +442,20 @@ static void program_loop(void)
     ria_core_set_reset_vector(&core, MEMLOAD_BASE);
 }
 
+#ifdef GIZMO_NET_MGMT
+static bool management_command(void *ctx,const char *name,char *out,size_t cap,size_t *len) {
+    (void)ctx;
+    int written=-1;
+    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link1 / native ABI 1.0");
+    else if(!strcmp(name,"help"))written=snprintf(out,cap,"version status mount begin put seal launch result out stage");
+    else if(!strcmp(name,"status"))written=snprintf(out,cap,"uptime %lu s, shell %s",
+        (unsigned long)(to_ms_since_boot(get_absolute_time())/1000u),management.ready?"ready":"busy");
+    else if(!strcmp(name,"mount"))written=snprintf(out,cap,"storage %lu sectors, read-only",(unsigned long)storage_host_sectors());
+    else return mgmt_stage_command(&management,name,out,cap,len);
+    if(written<0||(size_t)written>=cap)return false;
+    *len=(size_t)written;return true;
+}
+#endif
 static bool reboot_requested;
 
 /* Ctrl+Alt+Del on the USB host keyboard. The diagnostic link and the
@@ -455,6 +486,9 @@ int main(void)
     ipc_decoder_init(&cp_rx);
 #endif
     bool first_boot = true;
+#ifdef GIZMO_NET_MGMT
+    mgmt_link_init(management_command,NULL);
+#endif
 reboot_kernel:
     /* A reboot repeats every step below from a clean, reset-held state.
      * Requests are only honoured between service calls, so no storage or
@@ -462,6 +496,10 @@ reboot_kernel:
     if (!first_boot)
     {
         memset(xram, 0, sizeof xram);
+#ifdef GIZMO_NET_MGMT
+        mgmt_link_poll(false);
+        memset(&management,0,sizeof management);
+#endif
 #ifdef GIZMO_COPROC_RETURN
         memset(&cp_client, 0, sizeof cp_client);
         ipc_decoder_init(&cp_rx);
@@ -569,6 +607,9 @@ reboot_kernel:
         storage_poll();
 #ifdef GIZMO_NET_CLIENT
         net_client_poll();
+#ifdef GIZMO_NET_MGMT
+        mgmt_link_poll(net_client_wifi_up());
+#endif
 #endif
 #ifdef GIZMO_NET_DIAG
         net_link_task();
@@ -578,6 +619,9 @@ reboot_kernel:
         if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }
 #endif
         ria_console_task(&core, &console);
+#ifdef GIZMO_NET_MGMT
+        mgmt_stage_finish_prompt(&management);
+#endif
         report_status();
         /* Safe point: every service call above has returned, so a reboot
          * cannot split a storage or flash transfer. BOOT_START was already

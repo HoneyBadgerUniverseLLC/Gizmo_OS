@@ -273,9 +273,10 @@ static void test_replay(void)
     seq = 0;
     size_t n = build(frame, pairing, sizeof pairing, NET_DIAG_HELLO, 1,
                      nonce, NET_DIAG_NONCE_SIZE);
-    net_diag_feed(&server, frame, n, 2000);
+    net_diag_feed(&server, frame, n, 1000);
     assert(last_type() == NET_DIAG_CHALLENGE);
-    net_diag_feed(&server, recorded_auth, auth_len, 2050);
+    assert(memcmp(last_frame() + NET_DIAG_HEADER_SIZE, server_nonce, NET_DIAG_NONCE_SIZE) != 0);
+    net_diag_feed(&server, recorded_auth, auth_len, 1050);
     assert(last_type() == NET_DIAG_ERROR && last_code() == NET_DIAG_BAD_AUTH);
     assert(server.state == NET_DIAG_ST_CLOSED);
 
