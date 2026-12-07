@@ -22,7 +22,7 @@ GizmoOS targets RP2350 only: Pico 2 W RIA with optional networking, or Pico 2 RI
 ## Current hardware milestones (December 5, 2026)
 
 - Native shell, directory navigation and application loading from USB storage.
-- Native games, editors, utilities and SDK/package tooling. The former EhBASIC port is retired on this branch; Microsoft BASIC 6502 v1.1 (MIT) is the replacement target, not yet a runnable port.
+- Native games, editors, utilities and SDK/package tooling. The former EhBASIC port is retired on this branch; Honey Badger BASIC, based on Microsoft BASIC 6502 v1.1 (MIT), is the replacement target, not yet a runnable port.
 - Bounded VGA coprocessor operations with owner-confirmed multiplication result round trip; PIO1 paced bus and read-only sector cache tested on hardware.
 - Optional RIA Wi-Fi client: WPA2 association, IPv4 DHCP, DNS and outbound TCP. Local IP reachability and TCP acceptance were observed from the Mac; exact test payload did not match the expected text. The owner subsequently confirmed successful HTTPGET internet retrieval on the physical machine.
 - Native TesseraGrid and HTTPSGET have owner-confirmed physical tests, alongside FROG and HTTPGET. The TLS 1.2 client uses a limited fingerprint-pinned trust store and required certificate verification.
