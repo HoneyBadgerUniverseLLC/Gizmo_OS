@@ -80,3 +80,5 @@ The maintainer's physical Picocomputer RP6502, nicknamed Gizmo, is normally powe
 
 ### Mandatory device identity gate
 Before opening any physical serial port, enumerate USB serial devices (for example with pyserial list_ports). Require exactly one match for USB VID 0x2E8A, PID 0x4001, and serial number 278C67AA194403C6 (Gizmo's RP6502 Console). Use only that matched device path explicitly in host tooling; never rely on automatic port selection, first available port, or a cached path. If identity is missing, ambiguous, or different, STOP and ask the maintainer. Never connect to the CH340 USB Serial adapter (VID:PID 1A86:7523, currently /dev/cu.usbserial-11220) from this project. Do not probe other ports. This gate applies to all hardware scripts, tests, and manual instructions.
+
+Follow the [HB style standard](https://github.com/HoneyBadgerUniverseLLC/.github/blob/main/STYLE-STANDARD.md): straightforward code, concise READMEs, and complete documentation where needed.
