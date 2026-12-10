@@ -21,6 +21,27 @@ python3 tests/busmodel/tessera_test.py
 
 python3 tests/busmodel/gfxdemo_test.py
 
+python3 tests/busmodel/gfxcheck_test.py
+
 python3 tests/busmodel/netpref_test.py
 
 python3 tests/busmodel/sound_test.py
+
+python3 tests/busmodel/life_test.py
+
+python3 tests/busmodel/tessera_gfx_test.py
+
+python3 tests/busmodel/management_test.py
+
+python3 tests/busmodel/hardware_apps_test.py
+
+python3 tests/hb_relay_test.py
+python3 tests/hb_apps_test.py
+
+python3 tests/hb_files_test.py
+
+python3 tests/hb_package_run_test.py
+
+python3 tests/busmodel/hblife_test.py
+python3 tests/hb_life_cluster_test.py
+python3 tests/hb_life_jobs_test.py

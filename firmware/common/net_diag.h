@@ -93,6 +93,7 @@ typedef struct {
     net_diag_command_fn command;
     void *command_ctx;
 
+    bool extended_commands; /* Opt-in for the management service only. */
     net_diag_state_t state;
     uint8_t session_key[NET_DIAG_TAG_SIZE];
     uint8_t client_nonce[NET_DIAG_NONCE_SIZE];

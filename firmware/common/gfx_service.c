@@ -4,8 +4,9 @@
 #include "boot_art.h"
 #include <string.h>
 static unsigned u16(const uint8_t *p){return p[0]|((unsigned)p[1]<<8);}
+static void put32(uint8_t *p,uint32_t v){for(unsigned i=0;i<4;i++)p[i]=(uint8_t)(v>>(8*i));}
 static int s16(const uint8_t *p){unsigned n=u16(p);return n<32768?(int)n:(int)n-65536;}
-void gfx_service_init(gfx_service_t *g){gfx_init(&g->draw);gfx_init(&g->shown);g->active=false;g->splash=false;}
+void gfx_service_init(gfx_service_t *g){gfx_init(&g->draw);gfx_init(&g->shown);g->active=false;g->splash=false;g->stats=NULL;}
 void gfx_service_text(gfx_service_t *g){g->active=false;g->splash=false;}
 static void label(gfx_canvas_t *c,int x,int y,const uint8_t *str,unsigned n,unsigned scale,uint8_t color){
     for(unsigned k=0;k<n;k++){
@@ -38,8 +39,20 @@ void gfx_service_boot_stage(gfx_service_t *g,ipc_boot_stage_t stage){
     memcpy(&g->shown,c,sizeof *c);g->active=true;g->splash=true;
 }
 void gfx_service_splash(gfx_service_t *g){gfx_service_boot_stage(g,0);}
+/* Deterministic reference image for hardware bring-up: eight vertical bars in
+ * the low palette indices, then four solid quadrants in the high ones. Any
+ * tearing, plane skew or colour-channel fault shows up as a broken edge in a
+ * pattern whose correct appearance is known without a camera reference. */
+static void selftest_pattern(gfx_canvas_t *c){
+    gfx_init(c);
+    for(unsigned i=0;i<8;i++)gfx_rect(c,(int)i*40,0,40,120,(uint8_t)(i+1));
+    gfx_rect(c,0,120,160,120,8);
+    gfx_rect(c,160,120,160,120,10);
+    gfx_rect(c,0,180,160,60,12);
+    gfx_rect(c,160,180,160,60,15);
+}
 bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
-    if(j->op<GFX_CAPS||j->op>GFX_TEXT)return false;
+    if(j->op<GFX_CAPS||j->op>GFX_STATS)return false;
     memset(r,0,sizeof *r);r->id=j->id;r->op=j->op;r->status=CP_BAD_ARGS;
     if(j->len>CP_ARGS_MAX)return true;
     const uint8_t *a=j->args;unsigned n=j->len;
@@ -67,6 +80,18 @@ bool gfx_service_job(gfx_service_t *g,const cp_job_t *j,cp_result_t *r){
         /* x,y,scale,color, ASCII bytes. Limit work and coordinates. */
         if(n<7||a[4]<1||a[4]>3||a[5]>15)return true;
         label(&g->draw,s16(a),s16(a+2),a+6,n-6,a[4],a[5]);break;
+    case GFX_SELFTEST:
+        /* Draws into the back buffer only; the caller presents it, so the
+         * screen changes on one acknowledged boundary, never mid-scan. */
+        if(n)return true;
+        selftest_pattern(&g->draw);break;
+    case GFX_STATS: {
+        if(n!=1||!g->stats)return true;
+        if(a[0]>=GFX_STAT_COUNT)return true;
+        uint32_t value=0;
+        if(!g->stats(a[0],&value))return true;
+        put32(r->data,value);r->len=4;break;
+    }
     default:return true;
     }
     r->status=CP_OK;return true;

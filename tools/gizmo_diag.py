@@ -143,7 +143,7 @@ class Client:
         if ftype == COMMAND:
             # The device refuses commands that arrive faster than its fixed
             # gap, so pace them here instead of triggering rate limits.
-            wait = self.last_command_at + 0.025 - time.monotonic()
+            wait = self.last_command_at + 0.25 - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
             self.last_command_at = time.monotonic()
@@ -182,7 +182,9 @@ class Client:
             self.buffer += chunk
 
     def _expect(self, wanted):
-        ftype, _seq, payload = self._recv()
+        ftype, seq, payload = self._recv()
+        if seq != self.seq:
+            raise DiagError("response sequence mismatch")
         if ftype == ERROR:
             code = payload[0] if payload else BAD_STATE
             text = payload[1:].decode("ascii", "replace")
@@ -210,14 +212,15 @@ class Client:
         self.max_payload = struct.unpack("<H", info[2:4])[0]
         return session_id
 
-    def command(self, name):
+    def command(self, name, extended=False):
         text = name.encode("ascii")
-        if not 0 < len(text) < NAME_MAX:
+        if not 0 < len(text) < (MAX_PAYLOAD if extended else NAME_MAX):
             raise DiagError("command name length")
         self._send(COMMAND, text)
         payload = self._expect(RESULT)
         if not payload or payload[0] != OK:
             raise DiagError("device reported a failed diagnostic")
+        self.last_command_at = time.monotonic()
         return payload[1:].decode("utf-8", "replace")
 
     def bye(self):

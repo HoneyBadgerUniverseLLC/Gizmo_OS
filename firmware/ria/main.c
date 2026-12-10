@@ -42,10 +42,20 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #ifdef GIZMO_STORAGE_HOST
 #include "storage_host.h"
 #endif
+#ifdef GIZMO_NET_MGMT
+#include "mgmt_link.h"
+#include "mgmt_stage.h"
+static mgmt_stage_t management;
+#ifdef GIZMO_UPDATE_BOOTSEL
+#include "update_bootsel.h"
+#include <pico/bootrom.h>
+static update_bootsel_t update_request;
+#endif
+#endif
 #ifdef GIZMO_NET_DIAG
 #include "net_link.h"
-#include <string.h>
 #endif
+#include <string.h>
 #ifndef GIZMO_KEYBOARD_HOST
 #include <pico/stdio_usb.h>
 #endif
@@ -101,6 +111,10 @@ static void storage_poll(void)
     if (!core.svc_pending)
         return;
     uint8_t command = core.svc_command;
+#ifdef GIZMO_NET_MGMT
+    if(command==MGMT_READ || command==MGMT_READY) core.svc_status=mgmt_stage_service(&management,xram,command);
+    else
+#endif
 #ifdef GIZMO_RIA_AUDIO
     if(command>=AUDIO_CAPS_CMD&&command<=AUDIO_STATUS_CMD) core.svc_status=audio_hw_service(xram,command);
     else
@@ -200,6 +214,9 @@ static uint8_t loop_addr_off;
 static void console_tx(void *ctx, uint8_t byte)
 {
     (void)ctx;
+    #ifdef GIZMO_NET_MGMT
+    mgmt_stage_output(&management,byte);
+    #endif
     if (cpu_prefix_len < sizeof cpu_prefix)
         cpu_prefix[cpu_prefix_len++] = byte;
 #ifndef GIZMO_KEYBOARD_HOST
@@ -263,7 +280,20 @@ static bool console_rx(void *ctx, uint8_t *byte)
 {
     (void)ctx;
 #ifdef GIZMO_KEYBOARD_HOST
+#ifdef GIZMO_NET_MGMT
+    if(keyboard_host_pop(byte)){
+#ifdef GIZMO_UPDATE_BOOTSEL
+        update_cancel(&update_request);
+#endif
+        /* Local keyboard wins. Discard only still-buffered remote bytes
+         * when a remote operation owned the receive path. */
+        if(management.running){core.rx_count=0;core.rx_head=0;}
+        mgmt_stage_local_input(&management);return true;
+    }
+    return mgmt_stage_input(&management,byte);
+#else
     return keyboard_host_pop(byte);
+#endif
 #else
     int c = getchar_timeout_us(0);
     if (c == PICO_ERROR_TIMEOUT)
@@ -425,6 +455,57 @@ static void program_loop(void)
     ria_core_set_reset_vector(&core, MEMLOAD_BASE);
 }
 
+#ifdef GIZMO_NET_MGMT
+static bool management_command(void *ctx,const char *name,char *out,size_t cap,size_t *len) {
+    (void)ctx;
+    int written=-1;
+#ifdef GIZMO_UPDATE_BOOTSEL
+    uint32_t now=(uint32_t)to_ms_since_boot(get_absolute_time());
+    update_expire(&update_request,now);
+    bool safe=management.ready&&!management.running&&!core.rx_count;
+    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link3 / native ABI 1.0");
+    else if(!strcmp(name,"update-status"))written=snprintf(out,cap,"ria %s",update_request.state==UPDATE_PENDING?"pending":update_request.state==UPDATE_ARMED?"armed":"idle");
+    else if(!strcmp(name,"update-arm")) {
+        if(!update_arm(&update_request,now,safe))return false;
+        written=snprintf(out,cap,"ria armed 30s");
+    } else if(!strcmp(name,"update-confirm")) {
+        if(!update_confirm(&update_request,now,safe))return false;
+        written=snprintf(out,cap,"ria bootsel in 15s");
+    } else if(!strcmp(name,"update-cancel")) {
+        update_cancel(&update_request);written=snprintf(out,cap,"cancelled");
+    }
+#else
+    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link2 / native ABI 1.0");
+#endif
+    else if(!strcmp(name,"help"))written=snprintf(out,cap,"version status mount begin put seal launch result out stage shell key");
+    else if(!strcmp(name,"status"))written=snprintf(out,cap,"uptime %lu s, shell %s",
+        (unsigned long)(to_ms_since_boot(get_absolute_time())/1000u),management.ready?"ready":"busy");
+    else if(!strcmp(name,"mount"))written=snprintf(out,cap,"storage %lu sectors, read-only",(unsigned long)storage_host_sectors());
+    else {
+        if(!strncmp(name,"key:",4)&&core.rx_count)return false;
+#ifdef GIZMO_UPDATE_BOOTSEL
+        if(update_request.state==UPDATE_PENDING)return false;
+#endif
+        return mgmt_stage_command(&management,name,out,cap,len);
+    }
+    if(written<0||(size_t)written>=cap)return false;
+    *len=(size_t)written;return true;
+}
+#endif
+static bool reboot_requested;
+
+/* Ctrl+Alt+Del on the USB host keyboard. The diagnostic link and the
+ * console have no reboot command; this is the only trigger today. */
+static bool take_reboot_request(void)
+{
+    bool requested = reboot_requested;
+    reboot_requested = false;
+#ifdef GIZMO_KEYBOARD_HOST
+    requested |= keyboard_host_take_reboot();
+#endif
+    return requested;
+}
+
 int main(void)
 {
     ria_bus_safe_start(); /* Hold reset before USB setup. */
@@ -440,9 +521,33 @@ int main(void)
     gpio_pull_up(5);
     ipc_decoder_init(&cp_rx);
 #endif
+    bool first_boot = true;
+#ifdef GIZMO_NET_MGMT
+    mgmt_link_init(management_command,NULL);
+#endif
+reboot_kernel:
+    /* A reboot repeats every step below from a clean, reset-held state.
+     * Requests are only honoured between service calls, so no storage or
+     * flash transfer can be interrupted. */
+    if (!first_boot)
+    {
+#ifdef GIZMO_UPDATE_BOOTSEL
+        update_cancel(&update_request);
+#endif
+        memset(xram, 0, sizeof xram);
+#ifdef GIZMO_NET_MGMT
+        mgmt_link_poll(false);
+        memset(&management,0,sizeof management);
+#endif
+#ifdef GIZMO_COPROC_RETURN
+        memset(&cp_client, 0, sizeof cp_client);
+        ipc_decoder_init(&cp_rx);
+#endif
+    }
     /* USB need not be present to boot; state is replayed when it connects. */
     boot_notice(IPC_BOOT_START);
-    sleep_ms(2000);
+    sleep_ms(first_boot ? 2000 : 200);
+    first_boot = false;
     set_stage("initializing",IPC_BOOT_START);
     if (gizmo_kernel_image_len != KERNEL_IMAGE_LEN ||
         gizmo_kernel_image[VECTOR_OFFSET + 2] != (SRAM_IMAGE_BASE & 0xFF) ||
@@ -541,6 +646,9 @@ int main(void)
         storage_poll();
 #ifdef GIZMO_NET_CLIENT
         net_client_poll();
+#ifdef GIZMO_NET_MGMT
+        mgmt_link_poll(net_client_wifi_up());
+#endif
 #endif
 #ifdef GIZMO_NET_DIAG
         net_link_task();
@@ -549,8 +657,35 @@ int main(void)
         uint32_t now = time_us_32();
         if (now-keyboard_poll>=1000u) { keyboard_poll=now; keyboard_host_task(); }
 #endif
+#ifdef GIZMO_NET_MGMT
+        /* No unconsumed remote key may carry over into the next shell line. */
+        if(management.running&&management.prompt_pending){core.rx_count=0;core.rx_head=0;}
+#endif
         ria_console_task(&core, &console);
+#ifdef GIZMO_NET_MGMT
+        mgmt_stage_finish_prompt(&management);
+#endif
         report_status();
+        /* Safe point: every service call above has returned, so a reboot
+         * cannot split a storage or flash transfer. BOOT_START was already
+         * announced by the next iteration, which invalidates the VGA
+         * session and any stale coprocessor reply. */
+#ifdef GIZMO_UPDATE_BOOTSEL
+        /* Only at the service-loop safe point. Local input or a busy shell
+         * cancels the request instead of interrupting an application. */
+        if(update_request.state==UPDATE_PENDING &&
+           (!management.ready || management.running || core.rx_count))
+            update_cancel(&update_request);
+        if(update_due(&update_request,(uint32_t)to_ms_since_boot(get_absolute_time()))) {
+            hold_reset();
+            rom_reset_usb_boot(0,0);
+        }
+#endif
+        if (take_reboot_request())
+        {
+            hold_reset();
+            goto reboot_kernel;
+        }
     }
 
     return 0;
