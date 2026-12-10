@@ -1,4 +1,4 @@
-"""All six directions, room isolation, bounds and non-destructive reads."""
+"""All twelve directions, room isolation, bounds and non-destructive reads."""
 import pathlib,sys,secrets,threading,urllib.request,urllib.error
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"tools"))
 from hb_relay import Relay,NODES
@@ -27,5 +27,5 @@ with Relay(("127.0.0.1",0),secrets.token_hex(8)) as s:
         with urllib.request.urlopen(base+"/f/raw/mac/pico/1",timeout=2) as r:
             assert r.headers.get_content_type()=="application/octet-stream"
             assert r.read()==bytes.fromhex("0001ff0d0a")
-        print("PASS all six peer directions, room isolation, text bounds and raw binary HTTP")
+        print("PASS all twelve peer directions, room isolation, text bounds and raw binary HTTP")
     finally:s.shutdown();t.join()

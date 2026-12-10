@@ -27,4 +27,4 @@ for src in NODES:
         f.handle(["discard",*a,id]);refuse(["get",*a,id,"0"])
 refuse(["begin","mac","pico","../secret","4"])
 refuse(["begin","mac","pico","big.bin","4097"])
-print("PASS file integrity all six directions, staging bounds, conflicts, premature read, discard")
+print("PASS file integrity all twelve directions, staging bounds, conflicts, premature read, discard")

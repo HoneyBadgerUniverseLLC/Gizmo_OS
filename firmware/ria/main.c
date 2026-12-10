@@ -46,6 +46,11 @@ static uint8_t coproc_fetch(uint8_t *ram);
 #include "mgmt_link.h"
 #include "mgmt_stage.h"
 static mgmt_stage_t management;
+#ifdef GIZMO_UPDATE_BOOTSEL
+#include "update_bootsel.h"
+#include <pico/bootrom.h>
+static update_bootsel_t update_request;
+#endif
 #endif
 #ifdef GIZMO_NET_DIAG
 #include "net_link.h"
@@ -277,6 +282,9 @@ static bool console_rx(void *ctx, uint8_t *byte)
 #ifdef GIZMO_KEYBOARD_HOST
 #ifdef GIZMO_NET_MGMT
     if(keyboard_host_pop(byte)){
+#ifdef GIZMO_UPDATE_BOOTSEL
+        update_cancel(&update_request);
+#endif
         /* Local keyboard wins. Discard only still-buffered remote bytes
          * when a remote operation owned the receive path. */
         if(management.running){core.rx_count=0;core.rx_head=0;}
@@ -451,13 +459,33 @@ static void program_loop(void)
 static bool management_command(void *ctx,const char *name,char *out,size_t cap,size_t *len) {
     (void)ctx;
     int written=-1;
+#ifdef GIZMO_UPDATE_BOOTSEL
+    uint32_t now=(uint32_t)to_ms_since_boot(get_absolute_time());
+    update_expire(&update_request,now);
+    bool safe=management.ready&&!management.running&&!core.rx_count;
+    if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link3 / native ABI 1.0");
+    else if(!strcmp(name,"update-status"))written=snprintf(out,cap,"ria %s",update_request.state==UPDATE_PENDING?"pending":update_request.state==UPDATE_ARMED?"armed":"idle");
+    else if(!strcmp(name,"update-arm")) {
+        if(!update_arm(&update_request,now,safe))return false;
+        written=snprintf(out,cap,"ria armed 30s");
+    } else if(!strcmp(name,"update-confirm")) {
+        if(!update_confirm(&update_request,now,safe))return false;
+        written=snprintf(out,cap,"ria bootsel in 15s");
+    } else if(!strcmp(name,"update-cancel")) {
+        update_cancel(&update_request);written=snprintf(out,cap,"cancelled");
+    }
+#else
     if(!strcmp(name,"version"))written=snprintf(out,cap,"GizmoOS link2 / native ABI 1.0");
+#endif
     else if(!strcmp(name,"help"))written=snprintf(out,cap,"version status mount begin put seal launch result out stage shell key");
     else if(!strcmp(name,"status"))written=snprintf(out,cap,"uptime %lu s, shell %s",
         (unsigned long)(to_ms_since_boot(get_absolute_time())/1000u),management.ready?"ready":"busy");
     else if(!strcmp(name,"mount"))written=snprintf(out,cap,"storage %lu sectors, read-only",(unsigned long)storage_host_sectors());
     else {
         if(!strncmp(name,"key:",4)&&core.rx_count)return false;
+#ifdef GIZMO_UPDATE_BOOTSEL
+        if(update_request.state==UPDATE_PENDING)return false;
+#endif
         return mgmt_stage_command(&management,name,out,cap,len);
     }
     if(written<0||(size_t)written>=cap)return false;
@@ -503,6 +531,9 @@ reboot_kernel:
      * flash transfer can be interrupted. */
     if (!first_boot)
     {
+#ifdef GIZMO_UPDATE_BOOTSEL
+        update_cancel(&update_request);
+#endif
         memset(xram, 0, sizeof xram);
 #ifdef GIZMO_NET_MGMT
         mgmt_link_poll(false);
@@ -639,6 +670,17 @@ reboot_kernel:
          * cannot split a storage or flash transfer. BOOT_START was already
          * announced by the next iteration, which invalidates the VGA
          * session and any stale coprocessor reply. */
+#ifdef GIZMO_UPDATE_BOOTSEL
+        /* Only at the service-loop safe point. Local input or a busy shell
+         * cancels the request instead of interrupting an application. */
+        if(update_request.state==UPDATE_PENDING &&
+           (!management.ready || management.running || core.rx_count))
+            update_cancel(&update_request);
+        if(update_due(&update_request,(uint32_t)to_ms_since_boot(get_absolute_time()))) {
+            hold_reset();
+            rom_reset_usb_boot(0,0);
+        }
+#endif
         if (take_reboot_request())
         {
             hold_reset();

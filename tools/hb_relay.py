@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in, ephemeral three-node HB Link message relay. Trusted LAN only."""
+"""Opt-in, ephemeral four-node HB Link message relay. Trusted LAN only."""
 import argparse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -7,10 +7,9 @@ import ipaddress
 import re
 import secrets
 from urllib.parse import unquote
-from hb_apps import Apps
+from hb_apps import Apps, NODES
 from hb_files import Files
 from hb_life_jobs import LifeJobs
-NODES = ("mac", "pico", "gizmo")
 MAX_TEXT = 48
 class Relay(HTTPServer):
     def __init__(self, address, room):

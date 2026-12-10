@@ -14,7 +14,7 @@ def main():
     app=sub.add_parser("app",help="shared application path components")
     app.add_argument("parts",nargs="+")
     send=sub.add_parser("send")
-    send.add_argument("to",choices=("pico","gizmo"))
+    send.add_argument("to",choices=tuple(n for n in NODES if n!="mac"))
     send.add_argument("message")
     a=p.parse_args()
     u=urllib.parse.urlsplit(a.relay)

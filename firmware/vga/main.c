@@ -6,6 +6,9 @@
 #endif
 #include <hardware/uart.h>
 #include <pico/stdlib.h>
+#ifdef GIZMO_VGA_USB_UPDATE
+#include <pico/stdio_usb.h>
+#endif
 static vgatext_t text;
 #ifdef GIZMO_VGA_GFX
 static gfx_service_t graphics;
@@ -34,6 +37,10 @@ static bool graphics_job(const ipc_frame_t *f){
 }
 #endif
 int main(void) {
+#ifdef GIZMO_VGA_USB_UPDATE
+    /* USB device only; never claim the display or IPC UART pins. */
+    stdio_usb_init();
+#endif
     vgatext_init(&text);
 #ifdef GIZMO_VGA_GFX
     gfx_service_init(&graphics);
