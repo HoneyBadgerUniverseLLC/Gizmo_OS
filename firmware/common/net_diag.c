@@ -3,6 +3,21 @@
 #include "sha256.h"
 
 #include <string.h>
+#ifdef PICO_ON_DEVICE
+#include <pico/rand.h>
+#else
+#include <stdio.h>
+#endif
+
+static bool fresh_nonce(uint8_t out[16]) {
+#ifdef PICO_ON_DEVICE
+    rng_128_t r; get_rand_128(&r); memcpy(out, &r, 16); return true;
+#else
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (!f) return false;
+    size_t n = fread(out, 1, 16, f); fclose(f); return n == 16;
+#endif
+}
 
 #define MAGIC0 'G'
 #define MAGIC1 'Z'
@@ -165,8 +180,9 @@ static bool handle_hello(net_diag_t *diag, const uint8_t *payload, size_t len,
     }
     remember_nonce(diag, payload);
     memcpy(diag->client_nonce, payload, NET_DIAG_NONCE_SIZE);
-    for (unsigned i = 0; i < NET_DIAG_NONCE_SIZE; ++i)
-        diag->server_nonce[i] = (uint8_t)(i * 37u + 11u + (uint8_t)now + seq);
+    if (!fresh_nonce(diag->server_nonce)) {
+        close_session(diag, NET_DIAG_BAD_STATE); return false;
+    }
     derive_keys(diag);
     diag->session_id = nonzero(make_session_id(diag));
     diag->last_seq = seq;
@@ -229,7 +245,7 @@ static void handle_command(net_diag_t *diag, const uint8_t *payload, size_t len,
         emit_error(diag, seq, NET_DIAG_BAD_STATE, "not authenticated");
         return;
     }
-    if (!len || len >= NET_DIAG_NAME_MAX)
+    if (!len || len >= (diag->extended_commands ? NET_DIAG_MAX_PAYLOAD : NET_DIAG_NAME_MAX))
     {
         emit_error(diag, seq, NET_DIAG_BAD_FRAME, "command length");
         return;
@@ -245,7 +261,7 @@ static void handle_command(net_diag_t *diag, const uint8_t *payload, size_t len,
         emit_error(diag, seq, NET_DIAG_RATE_LIMITED, "too fast");
         return;
     }
-    char name[NET_DIAG_NAME_MAX];
+    char name[NET_DIAG_MAX_PAYLOAD];
     for (size_t i = 0; i < len; ++i)
     {
         uint8_t c = payload[i];
@@ -303,8 +319,7 @@ static void handle_frame(net_diag_t *diag, const uint8_t *frame, size_t total,
 
     if (diag->state == NET_DIAG_ST_CLOSED)
         return;
-    if (diag->state != NET_DIAG_ST_IDLE && seq <= diag->last_seq &&
-        type != NET_DIAG_BYE)
+    if (diag->state != NET_DIAG_ST_IDLE && seq <= diag->last_seq )
     {
         emit_error(diag, seq, NET_DIAG_REPLAY, "sequence replay");
         close_session(diag, NET_DIAG_REPLAY);
