@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.28)
 include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
 project(Gizmo VERSION 0.1.0 LANGUAGES C CXX ASM)
+# Match the emulator CLI used by the native regression harness.
+set(RP6502_EMU_VERSION 0.45)
 add_executable(gizmo src/main.c src/shell.c src/platform.c src/ui.c)
 target_compile_definitions(gizmo PRIVATE GIZMO_NATIVE=1)
 target_include_directories(gizmo PRIVATE include)
