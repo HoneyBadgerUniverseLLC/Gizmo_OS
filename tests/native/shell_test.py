@@ -5,7 +5,7 @@ Runs the packaged ROM in the official RP6502 emulator (headless) and drives
 the shell over the machine console.  Covers the command registry, quoted
 paths, drive prefixes, line endings, oversized and invalid input, terminal
 escape-injection prevention, bounded text viewing and storage errors.  The
-RP6502_EMU environment variable and --save-dir are provided by the
+RP6502_EMU environment variable and --save-file are provided by the
 rp6502_test() harness.
 """
 
@@ -66,9 +66,9 @@ COMPREHENSIVE = (
 )
 
 
-def run(emu, rom, save_dir, feed, cwd):
+def run(emu, rom, save_file, feed, cwd):
     return subprocess.run(
-        [emu, rom, "--headless", "--phi2", "0", "--save-dir", save_dir],
+        [emu, rom, "--headless", "--phi2", "0", "--save-file", save_file],
         input=feed,
         capture_output=True,
         text=True,
@@ -96,8 +96,8 @@ def make_fixture(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--save-dir", required=True,
-                        help="folder behind the emulator SAVE: drive")
+    parser.add_argument("--save-file", required=True,
+                        help="image behind the emulator SAVE: drive")
     parser.add_argument("rom", help="packaged .rp6502 ROM")
     args = parser.parse_args()
 
@@ -108,7 +108,7 @@ def main():
     with tempfile.TemporaryDirectory() as fixture:
         make_fixture(fixture)
 
-        proc = run(emu, args.rom, args.save_dir, COMPREHENSIVE, fixture)
+        proc = run(emu, args.rom, args.save_file, COMPREHENSIVE, fixture)
         expect("comprehensive run exits cleanly", proc.returncode == 0)
         out = proc.stdout
 
@@ -189,19 +189,19 @@ def main():
         expect("single too-long message", out.count("Command too long") == 1)
 
         # EOF without a trailing newline still runs the final line.
-        proc = run(emu, args.rom, args.save_dir, "version", fixture)
+        proc = run(emu, args.rom, args.save_file, "version", fixture)
         expect("EOF run exits cleanly", proc.returncode == 0)
         expect("EOF run ran the final line",
                "Gizmo OS 0.1.0-dev" in proc.stdout)
 
         # clear emits the documented VT100 clear-and-home sequence.
-        proc = run(emu, args.rom, args.save_dir, "clear\nexit\n", fixture)
+        proc = run(emu, args.rom, args.save_file, "clear\nexit\n", fixture)
         expect("clear run exits cleanly", proc.returncode == 0)
         expect("clear emits the VT100 sequence",
                "\x1b[2J\x1b[H" in proc.stdout)
 
         # The menu renders, j navigates, enter selects, and q returns.
-        proc = run(emu, args.rom, args.save_dir, "menu\nj\nxq\nexit\n", fixture)
+        proc = run(emu, args.rom, args.save_file, "menu\nj\nxq\nexit\n", fixture)
         expect("menu run exits cleanly", proc.returncode == 0)
         expect("menu draws the title", "Contemporary Classic" in proc.stdout)
         expect("menu j key moves focus", "\x1b[7mList files" in proc.stdout)
@@ -209,14 +209,14 @@ def main():
                "fixture.txt" in proc.stdout)
 
         # The file browser renders and quits.
-        proc = run(emu, args.rom, args.save_dir, "browser\nq\nexit\n", fixture)
+        proc = run(emu, args.rom, args.save_file, "browser\nq\nexit\n", fixture)
         expect("browser run exits cleanly", proc.returncode == 0)
         expect("browser draws the header", "Gizmo OS - Files" in proc.stdout)
         expect("browser lists entries", "fixture.txt" in proc.stdout)
         expect("browser shows the status bar", "enter open" in proc.stdout)
 
         # PSG tone and VGA canvas selection.
-        proc = run(emu, args.rom, args.save_dir,
+        proc = run(emu, args.rom, args.save_file,
                    "beep\nbeep off\nvideo\nvideo 0\nvideo 9\nexit\n", fixture)
         expect("beep/video run exits cleanly", proc.returncode == 0)
         expect("beep sounds", "PSG channel 0" in proc.stdout)
