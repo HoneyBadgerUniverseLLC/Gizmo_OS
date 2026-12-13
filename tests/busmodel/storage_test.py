@@ -196,7 +196,22 @@ def test_paths():
     finally:
         st.close()
 
+def test_stream_utilities():
+    # Words and lines cross both mailbox and fragmented FAT sector boundaries.
+    data = b"alpha beta " + b"x"*248 + b" gamma\r\n" + b"line\n"*11 + b"last"
+    storage = StorageModel(make_volume(app=data, app_name="WORDS   TXT"))
+    try:
+        s = Session(storage)
+        s.command(b"wc WORDS.TXT\r",
+                  f"{data.count(bytes([10]))} {len(data.split())} {len(data)}\r\n".encode())
+        s.command(b"head WORDS.TXT\r", b"".join(data.splitlines(keepends=True)[:10]))
+        s.command(b"wc WORDS.TXT extra\r", b"wc WORDS.TXT extra: invalid 8.3 name\r\n")
+        print("PASS streaming utilities: word and line boundaries, 32-bit byte count, path validation")
+    finally:
+        storage.close()
+
 def main():
+    test_stream_utilities()
     storage = StorageModel(make_volume())
     machine = Machine()
     machine.load_image(kernel_image())
@@ -222,7 +237,7 @@ def main():
                  b"ascii  calc HH+HH  nim\r\n"
                  b"ls  cd PATH  cat PATH  stat PATH  mount  df  pwd\r\n"
                  b"run NAME  apps  pkg list\r\n"
-                 b"write NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\n")
+                 b"write NAME text  del NAME  ren OLD NEW\r\ncoproc  cpget\r\nhelp utils  (Unix-style utilities)\r\n")
     command(b"help\r", help_text)
 
     listing = (b"HELLO.TXT    700 F\r\n"
@@ -242,6 +257,26 @@ def main():
     command(b"cat HELLO.TXT\r", content)
     command(b"cat CTRL.BIN\r", b"\\x01\\x1B[31mred\\x00\\x7F\n")
     command(b"cat EMPTY.TXT\r", b"")
+
+    command(b"dir\r", listing)
+    command(b"type ONE.TXT\r", b"Z")
+    command(b"head HELLO.TXT\r", content)
+    command(b"head CTRL.BIN\r", b"\\x01\\x1B[31mred\\x00\\x7F\n")
+    command(b"wc HELLO.TXT\r", b"0 1 700\r\n")
+    command(b"wc EMPTY.TXT\r", b"0 0 0\r\n")
+    command(b"wc CTRL.BIN\r", b"1 1 12\r\n")
+    command(b"od ONE.TXT\r", b"0000: 5A\r\n")
+    command(b"hexdump EMPTY.TXT\r", b"")
+    expected_dump = b"\r\n".join(f"{i:04X}:".encode() + b" 41"*16 for i in range(0,256,16))
+    command(b"od HELLO.TXT\r", expected_dump + b"\r\n[256-byte display limit]\r\n")
+    command(b"wc NOPE.TXT\r", b"wc NOPE.TXT: not found\r\n")
+    command(b"head SUBDIR\r", b"head SUBDIR: is a directory; use ls\r\n")
+    command(b"wc\r", b"Usage: head|wc|od|hexdump PATH\r\n")
+    command(b"rm HELLO.TXT\r", b"rm HELLO.TXT: not supported\r\n")
+    command(b"mv A.TXT B.TXT\r", b"mv A.TXT B.TXT: not supported\r\n")
+    command(b"rm HELLO.TXT extra\r", b"rm HELLO.TXT extra: invalid 8.3 name\r\n")
+    command(b"mv A.TXT B.TXT extra\r", b"mv A.TXT B.TXT extra: invalid 8.3 name\r\n")
+
     command(b"cat NOPE.TXT\r", b"cat NOPE.TXT: not found\r\n")
     command(b"cat SUBDIR\r", b"cat SUBDIR: is a directory; use ls\r\n")
     command(b"cat BADNAME.TXTX\r", b"cat BADNAME.TXTX: invalid 8.3 name\r\n")

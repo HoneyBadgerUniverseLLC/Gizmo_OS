@@ -17,6 +17,15 @@ void vga_cp_init(void) {
     queue_init(&jobs,sizeof(cp_job_t),4); queue_init(&results,sizeof(cp_result_t),4);
     multicore_launch_core1(worker_loop);
 }
+void vga_cp_reset(void) {
+    /* Core 1 is a consumer of jobs and producer of results; core 0 removing
+     * from the result queue is the same direction as vga_cp_poll. A job that
+     * is still executing finishes and is discarded here. */
+    cp_result_t r;
+    while (queue_try_remove(&results, &r)) { }
+    dropped = false;
+}
+
 bool vga_cp_submit(const ipc_frame_t *f) {
     cp_job_t j; if(!cp_decode(f,&j)) return false;
     if(!queue_try_add(&jobs,&j)) { dropped=true; return false; } return true;

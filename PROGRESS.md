@@ -1291,3 +1291,230 @@ application code or assets incorporated, original drive untouched.
 ## media4/gfx4 reboot coordination
 
 Owner reported reset button not working; whether RIA physically restarts remains unverified. Added validated boot notifications and actual phase indicators. Host IPC partial-frame recovery, raster, graphics, native graphical app, Wi-Fi policy and profile tests passed. New RIA SHA256 e8deb22b728519a47beaff078bf81c2ee8532880601c1b932d232d1d500fd2d5; VGA SHA256 3a0be273178952a5be8df260458669025c0551be612f45776d0d3e460ba8ab0c. Previous media3 and gfx2/gfx3 preserved. Physical reboot and display stability need testing.
+
+## 2026-12-05 multicore Life, reset and display increment
+
+Life acceleration is now a real, tested worker operation rather than a
+proposal. `CP_LIFE_CAPS` (10) and `CP_LIFESTEP` (9) are implemented in
+[firmware/common/coproc.c](firmware/common/coproc.c) with a packed
+row-major bit grid, disjoint arena source/destination ranges, a documented
+bit order, wrap/fixed boundaries, Conway and HighLife rules, and full
+validation before any arena write. Results carry population, changed-cell
+count and an FNV-1a hash of the produced rows so a caller can reject a
+truncated reply. Older workers answer status 2 and clients must keep their
+own engine.
+
+Evidence (all host, no hardware): `sh tests/coproc.sh` (glider, blinker,
+block, lightweight spaceship, corner wrap, HighLife, padded stride, dense
+pseudo-random grids, 14 malformed cases with an untouched-arena check,
+against an independent per-cell reference) and
+`sh tests/busmodel.sh` including the new `tests/busmodel/life_test.py`
+(capability handshake, same reference agreement through the 65C02 mailbox,
+legacy-worker refusal, timeout recovery).
+
+TesseraGrid 0.4 adds an opt-in VGA engine with the 65C02 as the
+authoritative fallback: capability probe at startup, `V` toggle, `C`/`V`
+in the status line, population cross-check before committing a generation,
+and automatic reversion on any refusal, mismatch or timeout. The new
+`TesseraGrid-GizmoOS/tests/tessera_accel_test.py` covers accelerated
+generations, wrap/HighLife, pattern stamps, cursor edits, refusal fallback,
+population mismatch and a legacy worker. Measured in the model: 52 064
+cycles per CPU generation versus 59 165 for the accelerated path (+13.6%),
+so the 36x22 board is explicitly *not* faster; see
+[docs/COPROCESSOR.md](docs/COPROCESSOR.md).
+
+Reset: the USB keyboard host latches Ctrl+Alt+Del once per press and keeps
+it out of the text queue (`tests/keyboard.sh`), and the RIA now re-runs the
+whole load/verify/release sequence from a reset-held state, announcing
+`IPC_BOOT_START` so the VGA drops its session and any stale core 1 result
+(`vga_cp_reset`). Requests are only honoured between service calls, so a
+storage or flash transfer can never be interrupted. This is
+compile-verified and model-reasoned only; no physical chord has been sent.
+
+Display: the double-buffer swap now requires 128 bytes (about 17 us) of
+slack on every plane instead of 32, records presented and deferred swaps
+through `scanout_stats`, and the frame-boundary reasoning is documented in
+[firmware/vga/scanout.c](firmware/vga/scanout.c). Flicker is still not
+characterised on hardware: tearing, pixel drift, sync loss and power/signal
+problems remain indistinguishable without a captured signal.
+
+Candidates built but not flashed:
+`build/firmware-rp2350-vga-lifecore1/gizmo_vga.uf2`
+(`gizmo_vga_gfx5`, SHA256 `0575c1dde7b3a1c7d0b8a6a8e57e3f9534a8558bac9a8ce9896668c736810f9b`)
+and `build/firmware-rp2350-ria-lifecore1/gizmo_ria.uf2`
+(`gizmo_ria_coproc2`, SHA256 `b8b58abd6e617336b61f2d59993c550ec6f94e6ad5a52bd5403aa296658bc071`).
+Limitation to disclose: an earlier cleanup removed the untracked `build/`
+tree, including the previous gfx4/media4 UF2 artifacts quoted in the
+handoff; the gfx3/media3 and other recovery images in `~/Gizmo-recovery`
+are untouched, and the previous source revisions remain in git.
+
+## 2026-12-05 P2 increment: undo, transforms and a larger catalog
+
+TesseraGrid 0.4 now carries the editing features the handoff asked for
+short of file I/O:
+
+- **Undo.** Every board mutation (step on either engine, pattern stamp,
+  clear, cursor edit, transform) snapshots board, generation and
+  population, so `U` restores exactly what was on screen and pauses. It is
+  single level and idempotent; a second press cannot walk further back.
+- **Rotate and mirror.** `[` and `]` rotate the 13 × 13 area centred on the
+  cursor; `X` mirrors it. That window is the size of the pulsar, so every
+  built-in pattern can be reoriented. The window is copied to a scratch
+  buffer first, so a transform never reads cells it already overwrote, and
+  an operation within six cells of a board edge is ignored rather than
+  clipped.
+- **Catalog.** Beacon, acorn and pentadecathlon join glider, blinker,
+  lightweight spaceship and pulsar. The on-screen help is regenerated to
+  list the new keys.
+
+`tests/tessera_accel_test.py` checks undo semantics, all three transforms
+against an independent window-rotation reference, the four-turn identity,
+the edge refusal, the help text itself, and that an edited board still
+steps correctly on the VGA worker. Text and graphics app tests still pass.
+
+Not done yet in P2: save/load and screenshot export both need writable
+storage, which is a separate unqualified path (read-only storage is the
+current hardware-qualified configuration); mouse and gamepad need HID
+event delivery beyond boot-mouse-less keyboard. Both remain open.
+
+TESSERA4.BIN is now `00576a004442f65d4690b2c0dbd0232543bb7ea9488579072001922c3b498aa8`;
+TESSERA2.BIN is unchanged at `9ee5ea12…`. Nothing flashed.
+
+## 2026-12-05 display diagnostics and the flicker question
+
+The owner's remaining report is flicker, and the handoff requires deciding
+whether it is tearing, pixel drift, sync loss or power/signal before
+changing the scanout again. That decision needs evidence the firmware
+currently cannot produce, so this increment adds it:
+
+- `GFX_SELFTEST` (0x4A) draws a deterministic reference image — eight
+  vertical bars then four solid quadrants — into the back buffer. It reaches
+  the screen through one acknowledged `GFX_PRESENT`, so the image itself is
+  never assembled on screen.
+- `GFX_STATS` (0x4B) returns display counters through a platform hook: swaps
+  presented, swaps deferred, the PIO `TXSTALL` bits (a starved pixel
+  stream), and the spread of the three planes' scan offsets (colours
+  drifting apart). A build without a provider refuses, so a caller cannot
+  mistake "no telemetry" for "zero faults".
+- `apps/native/gfxcheck.s` packages it as one command: draw, present, press
+  a key, read the numbers.
+
+Host evidence: `sh tests/gfx_service.sh` (reference image pixels, telemetry
+passthrough, refusal, argument validation) and the new
+`tests/busmodel/gfxcheck_test.py` inside `sh tests/busmodel.sh` (image in
+the presented buffer, formatted report with and without a provider, and a
+refused selftest that must exit without presenting or unbalancing the
+65C02 stack). docs/HARDWARE-TESTING.md explains how to read each counter.
+
+Limitation: none of the counters have been observed on hardware, and a
+clean reading does not rule out an analogue cause. The gfx5 VGA image was
+rebuilt with the diagnostics (`3f030beb…`, later commits rebuild it again);
+no image was flashed.
+
+## GFX5 hardware and combined RIA candidate — December 5, 2026
+
+Owner reported HELLO.BIN printed its greeting on media3 RIA. HELLO.BIN
+and GFXCHECK.BIN were installed on Y with checksum verification; nine
+existing applications were preserved. GFX5 was flashed and verified
+twice; the previous gfx4 was backed up and independently verified.
+Owner reported the quick graphics test was all good. No exact counters
+or extended stability evidence were captured. RIA remains media3.
+
+Combined RIA built from 4a12b74 with keyboard, read-only storage, PIO1,
+return-capable coprocessor, Wi-Fi client, TLS, profile persistence and
+audio enabled. Arm GNU 14.3.1 was used; the Homebrew toolchain lacked
+libc. Candidate build/ria-media-life-gcc14/gizmo_ria.uf2, media4,
+SHA256 c35c11c99e11e36139e44d445766d4cd2143e62076d3f1a6a2b16bb266d617b3.
+Busmodel, coproc, graphics, keyboard, network client, profile and TLS
+tests passed. No flash performed; inbound diagnostic server is off.
+
+The recorded P2 application source was absent from 4a12b74. Restored
+the reproducible graphical app build and regression test, implemented
+one-level undo and opt-in VGA Life engine with capability, reply
+length and population checks. Legacy/refused/mismatched worker paths
+fall back to the CPU. The graphical test passes against the actual C
+worker. Rotate/mirror and extra patterns from the earlier note have
+not yet been recovered or reimplemented; physical test pending.
+
+## GizmoLink — December 5, 2026
+
+Implemented a shared-Wi-Fi authenticated development listener, bounded
+volatile upload, SHA-256 sealing, native runram loader and captured
+console results. Fresh challenge randomness replaces the former
+clock-derived nonce. The real C service and 65C02 model executed the
+SDK greeting, checked the loaded image, returned to the prompt and
+tested local keyboard interruption. Existing bus, Life, graphics,
+network, profile, TLS, protocol and keyboard suites passed. Firmware
+gizmo_ria_link1 built with all media features enabled, read-only USB,
+and a private local pairing key. No physical flash or live authenticated
+session yet. Mac received ICMP replies from the previously verified
+Gizmo address; the old firmware refuses the management TCP port.
+See docs/GIZMOLINK.md for limits and qualification.
+
+## GizmoLink physical qualification — December 5, 2026
+
+RIA chip d98bf77ccca0054d: media3 recovery verified before writing;
+link1 image b0d7c174b9b50d07dbe8da3c6bd8c94ea42a3d6a1431cceae5ced05d73962f05
+flashed and independently verified. Owner power-cycled. Mac authenticated
+at the previously recorded DHCP address 192.168.1.210; device reported
+link1, shell ready and read-only storage. Initial association took time;
+25 ms client pacing occasionally hit the device command gap. Mac client
+now waits 250 ms from the last successful response. Wirelessly uploaded
+61-byte hello.bin, matched SHA-256
+5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def,
+executed it through runram, captured the greeting and gizmo> prompt, and
+received the explicit return-to-shell result. No USB media writes or OTA
+firmware updates were performed. VGA was unchanged. Private pairing key
+and paired firmware remain local; do not publish either.
+
+## HB Link applications — December 5, 2026
+
+All six message directions passed on physical Mac, Pico/OS 3.0.0 and
+Gizmo/OS link1, using the optional Mac relay. Pico/OS HTTP returned
+an empty response when the headers and body were sent separately;
+the relay now writes the complete small HTTP response together.
+Physical shared tally advanced Mac -> Pico -> Gizmo to revision 3,
+value 3. Physical tic-tac-toe Pico cell 1 -> Gizmo cell 5 -> Mac
+spectator confirmed revision 2 and matching board. Host tests cover
+all pairings, three-player Nim, shared 8x8 Life, notes, counter,
+revision conflicts and invalid moves. Dedicated Pico/OS hblink command
+compiled on its isolated branch; not flashed. No persistent install,
+direct peer socket, graphical TesseraGrid synchronization or OTA yet.
+
+## HB Link Desktop and FileShare — December 5, 2026
+
+Tk desktop smoke test passed: messaging, tic-tac-toe move, Life cell,
+512-byte synthetic binary upload/download and SHA-256 verification,
+exclusive output creation, and clean shutdown. File protocol host
+tests passed all six ordered node pairings with invalid offset,
+premature seal/read, occupied slot, and unsafe filename rejection.
+Physical Pico/OS upload -> Mac digest -> Gizmo/OS hex read passed for
+12 binary bytes (including NUL and high-bit bytes), digest
+c3a8529fe7cb92cfcf3e060e7291cee8a9e5075e757866cee21c962746574d84.
+No device disk writes, native filesystem transfer UI, peer-to-peer
+listener or OTA implemented in this increment. Existing firmware intact.
+
+## Verified file exchange and package deployment — December 5, 2026
+
+Read-only wireless Gizmo/OS export of /APPS/HELLO.BIN passed:
+61 bytes matched the SDK original and SHA-256
+5ca71ef8e3a48402adb3f1baba2d331a3fa5f1a64b4245204e7fef9ee2b44def.
+GPK validation and explicit volatile deployment passed with the same
+native application. Invalid hashes, truncated and oversized packages
+are rejected in host tests. Binary HTTP endpoint tests pass.
+Pico/OS hbput and hbget compile; existing 1692 host checks pass.
+The new Pico/OS commands are not yet physically tested. Neither
+device's installed firmware or storage was changed in this increment.
+
+## Distributed Life work units — December 5, 2026
+
+Eight-column packed stripes with halos, Mac coordinator, Pico C worker,
+native Gizmo/OS VGA worker program and bounded Wi-Fi job/result protocol.
+Host tests pass 1000 partition cases, 256 cluster generations, native
+bus model and stale/duplicate job handling. Pico/OS builds and passes
+1700 host checks. Physical worker execution still pending: Gizmo/OS
+reports shell busy (launch refused); Pico firmware not yet flashed.
+
+Physical three-node Life generation 1 passed after Pico/OS flash and
+Gizmo shell readiness: 0004080e00000000 -> 00000a0c04000000, exact
+match, 35.243 seconds including orchestration. No speedup claim.

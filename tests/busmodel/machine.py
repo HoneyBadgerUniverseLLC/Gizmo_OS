@@ -50,6 +50,7 @@ class Ria:
         # return a storage status. Reads of the busy register run it the way
         # the RIA main loop does, outside any bus phase.
         self.storage = None
+        self.management = None
         self.storage_pending = False
         self.storage_command = 0
         self.storage_status = 0
@@ -137,7 +138,10 @@ class Ria:
         if self._storage_busy_reads > 0:
             self._storage_busy_reads -= 1
             return
-        if self.storage is None:
+        if self.storage_command in (0x60,0x61):
+            self.storage_status = self.management.execute(self.xram,self.storage_command) if self.management else 7
+            if not self.management:self.xram[0xF100]=0
+        elif self.storage is None:
             self.storage_status = 7  # unsupported
             self.xram[0xF100] = 0    # no stale payload for a refused command
         else:

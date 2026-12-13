@@ -18,6 +18,14 @@ static alignas(4) uint8_t frames[2][3][VGA_PIX_BYTES];
 static alignas(4) uint32_t sync_runs[VGA_SYNC_RUNS];
 static unsigned front=0,back=0,rgb_dma[3];
 static bool pending;
+/* A stream may only be re-pointed while its reader is this far from the
+ * buffer boundary. Each word is eight pixels (4.3 us at 25.175 MHz), and
+ * the PIO FIFO plus DMA can hold several words, so a 32-byte window could
+ * let a reload fire before all three restart words were written, briefly
+ * mixing two frames (a torn frame, not a lost sync). 128 bytes gives about
+ * 17 us of slack for the three stores below. */
+#define SCANOUT_SWAP_MARGIN 128u
+static uint32_t frames_presented,swap_deferred;
 static volatile uintptr_t restart_address[4];
 static uint8_t *plane(unsigned color){return frames[back][color];}
 #else
@@ -66,6 +74,41 @@ void scanout_render_row(const vgatext_t *text,unsigned y) {
 #endif
 }
 #ifdef GIZMO_VGA_GFX
+/* Frame-boundary telemetry for the hardware tests: presented swaps and how
+ * often a swap had to wait for a safe window. */
+void scanout_stats(uint32_t *presented,uint32_t *deferred) {
+    *presented=frames_presented;*deferred=swap_deferred;
+}
+/* Display health counters exposed through the graphics service.
+ *   presented/deferred  swap counts
+ *   PIO stalls          fdebug TXSTALL bits, one per state machine, latched
+ *                       by the PIO when a stream runs dry. A rising count
+ *                       means the pixel stream starved, which shows as a
+ *                       horizontal displacement or a dropped line.
+ *   plane skew          spread of the three planes' current read offsets. A
+ *                       value that stays near zero means red, green and blue
+ *                       are scanning the same words; growth means the planes
+ *                       are drifting apart, which shows as colour fringing. */
+bool scanout_stat(uint8_t which,uint32_t *value) {
+    switch(which) {
+    case GFX_STAT_PRESENTED:*value=frames_presented;return true;
+    case GFX_STAT_DEFERRED:*value=swap_deferred;return true;
+    case GFX_STAT_PIO_STALL:*value=(pio0->fdebug>>24)&0xfu;return true;
+    case GFX_STAT_PLANE_SKEW:{
+        uint32_t lo=0xffffffffu,hi=0;
+        for(unsigned i=0;i<3;i++){
+            uintptr_t base=(uintptr_t)frames[front][i];
+            uintptr_t addr=dma_hw->ch[rgb_dma[i]].read_addr;
+            uint32_t off=(uint32_t)(addr>=base&&addr<base+VGA_PIX_BYTES
+                                    ? addr-base : VGA_PIX_BYTES);
+            if(off<lo)lo=off;
+            if(off>hi)hi=off;
+        }
+        *value=hi-lo;return true;
+    }
+    default:return false;
+    }
+}
 void scanout_render_graphics(const gfx_service_t *g,unsigned y) {
     if(y<VGA_HEIGHT)gfx_raster_rgb(g,y,plane(1)+y*(VGA_HTOTAL/8u),
                                     plane(0)+y*(VGA_HTOTAL/8u),
@@ -78,7 +121,10 @@ bool scanout_buffer_ready(void) {
     for(unsigned i=0;i<3;i++){
         uintptr_t addr=dma_hw->ch[rgb_dma[i]].read_addr;
         uintptr_t base=(uintptr_t)frames[back][i];
-        if(addr<base+32u||addr>=base+VGA_PIX_BYTES-32u)return false;
+        if(addr<base+SCANOUT_SWAP_MARGIN||addr>=base+VGA_PIX_BYTES-SCANOUT_SWAP_MARGIN){
+            swap_deferred++;
+            return false;
+        }
     }
     unsigned old=front;front=back;back=old;pending=false;
     return true;
@@ -96,7 +142,7 @@ bool scanout_try_present(void) {
     restart_address[2]=(uintptr_t)frames[back][1];
     restart_address[3]=(uintptr_t)frames[back][2];
     __dmb();
-    pending=true;return true;
+    pending=true;frames_presented++;return true;
 }
 #endif
 #ifdef GIZMO_VGA_GFX

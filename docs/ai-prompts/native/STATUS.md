@@ -189,3 +189,25 @@ buffer dominates BSS.
 - Keyboard-only, VGA and storage firmware remain separate build targets.
 - VGA firmware and the paired known-good recovery images are untouched.
 - PicoCalc untouched; host tools remain optional.
+
+## 2026-12-05 Life worker, reboot request and display slack
+
+- `CP_LIFESTEP` (9) and `CP_LIFE_CAPS` (10) are implemented and
+  host-tested against an independent reference (glider, blinker, block,
+  LWSS, corner wrap, HighLife, padded stride, dense grids, malformed
+  input, legacy refusal, timeout). Protocol and limits:
+  [docs/COPROCESSOR.md](../../COPROCESSOR.md).
+- TesseraGrid 0.4 adds `TESSERA4.BIN` with an opt-in VGA engine, a `C`/`V`
+  engine indicator and automatic fallback on refusal, population mismatch
+  or timeout. Model measurement: CPU 52 064 cycles versus VGA 59 165
+  (+13.6%) for the 36x22 board, so no speedup is claimed.
+- Ctrl+Alt+Del is latched by the keyboard host and honoured by the RIA only
+  between service calls; the VGA drops stale core 1 results on
+  `IPC_BOOT_START`. Compile and unit verified, **not physically verified**.
+- Double-buffer swaps now need 128 bytes of slack per plane and expose
+  presented/deferred counters; flicker remains uncharacterised on hardware.
+- Candidates (not flashed): `gizmo_vga_gfx5`
+  `0575c1dde7b3a1c7d0b8a6a8e57e3f9534a8558bac9a8ce9896668c736810f9b`,
+  `gizmo_ria_coproc2`
+  `b8b58abd6e617336b61f2d59993c550ec6f94e6ad5a52bd5403aa296658bc071`.
+- Owner gate unchanged: no flash, reset, device access, tags or releases.

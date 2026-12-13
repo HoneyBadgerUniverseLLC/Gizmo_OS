@@ -33,3 +33,8 @@ void keyboard_host_task(void) {
     }
 }
 bool keyboard_host_pop(uint8_t *byte) { return keyboard_pop(&queue,byte); }
+bool keyboard_host_take_reboot(void) {
+    bool requested=false;
+    for(unsigned i=0;i<CFG_TUH_HID;i++) requested|=keyboard_take_reboot(&slots[i].keys);
+    return requested;
+}

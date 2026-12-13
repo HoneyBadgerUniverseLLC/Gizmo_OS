@@ -18,8 +18,9 @@ def reference(cells,wrap=False,highlife=False):
     return {(x,y) for y in range(H) for x in range(W)
             if (n:=sum(live(x+dx,y+dy) for dx in (-1,0,1) for dy in (-1,0,1) if dx or dy))==3
             or n==2 and live(x,y) or highlife and n==6 and not live(x,y)}
-for graphics in (False,True):
+for graphics,legacy in ((False,False),(True,False),(True,True)):
     m=CoprocModel(StorageModel(make_volume(app=image)),graphics=graphics)
+    m.legacy=legacy
     try:
         s=Session(m);sp=s.cpu.sp;mem=s.machine.sram
         start=len(s.machine.ria.tx)
@@ -44,6 +45,30 @@ for graphics in (False,True):
             def key(k):
                 n=len(m.jobs);s.machine.ria.feed_rx(k);return frame(n)
             frame(0);orig=grid();assert len(orig)==5
+            def generation():
+                return value("gen") | mem[symbols["gen"]+1]<<8
+            key(b"u");assert grid()==orig and generation()==0
+            key(b"n");assert grid()==reference(orig) and generation()==1
+            key(b"u");assert grid()==orig and generation()==0
+            key(b"u");assert grid()==orig and generation()==0
+            key(b"c");assert not grid()
+            key(b"u");assert grid()==orig
+            key(b"v");assert value("accel_on")==int(not legacy)
+            assert m.jobs[-2][1].endswith(b" C" if legacy else b" V")
+            before=len(m.jobs)
+            for i in range(4):
+                expect=reference(grid());key(b"n");assert grid()==expect
+            assert grid()=={(x+1,y+1) for x,y in orig}
+            ops=[op for op,args in m.jobs[before:]]
+            assert ops.count(9)==(0 if legacy else 4)
+            key(b"u");assert generation()==3
+            if not legacy:
+                m.corrupt_pop=True
+                expect=reference(grid());key(b"n")
+                assert grid()==expect and not value("accel_on") and not value("accel_ok")
+                key(b"v");assert not value("accel_on")
+            key(b"g");orig=grid()
+            print("PASS undo, worker capability, verified generation and safe CPU fallback", "legacy" if legacy else "v1")
             for i in range(4):
                 expect=reference(grid());assert key(b"n")<30;assert grid()==expect
             assert grid()=={(x+1,y+1) for x,y in orig}

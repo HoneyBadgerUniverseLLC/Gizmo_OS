@@ -17,6 +17,9 @@ from pathlib import Path
 WORKSPACE = {
     "line", "line_len", "overflow", "last_cr", "calc_left", "calc_right",
     "calc_high", "calc_op", "stones", "take", "ascii_char",
+    "pkg_index", "run_service", "util_mode", "util_lines", "util_words",
+    "util_bytes", "util_inword", "util_value", "util_trial", "util_digit",
+    "util_power", "util_started", "util_byte",
 }
 for line in Path('src/shell.s').read_text().splitlines():
     m = re.match(r'\.set\s+(\w+),\s*\$([0-9a-fA-F]{4})\s*$', line.strip())

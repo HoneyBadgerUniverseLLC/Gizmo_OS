@@ -380,3 +380,5 @@ uint8_t net_client_service(uint8_t *ram,uint8_t cmd) {
     }
     return STORAGE_UNSUPPORTED;
 }
+
+bool net_client_wifi_up(void) { return initialized && wifi==W_UP; }

@@ -2,6 +2,11 @@
 #include "keyboard.h"
 #include <string.h>
 void keyboard_keys_reset(keyboard_keys_t *keys) { memset(keys,0,sizeof *keys); }
+bool keyboard_take_reboot(keyboard_keys_t *keys) {
+    bool requested=keys->reboot;
+    keys->reboot=false;
+    return requested;
+}
 static bool contains(const uint8_t *p, uint8_t key) {
     for(unsigned i=0;i<6;++i) if(p[i]==key) return true;
     return false;
@@ -46,6 +51,12 @@ void keyboard_report(keyboard_keys_t *keys,keyboard_queue_t *queue,const uint8_t
     const uint8_t *current=report+2;
     for(unsigned i=0;i<6;++i) if(current[i]>=1 && current[i]<=3) return; /* rollover/error: retain old state */
     if(contains(current,57) && !contains(keys->previous,57)) keys->caps=!keys->caps;
+    /* Ctrl+Alt+Del is a reboot chord, never text. HID modifiers: Ctrl is
+     * bit0/bit4, Alt is bit2/bit6; Delete is usage 76. Latch on the press
+     * edge so holding the chord cannot reboot repeatedly. */
+    if((report[0]&0x11) && (report[0]&0x44) &&
+       contains(current,76) && !contains(keys->previous,76))
+        keys->reboot=true;
     for(unsigned i=0;i<6;++i) {
         uint8_t k=current[i]; bool duplicate=false;
         for(unsigned j=0;j<i;++j) if(current[j]==k) duplicate=true;

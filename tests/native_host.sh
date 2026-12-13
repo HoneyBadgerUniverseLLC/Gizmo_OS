@@ -7,3 +7,6 @@ for test in action boot bus_decode fat_ro fat_ro_geometry fat_rw ipc keyboard me
     sh "tests/$test.sh"
 done
 python3 tests/pio_cycle_test.py
+
+# Four-node scheduler regression checks (model only).
+python3 tools/hb_life_four.py --selftest
