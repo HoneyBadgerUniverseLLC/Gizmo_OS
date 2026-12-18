@@ -10,4 +10,7 @@ Experimental source preview. Some features have been exercised on physical hardw
 
 [Hardware](docs/HARDWARE.md) | [Firmware](firmware/README.md) | [Applications](docs/APPLICATIONS.md) | [Development progress](PROGRESS.md)
 
-GPL-3.0-only is proposed for original code, pending confirmation. Upstream licenses remain in effect.
+Original Gizmo/OS code is licensed under [GPL-3.0-only](LICENSE).
+Independently authored TesseraGrid application source is also available under
+[MIT](apps/native/LICENSE-TESSERAGRID-MIT). Earlier grants and third-party
+license terms remain in effect; see [provenance](docs/PROVENANCE.md).

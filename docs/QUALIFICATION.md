@@ -49,11 +49,13 @@ Sample applications: `hello_c` 5,343 B, `hello_asm` 334 B.
 
 ## Licenses
 
-Audited in [PROVENANCE.md](PROVENANCE.md) without changing the project
-license. All Gizmo OS source is original; upstream tooling retains its own
-terms (RP6502 SDK BSD-3-Clause, emulator BSD-3 with zlib/MIT/Apache
-components, LLVM-MOS SDK Apache-2.0 with LLVM Exceptions). The proposed
-Gizmo license remains GPL-3.0-only pending maintainer confirmation.
+See [PROVENANCE.md](PROVENANCE.md) for the Phase 01 audit and current
+licensing scope. Original Gizmo/OS code is GPL-3.0-only; independently
+authored TesseraGrid application source is also available under MIT.
+Existing GPLv3 grants, upstream tooling, derived PIO, assets and other
+third-party terms remain in effect. This clarification does not qualify
+any binary for redistribution; review the applicable dependency notices
+and source obligations before release.
 
 ## Dependencies
 

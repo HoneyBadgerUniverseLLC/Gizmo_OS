@@ -6,8 +6,8 @@ This document records the electrical and functional reference for the
 physical PicoComputer 6502 ("Gizmo"). It is derived from Rumbledethumps'
 public RP6502 project, pinned to commit `f33e5f9db8ead0920f86a4be01ab00c0e2a91a42`
 (2026-12-02, release v0.45 line) and used as an electrical and functional
-reference only. GizmoOS is an independent implementation; no RP6502 source
-is copied into GizmoOS.
+reference. GizmoOS is an independent implementation, with documented
+RP6502-derived PIO and copied SDK tooling.
 
 See [PROVENANCE.md](PROVENANCE.md) for license and source records.
 
