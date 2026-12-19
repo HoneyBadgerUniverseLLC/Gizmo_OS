@@ -24,6 +24,9 @@ static uint16_t vector(read_fn r, uint16_t addr) {
 static void nz(hb_cpu *s,uint8_t v) {
     s->p=(s->p & ~(N|Z)) | (v & N) | (v==0 ? Z:0);
 }
+static void compare(hb_cpu *s,uint8_t reg,uint8_t value) {
+    s->p=(s->p & ~C) | (reg>=value?C:0); nz(s,(uint8_t)(reg-value));
+}
 static void carry(hb_cpu *s,uint8_t v) { s->p=(s->p & ~C) | (v?C:0); }
 static void push(hb_cpu *s,write_fn w,uint8_t v) { w(0x100|s->sp,v); s->sp--; }
 static uint8_t pull(hb_cpu *s,read_fn r) { s->sp++; return r(0x100|s->sp); }
@@ -54,6 +57,16 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0xa2: s->x=fetch(s,r); nz(s,s->x); n=2; break;
     case 0xa0: s->y=fetch(s,r); nz(s,s->y); n=2; break;
     case 0x9a: s->sp=s->x; n=2; break;
+    case 0xa5: addr=fetch(s,r); s->a=r(addr); nz(s,s->a); n=3; break;
+    case 0xad: addr=word(s,r); s->a=r(addr); nz(s,s->a); n=4; break;
+    case 0xa6: addr=fetch(s,r); s->x=r(addr); nz(s,s->x); n=3; break;
+    case 0xa4: addr=fetch(s,r); s->y=r(addr); nz(s,s->y); n=3; break;
+    case 0x86: addr=fetch(s,r); w(addr,s->x); n=3; break;
+    case 0x84: addr=fetch(s,r); w(addr,s->y); n=3; break;
+    case 0x64: addr=fetch(s,r); w(addr,0); n=3; break;
+    case 0x4c: addr=word(s,r); s->pc=addr; n=3; break;
+    case 0x48: push(s,w,s->a); n=3; break;
+    case 0x68: s->a=pull(s,r); nz(s,s->a); n=4; break;
     case 0x8d: addr=word(s,r); w(addr,s->a); n=4; break;
     case 0x85: addr=fetch(s,r); w(addr,s->a); n=3; break;
     case 0xbd: addr=word(s,r); ret=(uint16_t)(addr+s->x); s->a=r(ret); nz(s,s->a); n=4+(((addr^ret)&0xff00)!=0); break;
@@ -72,6 +85,28 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0x46: addr=fetch(s,r); v=r(addr); carry(s,v&1); v>>=1; w(addr,v); nz(s,v); n=5; break;
     case 0x6a: v=s->a; s->a=(v>>1)|((s->p&C)?0x80:0); carry(s,v&1); nz(s,s->a); n=2; break;
     case 0xe6: addr=fetch(s,r); v=r(addr)+1; w(addr,v); nz(s,v); n=5; break;
+    case 0x18: s->p&=~C; n=2; break;
+    case 0x38: s->p|=C; n=2; break;
+    case 0xb8: s->p&=~V; n=2; break;
+    case 0x29: s->a &= fetch(s,r); nz(s,s->a); n=2; break;
+    case 0x09: s->a |= fetch(s,r); nz(s,s->a); n=2; break;
+    case 0x49: s->a ^= fetch(s,r); nz(s,s->a); n=2; break;
+    case 0xc9: compare(s,s->a,fetch(s,r)); n=2; break;
+    case 0xe0: compare(s,s->x,fetch(s,r)); n=2; break;
+    case 0xc0: compare(s,s->y,fetch(s,r)); n=2; break;
+    case 0xaa: s->x=s->a; nz(s,s->x); n=2; break;
+    case 0xa8: s->y=s->a; nz(s,s->y); n=2; break;
+    case 0x8a: s->a=s->x; nz(s,s->a); n=2; break;
+    case 0x98: s->a=s->y; nz(s,s->a); n=2; break;
+    case 0xc8: s->y++; nz(s,s->y); n=2; break;
+    case 0x5a: push(s,w,s->y); n=3; break;
+    case 0x7a: s->y=pull(s,r); nz(s,s->y); n=4; break;
+    case 0x90: n=branch(s,r,(s->p&C)==0); break;
+    case 0xb0: n=branch(s,r,(s->p&C)!=0); break;
+    case 0x30: n=branch(s,r,(s->p&N)!=0); break;
+    case 0x10: n=branch(s,r,(s->p&N)==0); break;
+    case 0x50: n=branch(s,r,(s->p&V)==0); break;
+    case 0x70: n=branch(s,r,(s->p&V)!=0); break;
     case 0xea: n=2; break;
     default: s->pc=oldpc; return -1;
     }
