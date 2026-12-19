@@ -66,7 +66,7 @@ assert 9 not in board and len(board)==6
 board=generation(board,True)
 assert 9 in board
 expected+=screen(board,1,128,row)
-expected+=b"T: TesseraGrid, ?: help\r\n"
+expected+=b"T: TesseraGrid, P: HB PILOT, ?: help\r\n"
 assert errors==0
 assert actual==expected,(len(actual),len(expected),actual[:200],actual[-200:])
 print("PASS: native monitor launched MIT TesseraGrid; 18 exact terminal screens, 5 oracle generations including a B6-only birth, return to monitor")

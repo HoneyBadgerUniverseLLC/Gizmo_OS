@@ -13,3 +13,5 @@ James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. E
 Migrated from the standalone HB_BADGE repository, with its original development history preserved by git subtree; the source of truth is now Gizmo_OS/projects/HB_BADGE.
 
 The new native/cpu.c and hb_badge/native.py were independently authored for HB_BADGE under GPL-3.0-only. py65 is not linked to this native core; it remains a separate reference test dependency.
+
+HB PILOT: adapted from Neo_OS commit b56417d327e380cf733d9a7b4e1ff30c43cf50be, apps/pilot.asm. Preserved GPLv3 and the original legacy license and port notices in firmware/apps/LICENSE-PILOT-LEGACY and firmware/apps/NOTICE-NEO-PORTS.md. The Badge-specific serial adapter and RAM layout are new; Neo/OS hardware console code was not copied.

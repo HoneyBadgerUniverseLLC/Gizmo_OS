@@ -26,12 +26,50 @@ monitor:
     jsr getbyte
 .ifdef SERIAL_DIAG
     jsr putc
+    bra monitor
 .else
     cmp #'T'
     bne not_tessera
     jsr tessera_entry
     bra monitor
 not_tessera:
+    cmp #'P'
+    bne not_pilot
+    ; probe mirrored RAM while preserving both bytes
+    lda $0200
+    sta $13
+    lda $0a00
+    sta $14
+    lda #$55
+    sta $0200
+    lda #$aa
+    sta $0a00
+    ldx #0
+    lda $0200
+    cmp #$55
+    bne pilot_probe_done
+    inx
+pilot_probe_done:
+    lda $14
+    sta $0a00
+    lda $13
+    sta $0200
+    txa
+    beq pilot_small
+    jsr pilot_entry
+    bra monitor
+pilot_small:
+    ldx #0
+pilot_small_loop:
+    lda pilot_ram_msg,x
+    beq monitor
+    phx
+    jsr putc
+    plx
+    inx
+    bra pilot_small_loop
+pilot_ram_msg: .byte "PILOT needs 16 or 32 KiB RAM",13,10,0
+not_pilot:
     cmp #'?'
     bne monitor
     ldx #0
@@ -43,9 +81,8 @@ help_loop:
     plx
     inx
     bra help_loop
-help_message: .byte "T: TesseraGrid, ?: help",13,10,0
+help_message: .byte "T: TesseraGrid, P: HB PILOT, ?: help",13,10,0
 .endif
-    bra monitor
 
 ; A=character; X and Y clobbered. 8N1, ~208 cycles/bit at 2 MHz.
 ; Every address in ROM space clocks both latches; $80ff blanks digits.
@@ -142,6 +179,7 @@ irq:
 banner: .byte "HB_BADGE",13,10,0
 .ifndef SERIAL_DIAG
 .include "apps/tessera.s"
+.include "apps/pilot.s"
 .endif
 .segment "VECTORS"
 .word irq, reset, irq

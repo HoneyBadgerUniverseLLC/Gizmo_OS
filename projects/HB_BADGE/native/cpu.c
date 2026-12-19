@@ -31,12 +31,35 @@ static void compare(hb_cpu *s,uint8_t reg,uint8_t value) {
     s->p=(s->p & ~C) | (reg>=value?C:0); nz(s,(uint8_t)(reg-value));
 }
 static void carry(hb_cpu *s,uint8_t v) { s->p=(s->p & ~C) | (v?C:0); }
-/* Binary ADC/SBC: decimal mode remains explicitly unsupported. */
-static void add_binary(hb_cpu *s,uint8_t v) {
-    unsigned sum=s->a+v+((s->p&C)!=0);
-    s->p=(s->p & ~(C|V)) | (sum>255?C:0) |
-         ((~(s->a^v)&(s->a^sum)&0x80)?V:0);
-    s->a=(uint8_t)sum; nz(s,s->a);
+/* Decimal helpers support valid packed BCD. Invalid digits fault
+ * rather than report unverified silicon-specific behavior. */
+static int valid_bcd(uint8_t v) { return (v&15)<10 && (v>>4)<10; }
+static int arithmetic(hb_cpu *s,uint8_t v,int subtract) {
+    unsigned carry_in=(s->p&C)!=0;
+    uint8_t a=s->a;
+    int cost=0;
+    unsigned sum=a+(subtract?(uint8_t)~v:v)+carry_in;
+    unsigned overflow= (~(a^(subtract?(uint8_t)~v:v))&(a^sum)&0x80)!=0;
+    unsigned carry_out=sum>255;
+    uint8_t result=(uint8_t)sum;
+    if(s->p&D) {
+        if(!valid_bcd(a)||!valid_bcd(v)) return -1;
+        cost=1;
+        int left=10*(a>>4)+(a&15), right=10*(v>>4)+(v&15);
+        int decimal=subtract?left-right-(1-(int)carry_in):left+right+(int)carry_in;
+        carry_out=subtract?decimal>=0:decimal>=100;
+        if(!subtract) {
+            unsigned low=(a&15)+(v&15)+carry_in;
+            if(low>9) low+=6;
+            unsigned intermediate=(a&0xf0)+(v&0xf0)+low;
+            overflow=(~(a^v)&(a^intermediate)&0x80)!=0;
+        }
+        if(decimal<0) decimal+=100;
+        if(decimal>=100) decimal-=100;
+        result=(uint8_t)(((decimal/10)<<4)|(decimal%10));
+    }
+    s->p=(s->p & ~(C|V)) | (carry_out?C:0) | (overflow?V:0);
+    s->a=result; nz(s,result); return cost;
 }
 static void push(hb_cpu *s,write_fn w,uint8_t v) { w(0x100|s->sp,v); s->sp--; }
 static uint8_t pull(hb_cpu *s,read_fn r) { s->sp++; return r(0x100|s->sp); }
@@ -125,14 +148,23 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
         carry(s,v&1); w(addr,(uint8_t)ret); nz(s,(uint8_t)ret); n=5; break;
     case 0x0a: carry(s,s->a&0x80); s->a<<=1; nz(s,s->a); n=2; break;
     case 0x05: s->a|=r(fetch(s,r)); nz(s,s->a); n=3; break;
-    case 0x69: if(s->p&D) {s->pc=oldpc; return -1;}
-        add_binary(s,fetch(s,r)); n=2; break;
-    case 0x65: if(s->p&D) {s->pc=oldpc; return -1;}
-        add_binary(s,r(fetch(s,r))); n=3; break;
-    case 0xe9: if(s->p&D) {s->pc=oldpc; return -1;}
-        add_binary(s,(uint8_t)~fetch(s,r)); n=2; break;
-    case 0xf5: if(s->p&D) {s->pc=oldpc; return -1;}
-        add_binary(s,(uint8_t)~r((uint8_t)(fetch(s,r)+s->x))); n=4; break;
+    case 0x69: v=fetch(s,r); n=2+arithmetic(s,v,0); goto check_arithmetic;
+    case 0x65: v=r(fetch(s,r)); n=3+arithmetic(s,v,0); goto check_arithmetic_zp;
+    case 0xe9: v=fetch(s,r); n=2+arithmetic(s,v,1); goto check_arithmetic;
+    case 0xe5: v=r(fetch(s,r)); n=3+arithmetic(s,v,1); goto check_arithmetic_zp;
+    case 0xf5: v=r((uint8_t)(fetch(s,r)+s->x)); n=4+arithmetic(s,v,1);
+        if(n<4) {s->pc=oldpc; return -1;} break;
+    check_arithmetic:
+        if(n<2) {s->pc=oldpc; return -1;} break;
+    check_arithmetic_zp:
+        if(n<3) {s->pc=oldpc; return -1;} break;
+    case 0xf8: s->p|=D; n=2; break;
+    case 0x08: push(s,w,s->p|U|B); n=3; break;
+    case 0x28: s->p=(pull(s,r)|U)&~B; n=4; break;
+    case 0xc5: compare(s,s->a,r(fetch(s,r))); n=3; break;
+    case 0xdd: addr=word(s,r); ret=(uint16_t)(addr+s->x);
+        compare(s,s->a,r(ret)); n=4+(((addr^ret)&0xff00)!=0); break;
+    case 0xc6: addr=fetch(s,r); v=r(addr)-1; w(addr,v); nz(s,v); n=5; break;
     case 0xea: n=2; break;
     /* Indexed/indirect load/store operations. Zero-page pointers wrap. */
     case 0xb5: addr=(uint8_t)(fetch(s,r)+s->x); s->a=r(addr); nz(s,s->a); n=4; break;
