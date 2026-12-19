@@ -9,3 +9,5 @@ Candidate HBU sources (read-only, verify exact commits and all grants before por
 - NeoOS-for-Mac 60f327a: native emulator core candidate, GPLv3; do not disturb active work.
 - py65 1.2.0 can serve as optional independent test oracle; preserve dependency notices.
 James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. Existing independent grants and notices will be retained. Original Badge firmware is not distributed. No candidate application source has been imported yet. py65 remains a separately installed development dependency.
+
+Migrated from the standalone HB_BADGE repository, with its original development history preserved by git subtree; the source of truth is now Gizmo_OS/projects/HB_BADGE.

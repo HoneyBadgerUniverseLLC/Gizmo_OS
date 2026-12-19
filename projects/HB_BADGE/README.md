@@ -1,8 +1,10 @@
 # HB_BADGE
 
-An independent Honey Badger Universe emulator and ROM firmware for the 6502 Anniversary Badge.
+A Gizmo/OS companion project: an independent Honey Badger Universe emulator and ROM firmware for the 6502 Anniversary Badge.
 
 Target: 2 MHz 65C02, 2/16/32 KiB RAM, 8/16/32 KiB EPROM, seven-digit LED and bit-banged 9600 baud TTL serial. Original Badge firmware is not included.
+
+HB_BADGE has a distinct memory map and peripheral interface from the RP6502. The long-term goal is shared 65C02 application engines with platform-specific I/O adapters; existing Gizmo/OS firmware and binaries remain separate.
 
 ## Development status
 
