@@ -12,10 +12,40 @@ class BadgeBus:
         self.data_latch = 0
         self.tx_edges = []
         self.cycle = 0
+        self.rx_schedule = []
+        self.rx_cycle = 0
+        self.rx_level = 1  # Idle high
 
     @property
     def tx(self):
         return (self.data_latch >> 7) & 1
+
+    @property
+    def irq(self):
+        return not self.rx_level
+
+    def load_rx_schedule(self, transitions):
+        """Install a future cycle/level schedule; idle high until it starts."""
+        events = list(transitions)
+        last = self.cycle - 1
+        for cycle, level in events:
+            if not isinstance(cycle, int) or cycle <= last or level not in (0, 1):
+                raise ValueError("RX events must be ordered future integer cycles and binary levels")
+            last = cycle
+        self.rx_schedule = events
+        self.rx_cycle = 0
+        self.rx_level = 1
+        self.advance_rx(self.cycle)
+
+    def advance_rx(self, cycle):
+        """Sample the physical IRQ input at an instruction boundary."""
+        if not isinstance(cycle, int) or cycle < self.cycle:
+            raise ValueError("RX cycle cannot move backward or be fractional")
+        while (self.rx_cycle < len(self.rx_schedule) and
+               self.rx_schedule[self.rx_cycle][0] <= cycle):
+            _, self.rx_level = self.rx_schedule[self.rx_cycle]
+            self.rx_cycle += 1
+        self.cycle = cycle
 
     def __getitem__(self, addr):
         addr &= 0xffff
