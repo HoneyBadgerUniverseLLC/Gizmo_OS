@@ -110,6 +110,12 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0x10: n=branch(s,r,(s->p&N)==0); break;
     case 0x50: n=branch(s,r,(s->p&V)==0); break;
     case 0x70: n=branch(s,r,(s->p&V)!=0); break;
+    case 0xba: s->x=s->sp; nz(s,s->x); n=2; break;
+    case 0x24: addr=fetch(s,r); v=r(addr);
+        s->p=(s->p & ~(N|V|Z)) | (v&(N|V)) | ((s->a&v)==0?Z:0); n=3; break;
+    case 0x4a: carry(s,s->a&1); s->a>>=1; nz(s,s->a); n=2; break;
+    case 0x66: addr=fetch(s,r); v=r(addr); ret=(v>>1)|((s->p&C)?0x80:0);
+        carry(s,v&1); w(addr,(uint8_t)ret); nz(s,(uint8_t)ret); n=5; break;
     case 0xea: n=2; break;
     /* Indexed/indirect load/store operations. Zero-page pointers wrap. */
     case 0xb5: addr=(uint8_t)(fetch(s,r)+s->x); s->a=r(addr); nz(s,s->a); n=4; break;

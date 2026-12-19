@@ -1,6 +1,8 @@
 ; SPDX-License-Identifier: GPL-3.0-only
 .setcpu "65C02"
 txbyte = $10
+rxbit = $11
+rxbyte = $12
 .segment "CODE"
 reset:
     sei
@@ -14,14 +16,16 @@ reset:
     ldx #0
 next_char:
     lda banner,x
-    beq idle
+    beq echo_loop
     phx
     jsr putc
     plx
     inx
     bra next_char
-idle:
-    bra idle
+echo_loop:
+    jsr getbyte
+    jsr putc
+    bra echo_loop
 
 ; A=character; X and Y clobbered. 8N1, ~208 cycles/bit at 2 MHz.
 ; Every address in ROM space clocks both latches; $80ff blanks digits.
@@ -49,7 +53,71 @@ loop:
     dex
     bne loop
     rts
+; Independently designed IRQ-pin sample gate. RX low asserts IRQ;
+; detection uses actual CPU IRQ entry, not a fictitious input register.
+; A=0/1, X clobbered, Y preserved. Both paths have equal nominal cycles.
+getbit:
+    lda #1
+    sta rxbit
+    cli
+    nop
+    sei
+    lda rxbit
+    beq bit_low
+    ldx #8
+pad_high:
+    dex
+    bne pad_high
+    bit rxbit
+bit_low:
+    rts
+
+; Each polling iteration observes the pin about once per 75 cycles.
+; Sample the first data bit roughly 276 cycles after the low start probe,
+; then subsequent bits at ~209 cycle intervals. Reject a low stop bit.
+getbyte:
+wait_high:
+    jsr getbit
+    beq wait_high
+wait_start:
+    jsr getbit
+    bne wait_start
+    stz rxbyte
+    ldy #8
+    jsr delay
+receive_bits:
+    jsr getbit
+    lsr a
+    ror rxbyte
+    dey
+    beq check_stop
+    jsr rx_delay
+    bra receive_bits
+check_stop:
+    jsr rx_delay
+    jsr getbit
+    beq getbyte
+    lda rxbyte
+    rts
+rx_delay:
+    ldx #22
+rx_wait:
+    dex
+    bne rx_wait
+    rts
+
+; Preserve A/X and force I in the stacked status so a continuously low
+; pin cannot immediately re-enter the handler on RTI.
 irq:
+    pha
+    phx
+    tsx
+    lda $0103,x
+    ora #$04
+    sta $0103,x
+    stz rxbit
+    plx
+    pla
     rti
 banner: .byte "HB_BADGE",13,10,0
 .segment "VECTORS"

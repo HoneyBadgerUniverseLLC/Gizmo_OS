@@ -20,7 +20,7 @@ for ram_size in (2048, 16384, 32768):
         cpu.step()
     data, errors = decode_tx(bus.tx_edges, cpu.state.cycles)
     assert (data, errors) == (b"HB_BADGE\r\n", 0), (data, errors)
-    assert cpu.state.sp == 0xff
+    assert 0xfb <= cpu.state.sp <= 0xff
     print(f"PASS: independent native C CPU booted 32 KiB ROM ({ram_size//1024} KiB RAM): {data!r}")
 
 # CLI; BRA -2. ISR: INC $20; RTI. Active-low level must trigger
