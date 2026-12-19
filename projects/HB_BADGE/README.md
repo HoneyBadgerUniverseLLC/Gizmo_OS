@@ -1,0 +1,23 @@
+# HB_BADGE
+
+An independent Honey Badger Universe emulator and ROM firmware for the 6502 Anniversary Badge.
+
+Target: 2 MHz 65C02, 2/16/32 KiB RAM, 8/16/32 KiB EPROM, seven-digit LED and bit-banged 9600 baud TTL serial. Original Badge firmware is not included.
+
+## Development status
+
+- Memory decoding, ROM mirroring, and write-triggered address/data latches implemented.
+- A 32 KiB ROM boots on the py65 reference processor and transmits HB_BADGE over an instruction-timed serial TX model.
+- Planned: IRQ-driven RX, LED persistence, ROM monitor, native emulator core, HB BASIC, HB PILOT, and TesseraGrid.
+
+This is experimental source, not a release or hardware-qualified ROM. The native CPU core and applications are not yet implemented.
+
+## Build and test
+Install cc65 and py65 1.2.0. On the Mac Studio, use the required hb-dev-job launcher, or set OUT to an appropriate external build directory on another system:
+
+```sh
+OUT=/path/to/build PYTHON=python3 ./verify.sh
+```
+
+## License
+New HB_BADGE source: GPL-3.0-only. See LICENSE. Existing upstream components will retain their original licenses and attribution; see docs/PROVENANCE.md.
