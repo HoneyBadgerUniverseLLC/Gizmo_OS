@@ -27,7 +27,7 @@ def run(ram_size, lines):
     return actual
 
 small=run(2048,[b"?"])
-assert small==b"HB_BADGE\r\nPILOT needs 16 or 32 KiB RAM\r\nT: TesseraGrid, P: HB PILOT, ?: help\r\n",small
+assert small==b"HB_BADGE\r\nPILOT needs 16 or 32 KiB RAM\r\nT: TesseraGrid, P: HB PILOT, B: HB BASIC, ?: help\r\n",small
 print("PASS: PILOT rejects mirrored 2 KiB RAM and returns to monitor")
 lines=[b"T:HELLO\r",b"C:A=9+1\r",b"T:VALUE #A\r",b"A:\r",b"M:YES\r",
        b"Y:T:CORRECT\r",b"N:T:WRONG\r",b"E:\r",b"/RUN\r",b"YES\r",b"/QUIT\r",b"?"]

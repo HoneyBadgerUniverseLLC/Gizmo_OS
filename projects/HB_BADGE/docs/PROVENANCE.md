@@ -15,3 +15,11 @@ Migrated from the standalone HB_BADGE repository, with its original development 
 The new native/cpu.c and hb_badge/native.py were independently authored for HB_BADGE under GPL-3.0-only. py65 is not linked to this native core; it remains a separate reference test dependency.
 
 HB PILOT: adapted from Neo_OS commit b56417d327e380cf733d9a7b4e1ff30c43cf50be, apps/pilot.asm. Preserved GPLv3 and the original legacy license and port notices in firmware/apps/LICENSE-PILOT-LEGACY and firmware/apps/NOTICE-NEO-PORTS.md. The Badge-specific serial adapter and RAM layout are new; Neo/OS hardware console code was not copied.
+
+HB BASIC: adapted from Gizmo-HBBASIC commit 773a1f38870224ffb5ec3b75fea627dc11b0674d.
+The immutable Microsoft BASIC M6502 v1.1 source and original MIT license
+match upstream commit 7460af2c03ae19c0e60ff327489229d2005b9357. The existing
+GPLv3 converter and language overlays are shared with the Badge profile;
+the ROM-to-RAM loader and serial adapter are independently authored. See
+firmware/apps/basic/README.md, upstream/LICENSE and UPSTREAM-PROVENANCE.md.
+No original Badge firmware, EhBASIC or unlicensed RP6502 port was used.

@@ -790,10 +790,10 @@ class Converter:
         self.error(0, "Gizmo profile: startup banner not found")
 
     def convert(self, text):
-        if self.platform == "gizmo":
+        if self.platform in ("gizmo", "badge"):
             text = self.apply_gizmo_source_overlays(text)
         lines = [(i + 1, raw) for i, raw in enumerate(text.splitlines())]
-        if self.platform == "gizmo":
+        if self.platform in ("gizmo", "badge"):
             self.output.extend([
                 '.segment "HBBENTRY"',
                 'HBBENTRY_START = *',
@@ -811,7 +811,7 @@ class Converter:
                 'jmp INIT',
             ])
         self.process(lines)
-        if self.platform == "gizmo":
+        if self.platform in ("gizmo", "badge"):
             self.replace_gizmo_kim_io()
             self.replace_gizmo_branding()
             self.output.extend([
@@ -893,6 +893,25 @@ class Converter:
                 '.assert * - HBBZP_START <= $E0, error, '
                 '"HBBZP exceeds $20-$FF"',
             ])
+        if self.platform == "badge":
+            # Reuse the interpreter and language overlays; only the I/O adapter
+            # differs. The monitor copies writable code and initialized ZP
+            # into RAM before calling GZ_ENTRY.
+            self.output[:0] = [
+                '.import badge_basic_putc, badge_basic_getc, badge_basic_exit',
+                '.export GZ_ENTRY',
+            ]
+            start = self.output.index('GZOUT:')
+            end = self.output.index('.segment "HBBENTRY"', start)
+            self.output[start:end] = [
+                'GZOUT:', 'jmp badge_basic_putc',
+                'GZGET:', 'lda GZINI', 'beq GZGETR', 'dec GZINI',
+                'lda #13', 'rts',
+                'GZGETR:', 'jsr badge_basic_getc', 'cmp #3',
+                'beq GZEXIT', 'rts',
+                'GZSCN:', 'clc', 'rts',  # Half-duplex: polling unavailable.
+                'GZEXIT:', 'jmp badge_basic_exit',
+            ]
         return "\n".join(self.output) + "\n"
 
     def process(self, lines):
@@ -1190,7 +1209,7 @@ class Converter:
                 name = "HBBCODE"
                 self.emit('.segment "HBBCODE"', line_no)
                 pc = address
-            if self.platform == "gizmo" and name not in self.segment_started:
+            if self.platform in ("gizmo", "badge") and name not in self.segment_started:
                 self.segment_started.add(name)
                 self.emit("%s_START = *" % name, line_no)
             self.region = name
@@ -1229,12 +1248,12 @@ class Converter:
             return
         if op in self.macros:
             self.invoke_macro(self.macros[op], operand, line_no)
-            if (self.platform == "gizmo" and op == "STWD"
+            if (self.platform in ("gizmo", "badge") and op == "STWD"
                     and self.normalize_expr(operand) == "LINNUM"):
                 self.emit("; GizmoOS platform: fixed BASIC top, skip the KIM RAM scan",
                           line_no)
                 for mnemonic, arg in (("LDA", "#0"), ("STA", "LINNUM"),
-                                      ("LDA", "#255"), ("STA", "LINNUM+1")):
+                                      ("LDA", "#127" if self.platform == "badge" else "#255"), ("STA", "LINNUM+1")):
                     self.emit("%s %s" % (mnemonic.lower(), arg), line_no)
                     self.pc += 2
                 self.emit("jmp USEDEC", line_no)
@@ -1354,7 +1373,7 @@ class Converter:
     def normalize_expr(self, text, parenthesize=True):
         text = degroup(text.strip(), parenthesize)
         text = char_literals_to_numbers(text,
-                                       decimal_prefix=self.platform == "gizmo")
+                                       decimal_prefix=self.platform in ("gizmo", "badge"))
         if text.endswith(","):
             text = text[:-1]
         text = re.sub(r"(?<![A-Za-z0-9_.$])\.(?![A-Za-z0-9_.$])", "*", text)
@@ -1363,7 +1382,7 @@ class Converter:
         return re.sub(r"[A-Za-z_][A-Za-z0-9_$]*", lambda m: sym(m.group(0)), text)
 
     def emit_instruction(self, op, operand, line_no):
-        if self.platform == "gizmo" and op in ("JSR", "JMP"):
+        if self.platform in ("gizmo", "badge") and op in ("JSR", "JMP"):
             key = operand.strip().upper()
             if key == "OUTCH":
                 operand = "GZOUT"
@@ -1425,12 +1444,12 @@ def convert_text(text, realio=1, defines=None, zp_base=0x00, p1_base=0xFF,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    default_src = os.path.join(os.path.dirname(__file__), "..", "upstream", "m6502.asm")
+    default_src = os.path.join(os.path.dirname(__file__), "upstream", "m6502.asm")
     parser.add_argument("--source", default=default_src)
     parser.add_argument("--output", default="-")
     parser.add_argument("--realio", type=int, default=1,
                         help="REALIO platform configuration (default: 1, KIM)")
-    parser.add_argument("--platform", choices=("kim", "gizmo"), default="kim",
+    parser.add_argument("--platform", choices=("kim", "gizmo", "badge"), default="kim",
                         help="platform profile (default: kim)")
     parser.add_argument("--zp-base", type=lambda v: int(v, 0), default=None,
                         help="link address for HBBZP")
@@ -1441,7 +1460,7 @@ def main(argv=None):
     parser.add_argument("--ca65", default=None, help="assemble the output with ca65")
     args = parser.parse_args(argv)
 
-    if args.platform == "gizmo":
+    if args.platform in ("gizmo", "badge"):
         zp_base = 0x20 if args.zp_base is None else args.zp_base
         p1_base = 0x4800 if args.p1_base is None else args.p1_base
         defaults = {"RAMLOC": 0x4820, "ROMLOC": 0x2020, "KIMROM": 0, "LNGERR": 1}

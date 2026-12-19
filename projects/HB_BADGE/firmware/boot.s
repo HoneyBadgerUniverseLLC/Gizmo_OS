@@ -70,18 +70,27 @@ pilot_small_loop:
     bra pilot_small_loop
 pilot_ram_msg: .byte "PILOT needs 16 or 32 KiB RAM",13,10,0
 not_pilot:
+    cmp #'B'
+    bne not_basic
+    jsr basic_entry
+    bra monitor
+not_basic:
     cmp #'?'
-    bne monitor
+    beq :+
+    jmp monitor
+:
     ldx #0
 help_loop:
     lda help_message,x
-    beq monitor
+    bne :+
+    jmp monitor
+:
     phx
     jsr putc
     plx
     inx
     bra help_loop
-help_message: .byte "T: TesseraGrid, P: HB PILOT, ?: help",13,10,0
+help_message: .byte "T: TesseraGrid, P: HB PILOT, B: HB BASIC, ?: help",13,10,0
 .endif
 
 ; A=character; X and Y clobbered. 8N1, ~208 cycles/bit at 2 MHz.
@@ -180,6 +189,7 @@ banner: .byte "HB_BADGE",13,10,0
 .ifndef SERIAL_DIAG
 .include "apps/tessera.s"
 .include "apps/pilot.s"
+.include "apps/basic/badge_adapter.s"
 .endif
 .segment "VECTORS"
 .word irq, reset, irq
