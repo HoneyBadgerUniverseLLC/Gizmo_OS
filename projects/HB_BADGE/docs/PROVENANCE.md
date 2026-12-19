@@ -8,7 +8,7 @@ Candidate HBU sources (read-only, verify exact commits and all grants before por
 - Gizmo-HBBASIC 773a1f3: HB BASIC port of Microsoft BASIC; audit upstream and modifications before reuse; do not confuse with EhBASIC.
 - NeoOS-for-Mac 60f327a: native emulator core candidate, GPLv3; do not disturb active work.
 - py65 1.2.0 can serve as optional independent test oracle; preserve dependency notices.
-James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. Existing independent grants and notices will be retained. Original Badge firmware is not distributed. No candidate application source has been imported yet. py65 remains a separately installed development dependency.
+James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. Existing independent grants and notices will be retained. Original Badge firmware is not distributed. The TesseraGrid_KIMUno engine (65338d9bf4a7c5d05080257eb8039d6c8d9b2ada, src/tessera.asm) is now adapted in firmware/apps/tessera.s; its MIT notice is preserved in firmware/apps/LICENSE-TESSERAGRID-MIT. Only the platform-independent engine and pattern data were reused, with a Badge-specific terminal adapter. py65 remains a separately installed development dependency.
 
 Migrated from the standalone HB_BADGE repository, with its original development history preserved by git subtree; the source of truth is now Gizmo_OS/projects/HB_BADGE.
 

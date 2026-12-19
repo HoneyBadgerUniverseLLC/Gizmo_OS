@@ -16,16 +16,36 @@ reset:
     ldx #0
 next_char:
     lda banner,x
-    beq echo_loop
+    beq monitor
     phx
     jsr putc
     plx
     inx
     bra next_char
-echo_loop:
+monitor:
     jsr getbyte
+.ifdef SERIAL_DIAG
     jsr putc
-    bra echo_loop
+.else
+    cmp #'T'
+    bne not_tessera
+    jsr tessera_entry
+    bra monitor
+not_tessera:
+    cmp #'?'
+    bne monitor
+    ldx #0
+help_loop:
+    lda help_message,x
+    beq monitor
+    phx
+    jsr putc
+    plx
+    inx
+    bra help_loop
+help_message: .byte "T: TesseraGrid, ?: help",13,10,0
+.endif
+    bra monitor
 
 ; A=character; X and Y clobbered. 8N1, ~208 cycles/bit at 2 MHz.
 ; Every address in ROM space clocks both latches; $80ff blanks digits.
@@ -120,5 +140,8 @@ irq:
     pla
     rti
 banner: .byte "HB_BADGE",13,10,0
+.ifndef SERIAL_DIAG
+.include "apps/tessera.s"
+.endif
 .segment "VECTORS"
 .word irq, reset, irq

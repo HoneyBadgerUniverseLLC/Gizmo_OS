@@ -7,7 +7,7 @@ python=${PYTHON:-python3}
 mkdir -p "$out"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD"
 "$python" -m unittest discover -s tests -v
-ca65 firmware/boot.s -o "$out/boot.o"
+ca65 -I firmware firmware/boot.s -o "$out/boot.o"
 ld65 -C firmware/badge.cfg "$out/boot.o" -o "$out/hb_badge.rom"
 "$python" tests/boot_smoke.py "$out/hb_badge.rom"
 # Independent compiled CPU core: same ROM, separate execution path.
@@ -15,4 +15,7 @@ ld65 -C firmware/badge.cfg "$out/boot.o" -o "$out/hb_badge.rom"
 "$python" tests/native_boot.py "$out/hb_badge.rom" "$out/libhb_badge.so"
 "$python" tests/cpu_differential.py "$out/libhb_badge.so"
 "$python" tests/indexed_modes.py "$out/libhb_badge.so"
-"$python" tests/native_serial.py "$out/hb_badge.rom" "$out/libhb_badge.so"
+ca65 -D SERIAL_DIAG=1 -I firmware firmware/boot.s -o "$out/serial_diag.o"
+ld65 -C firmware/badge.cfg "$out/serial_diag.o" -o "$out/serial_diag.rom"
+"$python" tests/native_serial.py "$out/serial_diag.rom" "$out/libhb_badge.so"
+"$python" tests/native_tessera.py "$out/hb_badge.rom" "$out/libhb_badge.so"

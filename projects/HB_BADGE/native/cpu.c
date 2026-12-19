@@ -31,6 +31,13 @@ static void compare(hb_cpu *s,uint8_t reg,uint8_t value) {
     s->p=(s->p & ~C) | (reg>=value?C:0); nz(s,(uint8_t)(reg-value));
 }
 static void carry(hb_cpu *s,uint8_t v) { s->p=(s->p & ~C) | (v?C:0); }
+/* Binary ADC/SBC: decimal mode remains explicitly unsupported. */
+static void add_binary(hb_cpu *s,uint8_t v) {
+    unsigned sum=s->a+v+((s->p&C)!=0);
+    s->p=(s->p & ~(C|V)) | (sum>255?C:0) |
+         ((~(s->a^v)&(s->a^sum)&0x80)?V:0);
+    s->a=(uint8_t)sum; nz(s,s->a);
+}
 static void push(hb_cpu *s,write_fn w,uint8_t v) { w(0x100|s->sp,v); s->sp--; }
 static uint8_t pull(hb_cpu *s,read_fn r) { s->sp++; return r(0x100|s->sp); }
 static int branch(hb_cpu *s,read_fn r,int taken) {
@@ -116,6 +123,16 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0x4a: carry(s,s->a&1); s->a>>=1; nz(s,s->a); n=2; break;
     case 0x66: addr=fetch(s,r); v=r(addr); ret=(v>>1)|((s->p&C)?0x80:0);
         carry(s,v&1); w(addr,(uint8_t)ret); nz(s,(uint8_t)ret); n=5; break;
+    case 0x0a: carry(s,s->a&0x80); s->a<<=1; nz(s,s->a); n=2; break;
+    case 0x05: s->a|=r(fetch(s,r)); nz(s,s->a); n=3; break;
+    case 0x69: if(s->p&D) {s->pc=oldpc; return -1;}
+        add_binary(s,fetch(s,r)); n=2; break;
+    case 0x65: if(s->p&D) {s->pc=oldpc; return -1;}
+        add_binary(s,r(fetch(s,r))); n=3; break;
+    case 0xe9: if(s->p&D) {s->pc=oldpc; return -1;}
+        add_binary(s,(uint8_t)~fetch(s,r)); n=2; break;
+    case 0xf5: if(s->p&D) {s->pc=oldpc; return -1;}
+        add_binary(s,(uint8_t)~r((uint8_t)(fetch(s,r)+s->x))); n=4; break;
     case 0xea: n=2; break;
     /* Indexed/indirect load/store operations. Zero-page pointers wrap. */
     case 0xb5: addr=(uint8_t)(fetch(s,r)+s->x); s->a=r(addr); nz(s,s->a); n=4; break;
