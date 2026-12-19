@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-3.0-only
 .setcpu "65C02"
 txbyte = $10
 .segment "CODE"

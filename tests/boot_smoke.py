@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 import sys
 from pathlib import Path
 from py65.devices.mpu65c02 import MPU

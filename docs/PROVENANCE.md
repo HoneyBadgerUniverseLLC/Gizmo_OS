@@ -8,4 +8,4 @@ Candidate HBU sources (read-only, verify exact commits and all grants before por
 - Gizmo-HBBASIC 773a1f3: HB BASIC port of Microsoft BASIC; audit upstream and modifications before reuse; do not confuse with EhBASIC.
 - NeoOS-for-Mac 60f327a: native emulator core candidate, GPLv3; do not disturb active work.
 - py65 1.2.0 can serve as optional independent test oracle; preserve dependency notices.
-Do not publish until license and source provenance are reviewed. No assumed license grant for HB_BADGE itself until decision recorded.
+James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. Existing independent grants and notices will be retained. Original Badge firmware is not distributed. No candidate application source has been imported yet. py65 remains a separately installed development dependency.

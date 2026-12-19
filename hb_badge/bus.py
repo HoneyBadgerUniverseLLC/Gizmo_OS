@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Memory decoding and output latches based on documented hardware."""
 class BadgeBus:
     def __init__(self, rom: bytes, ram_size: int = 32768):

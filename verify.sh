@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+out=${OUT:-${HB_JOB_DIR:-}}
+: "${out:?Set OUT to an approved external build directory or use hb-dev-job}"
+python=${PYTHON:-python3}
+mkdir -p "$out"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD"
+"$python" -m unittest discover -s tests -v
+ca65 firmware/boot.s -o "$out/boot.o"
+ld65 -C firmware/badge.cfg "$out/boot.o" -o "$out/hb_badge.rom"
+"$python" tests/boot_smoke.py "$out/hb_badge.rom"

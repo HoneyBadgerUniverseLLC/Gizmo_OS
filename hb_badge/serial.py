@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Offline 8N1 decoder for cycle-stamped TX transitions, 2 MHz / 9600 baud."""
 from bisect import bisect_right
 
