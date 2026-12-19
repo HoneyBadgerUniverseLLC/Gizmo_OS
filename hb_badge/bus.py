@@ -1,4 +1,4 @@
-"""Initial memory decoding and latch model, based on the public hardware manual."""
+"""Memory decoding and output latches based on documented hardware."""
 class BadgeBus:
     def __init__(self, rom: bytes, ram_size: int = 32768):
         if len(rom) not in (8192, 16384, 32768):
@@ -9,6 +9,8 @@ class BadgeBus:
         self.ram = bytearray(ram_size)
         self.address_latch = 0
         self.data_latch = 0
+        self.tx_edges = []
+        self.cycle = 0
 
     @property
     def tx(self):
@@ -26,7 +28,10 @@ class BadgeBus:
         addr &= 0xffff
         value &= 0xff
         if addr >= 0x8000:
+            old = self.tx
             self.address_latch = addr & 0xff
             self.data_latch = value
+            if old != self.tx:
+                self.tx_edges.append((self.cycle, self.tx))
         elif addr < 0x4000 or len(self.ram) == 32768:
             self.ram[addr % len(self.ram)] = value

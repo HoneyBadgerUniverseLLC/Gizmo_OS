@@ -27,3 +27,11 @@ class BusTests(unittest.TestCase):
     def test_bad_sizes(self):
         with self.assertRaises(ValueError):
             BadgeBus(bytes(4096))
+
+    def test_tx_is_driven_by_all_rom_writes(self):
+        bus = BadgeBus(bytes(8192))
+        bus.cycle = 100
+        bus[0xa123] = 0x80
+        bus.cycle = 200
+        bus[0xfffe] = 0
+        self.assertEqual(bus.tx_edges, [(100, 1), (200, 0)])
