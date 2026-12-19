@@ -18,6 +18,9 @@ static uint8_t fetch(hb_cpu *s, read_fn r) { uint8_t v=r(s->pc); s->pc++; return
 static uint16_t word(hb_cpu *s, read_fn r) {
     uint16_t lo=fetch(s,r); return lo | ((uint16_t)fetch(s,r)<<8);
 }
+static uint16_t zp_word(read_fn r, uint8_t addr) {
+    uint16_t lo=r(addr); return lo | ((uint16_t)r((uint8_t)(addr+1))<<8);
+}
 static uint16_t vector(read_fn r, uint16_t addr) {
     uint16_t lo=r(addr); return lo | ((uint16_t)r(addr+1)<<8);
 }
@@ -108,6 +111,23 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0x50: n=branch(s,r,(s->p&V)==0); break;
     case 0x70: n=branch(s,r,(s->p&V)!=0); break;
     case 0xea: n=2; break;
+    /* Indexed/indirect load/store operations. Zero-page pointers wrap. */
+    case 0xb5: addr=(uint8_t)(fetch(s,r)+s->x); s->a=r(addr); nz(s,s->a); n=4; break;
+    case 0xb9: addr=word(s,r); ret=(uint16_t)(addr+s->y); s->a=r(ret);
+        nz(s,s->a); n=4+(((addr^ret)&0xff00)!=0); break;
+    case 0xa1: addr=zp_word(r,(uint8_t)(fetch(s,r)+s->x)); s->a=r(addr); nz(s,s->a); n=6; break;
+    case 0xb1: addr=zp_word(r,fetch(s,r)); ret=(uint16_t)(addr+s->y);
+        s->a=r(ret); nz(s,s->a); n=5+(((addr^ret)&0xff00)!=0); break;
+    case 0xb2: addr=zp_word(r,fetch(s,r)); s->a=r(addr); nz(s,s->a); n=5; break;
+    case 0x95: addr=(uint8_t)(fetch(s,r)+s->x); w(addr,s->a); n=4; break;
+    case 0x9d: addr=word(s,r); w((uint16_t)(addr+s->x),s->a); n=5; break;
+    case 0x99: addr=word(s,r); w((uint16_t)(addr+s->y),s->a); n=5; break;
+    case 0x81: addr=zp_word(r,(uint8_t)(fetch(s,r)+s->x)); w(addr,s->a); n=6; break;
+    case 0x91: addr=zp_word(r,fetch(s,r)); w((uint16_t)(addr+s->y),s->a); n=6; break;
+    case 0x92: addr=zp_word(r,fetch(s,r)); w(addr,s->a); n=5; break;
+    case 0x74: addr=(uint8_t)(fetch(s,r)+s->x); w(addr,0); n=4; break;
+    case 0x9c: addr=word(s,r); w(addr,0); n=4; break;
+    case 0x9e: addr=word(s,r); w((uint16_t)(addr+s->x),0); n=5; break;
     default: s->pc=oldpc; return -1;
     }
     s->cycles+=(unsigned)n; return n;
