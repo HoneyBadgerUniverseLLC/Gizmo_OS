@@ -11,3 +11,5 @@ Candidate HBU sources (read-only, verify exact commits and all grants before por
 James authorized GPLv3 for HB_BADGE on 2026-12-19; new source is GPL-3.0-only. Existing independent grants and notices will be retained. Original Badge firmware is not distributed. No candidate application source has been imported yet. py65 remains a separately installed development dependency.
 
 Migrated from the standalone HB_BADGE repository, with its original development history preserved by git subtree; the source of truth is now Gizmo_OS/projects/HB_BADGE.
+
+The new native/cpu.c and hb_badge/native.py were independently authored for HB_BADGE under GPL-3.0-only. py65 is not linked to this native core; it remains a separate reference test dependency.

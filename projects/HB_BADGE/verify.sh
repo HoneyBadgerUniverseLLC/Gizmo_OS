@@ -10,3 +10,6 @@ export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD"
 ca65 firmware/boot.s -o "$out/boot.o"
 ld65 -C firmware/badge.cfg "$out/boot.o" -o "$out/hb_badge.rom"
 "$python" tests/boot_smoke.py "$out/hb_badge.rom"
+# Independent compiled CPU core: same ROM, separate execution path.
+"${CC:-cc}" -std=c99 -O2 -Wall -Wextra -Werror -shared -fPIC native/cpu.c -o "$out/libhb_badge.so"
+"$python" tests/native_boot.py "$out/hb_badge.rom" "$out/libhb_badge.so"

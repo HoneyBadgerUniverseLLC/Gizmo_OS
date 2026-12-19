@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Original HB_BADGE instruction-level 65C02 core, boot subset.
+ * Unsupported opcodes fault. No host-side application or serial shortcuts.
+ */
+#include <stdint.h>
+#include <string.h>
+
+typedef uint8_t (*read_fn)(uint16_t);
+typedef void (*write_fn)(uint16_t, uint8_t);
+typedef struct {
+    uint64_t cycles;
+    uint16_t pc;
+    uint8_t a, x, y, sp, p;
+} hb_cpu;
+enum { C=1, Z=2, I=4, D=8, B=16, U=32, V=64, N=128 };
+
+static uint8_t fetch(hb_cpu *s, read_fn r) { uint8_t v=r(s->pc); s->pc++; return v; }
+static uint16_t word(hb_cpu *s, read_fn r) {
+    uint16_t lo=fetch(s,r); return lo | ((uint16_t)fetch(s,r)<<8);
+}
+static uint16_t vector(read_fn r, uint16_t addr) {
+    uint16_t lo=r(addr); return lo | ((uint16_t)r(addr+1)<<8);
+}
+static void nz(hb_cpu *s,uint8_t v) {
+    s->p=(s->p & ~(N|Z)) | (v & N) | (v==0 ? Z:0);
+}
+static void carry(hb_cpu *s,uint8_t v) { s->p=(s->p & ~C) | (v?C:0); }
+static void push(hb_cpu *s,write_fn w,uint8_t v) { w(0x100|s->sp,v); s->sp--; }
+static uint8_t pull(hb_cpu *s,read_fn r) { s->sp++; return r(0x100|s->sp); }
+static int branch(hb_cpu *s,read_fn r,int taken) {
+    int8_t displ=(int8_t)fetch(s,r);
+    if(!taken) return 2;
+    uint16_t prev=s->pc;
+    s->pc=(uint16_t)(prev+displ);
+    return 3+((prev^s->pc)&0xff00?1:0);
+}
+void hb_reset(hb_cpu *s, read_fn r) {
+    memset(s,0,sizeof *s); s->p=I|U; s->sp=0xff; s->pc=vector(r,0xfffc);
+}
+int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
+    int n=0; uint8_t v; uint16_t addr,ret;
+    if(irq && !(s->p&I)) {
+        push(s,w,s->pc>>8); push(s,w,s->pc);
+        push(s,w,(s->p|U)&~B);
+        s->p=(s->p|I|U)&~D;
+        s->pc=vector(r,0xfffe); s->cycles+=7; return 7;
+    }
+    uint16_t oldpc=s->pc;
+    switch(fetch(s,r)) {
+    case 0x78: s->p|=I; n=2; break;
+    case 0x58: s->p&=~I; n=2; break;
+    case 0xd8: s->p&=~D; n=2; break;
+    case 0xa9: s->a=fetch(s,r); nz(s,s->a); n=2; break;
+    case 0xa2: s->x=fetch(s,r); nz(s,s->x); n=2; break;
+    case 0xa0: s->y=fetch(s,r); nz(s,s->y); n=2; break;
+    case 0x9a: s->sp=s->x; n=2; break;
+    case 0x8d: addr=word(s,r); w(addr,s->a); n=4; break;
+    case 0x85: addr=fetch(s,r); w(addr,s->a); n=3; break;
+    case 0xbd: addr=word(s,r); ret=(uint16_t)(addr+s->x); s->a=r(ret); nz(s,s->a); n=4+(((addr^ret)&0xff00)!=0); break;
+    case 0x20: addr=word(s,r); ret=s->pc-1;
+        push(s,w,ret>>8); push(s,w,ret); s->pc=addr; n=6; break;
+    case 0x60: ret=pull(s,r); ret|=(uint16_t)pull(s,r)<<8; s->pc=ret+1; n=6; break;
+    case 0x40: s->p=(pull(s,r)|U)&~B; ret=pull(s,r); ret|=(uint16_t)pull(s,r)<<8; s->pc=ret; n=6; break;
+    case 0xf0: n=branch(s,r,(s->p&Z)!=0); break;
+    case 0xd0: n=branch(s,r,(s->p&Z)==0); break;
+    case 0x80: n=branch(s,r,1); break;
+    case 0xda: push(s,w,s->x); n=3; break;
+    case 0xfa: s->x=pull(s,r); nz(s,s->x); n=4; break;
+    case 0xe8: s->x++; nz(s,s->x); n=2; break;
+    case 0xca: s->x--; nz(s,s->x); n=2; break;
+    case 0x88: s->y--; nz(s,s->y); n=2; break;
+    case 0x46: addr=fetch(s,r); v=r(addr); carry(s,v&1); v>>=1; w(addr,v); nz(s,v); n=5; break;
+    case 0x6a: v=s->a; s->a=(v>>1)|((s->p&C)?0x80:0); carry(s,v&1); nz(s,s->a); n=2; break;
+    case 0xe6: addr=fetch(s,r); v=r(addr)+1; w(addr,v); nz(s,v); n=5; break;
+    case 0xea: n=2; break;
+    default: s->pc=oldpc; return -1;
+    }
+    s->cycles+=(unsigned)n; return n;
+}

@@ -10,12 +10,13 @@ HB_BADGE has a distinct memory map and peripheral interface from the RP6502. The
 
 - Memory decoding, ROM mirroring, and write-triggered address/data latches implemented.
 - A 32 KiB ROM boots on the py65 reference processor and transmits HB_BADGE over an instruction-timed serial TX model.
-- Planned: IRQ-driven RX, LED persistence, ROM monitor, native emulator core, HB BASIC, HB PILOT, and TesseraGrid.
+- Independent compiled C CPU boot subset: the same 32 KiB ROM produces the serial banner with 2, 16 and 32 KiB RAM. Scheduled active-low IRQ delivery and stack recovery independently tested.
+- Planned: complete instruction coverage, native IRQ-driven firmware RX, LED persistence, ROM monitor, HB BASIC, HB PILOT, and TesseraGrid.
 
-This is experimental source, not a release or hardware-qualified ROM. The native CPU core and applications are not yet implemented.
+This is experimental source, not a release or hardware-qualified ROM. The native CPU core deliberately traps unsupported opcodes; it is instruction-timed, not cycle-exact, and uses the existing Python hardware bus. No application port or macOS UI is yet qualified.
 
 ## Build and test
-Install cc65 and py65 1.2.0. On the Mac Studio, use the required hb-dev-job launcher, or set OUT to an appropriate external build directory on another system:
+Install cc65, a C99 compiler and py65 1.2.0 (reference checks only). On the Mac Studio, use the required hb-dev-job launcher, or set OUT to an appropriate external build directory on another system:
 
 ```sh
 OUT=/path/to/build PYTHON=python3 ./verify.sh
