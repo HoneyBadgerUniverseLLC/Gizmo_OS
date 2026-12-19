@@ -95,7 +95,7 @@ for op, mode in cases:
                 for crossing in (False, True):
                     x, y = 3, 5
                     base = 0x20fe if crossing else 0x2010
-                    zp = (0xfc if mode == "indx" else 0xff) if crossing else 0x40
+                    zp = 0xfe if crossing else 0x40
                     operands = [zp]
                     pointers = {}
                     if mode == "zp":
@@ -135,6 +135,28 @@ for op, mode in cases:
                     assert actual == expected, (hex(op), mode, val, flags, a, crossing, actual[:7], expected[:7])
                     checks += 1
 
+# Independent wrap vectors. The py65 1.2.0 65C02 (zp) reference does
+# not wrap the pointer high byte at $FF, so use explicit expected results.
+for base, result, status in [
+    (0x00, 0x43, 0x21), (0x20, 0x00, 0x23),
+    (0x40, 0x43, 0x21), (0x60, 0x44, 0x20),
+    (0xc0, 0x40, 0x21), (0xe0, 0x3d, 0x21)
+]:
+    for off, operand, addr, cycles in [
+        (1, 0xfc, 0x20fe, 6),
+        (17, 0xff, 0x2103, 6),
+        (18, 0xff, 0x20fe, 5)
+    ]:
+        rom = bytearray([0xff]) * 32768
+        rom[:2] = bytes([base + off, operand])
+        rom[0x7ffc:0x7ffe] = bytes([0, 128])
+        bus = BadgeBus(rom)
+        bus[0xff], bus[0], bus[0x100] = 0xfe, 0x20, 0x31
+        bus[addr] = 3
+        cpu = NativeCPU(library, bus)
+        cpu.state.a, cpu.state.x, cpu.state.y, cpu.state.p = 0x40, 3, 5, 0x21
+        assert cpu.step() == cycles
+        assert (cpu.state.a, cpu.state.p, cpu.state.pc) == (result, status, 0x8002), (hex(base + off), cpu.state.a, cpu.state.p)
 # Explicit 65C02 indirect-JMP page crossing and accumulator ROL.
 rom = bytearray([0xff]) * 32768
 rom[:4] = bytes([0x6c, 0xff, 0x20, 0x2a])
@@ -145,4 +167,4 @@ cpu = NativeCPU(library, bus)
 assert cpu.step() == 6 and cpu.state.pc == 0x8003
 cpu.state.a, cpu.state.p = 0x80, 0x21
 assert cpu.step() == 2 and cpu.state.a == 1 and cpu.state.p == 0x21
-print(f"PASS: {checks} differential CPU addressing cases and JMP/ROL vectors")
+print(f"PASS: {checks} differential CPU addressing cases plus 18 pointer-wrap and JMP/ROL vectors")
