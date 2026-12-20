@@ -28,3 +28,30 @@ OUT=/path/to/build PYTHON=python3 ./verify.sh
 
 ## License
 New HB_BADGE source: GPL-3.0-only. See LICENSE. Existing upstream components retain their original licenses and attribution, including the Microsoft BASIC and TesseraGrid MIT notices; see docs/PROVENANCE.md.
+
+### Graphical badge console
+
+After running the verification build, start the graphical emulator from this
+directory (Python 3 with Tk installed):
+
+    python3 -m hb_badge.gui --rom /path/to/hb_badge.rom --library /path/to/libhb_badge.so
+
+The original PCB-style panel renders the actual active-low address and data
+latches (seven digits and five data-bit indicators), with approximate
+persistence. The monitor normally blanks the display during serial TX; this
+is deliberate, not a simulated splash. To see the multiplexed display, load
+the separately built original 'display_diag.rom' (shows 6502 65). This diagnostic
+is for emulator testing; it has not been physically qualified.
+
+Power and reset clear RAM; Pause and Step control execution. Use the monitor
+shortcut buttons to send single bytes, or Raw key for TesseraGrid commands.
+Send line appends CR; use it for BASIC and PILOT. Ctrl-C returns from BASIC
+at an input prompt, /QUIT returns from PILOT, and Q exits TesseraGrid.
+Wait for the firmware prompt/output to finish before sending another command
+(half-duplex serial). GUI execution is instruction-timed, not wall-clock locked.
+The terminal is driven by decoded firmware TX transitions, and typing schedules
+actual active-low IRQ RX frames; no host-side application implementation is used.
+
+For graphical acceptance on a running desktop (or Xvfb on Linux):
+
+    PYTHONPATH=. python3 tests/native_gui.py /path/to/hb_badge.rom /path/to/libhb_badge.so /path/to/display_diag.rom
