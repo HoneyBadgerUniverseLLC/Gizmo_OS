@@ -6,7 +6,7 @@
 5. Physical assembly, clock/serial and LED verification only after device has missing parts restored. Never overwrite original EPROM.
 
 ## Application integration gates
-- Complete documented 65C02 CPU behavior, including decimal arithmetic, indexed/indirect addressing, stack/interrupt and branch timing. Trap unsupported opcodes visibly.
+- Expand silicon-level timing verification, invalid-BCD edge behavior, and bus-cycle accuracy; all documented W65C02S opcodes and reserved NOP encodings are implemented at instruction level.
 - Confirm real line-timed ROM serial receive, not a host shortcut; establish stable console ABI for all platforms.
 - HB BASIC: adapt the audited MIT Microsoft BASIC-derived HB BASIC implementation, preserving all attribution; validate arithmetic, strings, variables, control flow, editing and RAM limits.
 - HB PILOT: adapt existing native port and preserve GPL/legacy grants; test T/A/M/J, subroutines and interactive input.

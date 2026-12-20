@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Original HB_BADGE instruction-level 65C02 core, boot subset.
- * Unsupported opcodes fault. No host-side application or serial shortcuts.
+ * Original HB_BADGE instruction-level W65C02S core.
+ * Instruction timing, not pin-level bus timing. No host-side application or serial shortcuts.
  */
 #include <stdint.h>
 #include <string.h>
@@ -10,7 +10,7 @@ typedef void (*write_fn)(uint16_t, uint8_t);
 typedef struct {
     uint64_t cycles;
     uint16_t pc;
-    uint8_t a, x, y, sp, p;
+    uint8_t a, x, y, sp, p, waiting, stopped;
 } hb_cpu;
 enum { C=1, Z=2, I=4, D=8, B=16, U=32, V=64, N=128 };
 
@@ -75,14 +75,22 @@ void hb_reset(hb_cpu *s, read_fn r) {
 }
 int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     int n=0; uint8_t v; uint16_t addr,ret;
-    if(irq && !(s->p&I)) {
+    /* irq bit 0 is the level-sensitive IRQ; bit 1 is an NMI edge.
+     * WAI wakes even with I set; STP only exits through reset. Idle ticks
+     * advance emulator time without claiming that hardware executes an opcode. */
+    if(s->stopped || (s->waiting && !(irq&3))) {
+        s->cycles++; return 1;
+    }
+    if(s->waiting) s->waiting=0;
+    if((irq&2) || ((irq&1) && !(s->p&I))) {
         push(s,w,s->pc>>8); push(s,w,s->pc);
         push(s,w,(s->p|U)&~B);
         s->p=(s->p|I|U)&~D;
-        s->pc=vector(r,0xfffe); s->cycles+=7; return 7;
+        s->pc=vector(r,(irq&2)?0xfffa:0xfffe); s->cycles+=7; return 7;
     }
     uint16_t oldpc=s->pc;
-    switch(fetch(s,r)) {
+    uint8_t opcode=fetch(s,r);
+    switch(opcode) {
     case 0x78: s->p|=I; n=2; break;
     case 0x58: s->p&=~I; n=2; break;
     case 0xd8: s->p&=~D; n=2; break;
@@ -276,7 +284,51 @@ int hb_step(hb_cpu *s,read_fn r,write_fn w,int irq) {
     case 0xfe: ret=word(s,r); addr=(uint16_t)(ret+s->x); v=r(addr); v++; w(addr,v); nz(s,v); n=7; break;
     case 0x2a: v=s->a; s->a=(v<<1)|((s->p&C)?1:0); carry(s,v&0x80); nz(s,s->a); n=2; break;
     case 0x6c: addr=word(s,r); s->pc=vector(r,addr); n=6; break;
-    default: s->pc=oldpc; return -1;
+    /* Remaining documented W65C02S instructions. */
+    case 0x00: /* BRK consumes the signature byte; B is set on the stack only. */
+        (void)fetch(s,r); push(s,w,s->pc>>8); push(s,w,s->pc);
+        push(s,w,s->p|B|U); s->p=(s->p|I|U)&~(B|D);
+        s->pc=vector(r,0xfffe); n=7; break;
+    case 0x04: case 0x14: addr=fetch(s,r); n=5; goto test_modify;
+    case 0x0c: case 0x1c: addr=word(s,r); n=6;
+    test_modify:
+        v=r(addr); s->p=(s->p&~Z)|((s->a&v)?0:Z);
+        w(addr,(opcode&0x10)?(uint8_t)(v&~s->a):(uint8_t)(v|s->a)); break;
+    case 0x34: addr=(uint8_t)(fetch(s,r)+s->x); n=4; goto bit_memory;
+    case 0x3c: ret=word(s,r); addr=(uint16_t)(ret+s->x);
+        n=4+(((ret^addr)&0xff00)!=0);
+    bit_memory:
+        v=r(addr); s->p=(s->p&~(N|V|Z))|(v&(N|V))|((s->a&v)?0:Z); break;
+    case 0x89: v=fetch(s,r); s->p=(s->p&~Z)|((s->a&v)?0:Z); n=2; break;
+    case 0x1a: s->a++; nz(s,s->a); n=2; break;
+    case 0x3a: s->a--; nz(s,s->a); n=2; break;
+    case 0x7c: addr=word(s,r); s->pc=vector(r,(uint16_t)(addr+s->x)); n=6; break;
+    case 0xcb: s->waiting=1; n=3; break;
+    case 0xdb: s->stopped=1; n=3; break;
+    default:
+        if((opcode&0x0f)==7) { /* RMB/SMB: all eight bit positions. */
+            addr=fetch(s,r); v=r(addr); uint8_t mask=(uint8_t)(1u<<((opcode>>4)&7));
+            w(addr,(opcode&0x80)?(uint8_t)(v|mask):(uint8_t)(v&~mask)); n=5;
+        } else if((opcode&0x0f)==15) { /* BBR/BBS: zero-page operand, then relative. */
+            addr=fetch(s,r); v=r(addr);
+            int taken=((v>>( (opcode>>4)&7))&1)==((opcode>>7)&1);
+            n=branch(s,r,taken)+3;
+        } else {
+            /* WDC reserved NOPs: documented byte lengths and instruction cycles,
+             * not externally visible dummy-read sequences. */
+            switch(opcode) {
+            case 0x02: case 0x22: case 0x42: case 0x62: case 0x82: case 0xc2: case 0xe2:
+                (void)fetch(s,r); n=2; break;
+            case 0x44: (void)fetch(s,r); n=3; break;
+            case 0x54: case 0xd4: case 0xf4: (void)fetch(s,r); n=4; break;
+            case 0x5c: (void)word(s,r); n=8; break;
+            case 0xdc: case 0xfc: (void)word(s,r); n=4; break;
+            default:
+                if((opcode&15)==3 || (opcode&15)==11) n=1;
+                else { s->pc=oldpc; return -1; } /* defensive: all 256 defined above */
+            }
+        }
+        break;
     }
     s->cycles+=(unsigned)n; return n;
 }

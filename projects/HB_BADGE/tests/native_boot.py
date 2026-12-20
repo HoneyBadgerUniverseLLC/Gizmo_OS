@@ -44,16 +44,11 @@ while cpu.state.cycles < 1000:
 assert bus[0x20] == count and cpu.state.sp == 0xff
 print(f"PASS: native level-sensitive IRQ, {count} ISR executions, stack recovered")
 
-# Unknown opcodes trap rather than silently execute.
-bad=bytearray(test_rom); bad[0]=0x02
-cpu=NativeCPU(library,BadgeBus(bad))
-try:
-    cpu.step()
-except NotImplementedError:
-    print("PASS: unsupported opcode traps")
-else:
-    raise AssertionError("unsupported opcode silently executed")
-
+# WDC reserved $02 consumes a signature byte and costs two cycles.
+reserved=bytearray(test_rom); reserved[0:2]=bytes([0x02,0xff])
+cpu=NativeCPU(library,BadgeBus(reserved))
+assert cpu.step()==2 and cpu.state.pc==0x8002
+print("PASS: WDC reserved two-byte NOP")
 
 # Explicit machine-code fixture for loads/stores, stack, jump and flags.
 program = bytes([0xa5,0x10, 0xad,0x12,0x00, 0xa6,0x14, 0xa4,0x15,
