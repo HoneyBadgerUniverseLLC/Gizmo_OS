@@ -32,6 +32,11 @@ def button(label):
             if found: return found
     result=search(root)
     assert result is not None,label
+    root.update_idletasks()
+    x,y=root.winfo_rootx(),root.winfo_rooty()
+    assert result.winfo_ismapped(),label
+    assert result.winfo_rootx()>=x and result.winfo_rootx()+result.winfo_width()<=x+root.winfo_width(),label
+    assert result.winfo_rooty()>=y and result.winfo_rooty()+result.winfo_height()<=y+root.winfo_height(),label
     result.invoke()
 def line(text,raw=False):
     app.entry.delete(0,"end")
@@ -39,6 +44,9 @@ def line(text,raw=False):
     button("Raw key" if raw else "Send line")
 
 try:
+    # Test at the minimum supported window size, not just widget existence.
+    root.geometry("1060x690")
+    root.update()
     wait(lambda:"HB_BADGE\n" in terminal(),"boot")
     until(app.machine.state.cycles+100000)
     button("Help")
