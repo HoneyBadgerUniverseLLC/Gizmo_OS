@@ -84,7 +84,7 @@ class BadgeApp:
         self.power=True
         self.paused=False
         root.title("HB_BADGE • Gizmo/OS")
-        root.minsize(1060,650)
+        root.minsize(1060,670)
         root.geometry("1100x690")
         root.configure(bg=PAPER)
         header=tk.Frame(root,bg=PAPER,padx=20,pady=12)
@@ -169,7 +169,10 @@ class BadgeApp:
         s=self.machine.state
         self.panel.paint(self.machine.bus.lights(s.cycles) if self.power else None)
         self.registers.set(f"PC {s.pc:04X}   A {s.a:02X}   X {s.x:02X}   Y {s.y:02X}\n"
-                           f"SP {s.sp:02X}   P {s.p:02X}   cycles {s.cycles:,}")
+                           f"SP {s.sp:02X}   P {s.p:02X}   cycles {s.cycles:,}\n"
+                           f"CPU: {'STP (reset to resume)' if s.stopped else 'WAI' if s.waiting else 'Running' if self.power and not self.paused else 'Paused' if self.power else 'Off'}")
+        if self.status.get()=="Serial input queued" and self.machine.bus.rx_cycle==len(self.machine.bus.rx_schedule):
+            self.status.set("Running")
 
     def tick(self):
         if self.power and not self.paused:

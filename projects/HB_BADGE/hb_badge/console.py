@@ -96,6 +96,8 @@ class BadgeMachine:
             raise ValueError("Send at most 512 bytes at once")
         if self.bus.rx_cycle != len(self.bus.rx_schedule):
             raise ValueError("Serial input is still transmitting")
+        if not self.bus.tx or (self.bus.tx_edges and self.state.cycles - self.bus.tx_edges[-1][0] < 2400):
+            raise ValueError("Firmware is transmitting; wait for output to finish")
         t = max(self.state.cycles + 2000, self.last_key + 9000)
         events = []
         for key in data:
