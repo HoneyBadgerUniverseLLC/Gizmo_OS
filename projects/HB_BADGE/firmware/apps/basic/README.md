@@ -13,6 +13,10 @@ The Badge profile retains the Gizmo language overlays and immutable engine.
 The monitor copies initialized zero page ($0020-$00FF), entry ($2000),
 interpreter ($2020 onward, below $4800), and buffer ($4800-$481F) from the
 32 KiB ROM to RAM. Program storage starts at $4820; RAM top is $7F00.
+Startup uses the fixed memory limit and default terminal width without
+asking for values. The original Microsoft copyright is retained, followed
+by a line identifying the Microsoft BASIC engine as MIT-licensed. Gizmo
+adaptations remain GPLv3.
 The serial adapter masks high-bit output, preserves registers, and redirects
 input through the real IRQ sampling routine. Ctrl-C while reading returns
 to the monitor. Nonblocking Ctrl-C during program execution is not supported;

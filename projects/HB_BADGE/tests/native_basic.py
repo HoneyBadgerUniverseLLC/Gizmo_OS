@@ -50,7 +50,9 @@ commands = [
 ]
 output, executed = run(32768, commands)
 assert executed, "CPU never entered BASIC's RAM code"
-assert b"HONEY BADGER BASIC\r\nCOPYRIGHT 1978 MICROSOFT\r\n" in output, output
+assert b"HONEY BADGER BASIC\r\nCOPYRIGHT 1978 MICROSOFT\r\nMICROSOFT BASIC ENGINE: MIT LICENSE\r\n" in output, output
+assert b"MEMORY SIZE?" not in output and b"TERMINAL WIDTH?" not in output, output
+assert b"14047 BYTES FREE" in output, output
 for expected in (b"\r\n 2 \r\n", b"\r\n 256 \r\n", b"SUM= 15 ",
                  b"\r\nBAD\r\n", b"DIVISION BY ZERO", b"\r\n 42 \r\n",
                  b"\r\n 23 \r\n", b"\r\nYES\r\n", b"\r\n 4 \r\n"):

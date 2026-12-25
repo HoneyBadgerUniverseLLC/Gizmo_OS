@@ -786,8 +786,26 @@ class Converter:
         for index, line in enumerate(self.output):
             if line == old:
                 self.output[index] = new
-                return
-        self.error(0, "Gizmo profile: startup banner not found")
+                break
+        else:
+            self.error(0, "Gizmo profile: startup banner not found")
+            return
+        copyright_line = ".byte " + ", ".join(str(b) for b in b"COPYRIGHT 1978 MICROSOFT")
+        license_line = ".byte " + ", ".join(str(b) for b in b"MICROSOFT BASIC ENGINE: MIT LICENSE")
+        index = self.output.index(copyright_line)
+        if self.output[index + 1:index + 4] != [".byte 13", ".byte 10", ".byte 0"]:
+            self.error(0, "Gizmo profile: copyright banner terminator not found")
+            return
+        self.output[index + 3:index + 3] = [license_line, ".byte 13", ".byte 10"]
+
+    def replace_gizmo_startup_questions(self):
+        """Use the fixed platform memory and terminal defaults without prompting."""
+        start = self.output.index("lda #<(((MEMORY)&255))")
+        end = self.output.index("lda #<(((RAMLOC)&255))", start)
+        self.output[start:end] = ["; Fixed platform RAM; no startup memory question."]
+        start = self.output.index("TTYW:")
+        end = self.output.index("ASKAGN:", start)
+        self.output[start:end] = ["TTYW:", "jmp ASKAGN"]
 
     def convert(self, text):
         if self.platform in ("gizmo", "badge"):
@@ -806,7 +824,7 @@ class Converter:
                 'sta GZRET+1',
                 'lda #0',
                 'sta GZLPCT',
-                'lda #2',
+                'lda #0',
                 'sta GZINI',
                 'jmp INIT',
             ])
@@ -814,6 +832,7 @@ class Converter:
         if self.platform in ("gizmo", "badge"):
             self.replace_gizmo_kim_io()
             self.replace_gizmo_branding()
+            self.replace_gizmo_startup_questions()
             self.output.extend([
                 '.segment "HBBCODE"',
                 'GZSP: .res 1',
