@@ -18,3 +18,5 @@ Original Gizmo/OS code is licensed under [GPL-3.0-only](LICENSE).
 Independently authored TesseraGrid application source is also available under
 [MIT](apps/native/LICENSE-TESSERAGRID-MIT). Earlier grants and third-party
 license terms remain in effect; see [provenance](docs/PROVENANCE.md).
+
+Maintained by Honey Badger Universe LLC. Existing copyright, license grants and third-party notices remain in effect.
