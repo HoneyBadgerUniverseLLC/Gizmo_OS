@@ -12,7 +12,7 @@ Experimental source preview. Some features have been exercised on physical hardw
 
 ## Companion projects
 
-- [HB_BADGE](projects/HB_BADGE/README.md): independent 65C02 Anniversary Badge firmware and emulator. A separate hardware target sharing the Gizmo/OS application ecosystem; does not change RP6502 firmware or deployment.
+- [HB LDX](projects/HB_LDX/README.md): independent 65C02 microcomputer firmware and emulator compatible with the documented 6502 Anniversary Badge hardware. A separate hardware target sharing the Gizmo/OS application ecosystem; does not change RP6502 firmware or deployment.
 
 Original Gizmo/OS code is licensed under [GPL-3.0-only](LICENSE).
 Independently authored TesseraGrid application source is also available under
