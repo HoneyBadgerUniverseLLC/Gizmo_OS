@@ -1,6 +1,7 @@
 name: HB LDX qualification
 on:
   push:
+    branches: [main]
     paths:
       - projects/HB_LDX/**
       - .github/workflows/hb-ldx.yml
@@ -11,6 +12,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # Cancel stale PR validation; never cancel a main, scheduled or manual run.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   reference-test:
     runs-on: ubuntu-latest
