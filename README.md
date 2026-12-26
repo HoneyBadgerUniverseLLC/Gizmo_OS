@@ -2,6 +2,8 @@
 
 # Gizmo/OS
 
+[Project Wiki](https://github.com/James-HoneyBadger/Gizmo_OS/wiki)
+
 [Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
 
 An independent operating system for the RP6502 Picocomputer, running directly on the W65C02 with RP2350-based RIA and VGA boards. Includes a native kernel, shell, USB keyboard, read-only storage, BASIC and applications.
