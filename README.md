@@ -2,6 +2,10 @@
 
 # Gizmo/OS
 
+<!-- hbu-portfolio-badges -->
+[![Host Check](https://github.com/James-HoneyBadger/Gizmo_OS/actions/workflows/host-check.yml/badge.svg?branch=main)](https://github.com/James-HoneyBadger/Gizmo_OS/actions/workflows/host-check.yml) [![Release](https://img.shields.io/github/v/release/James-HoneyBadger/Gizmo_OS?include_prereleases)](https://github.com/James-HoneyBadger/Gizmo_OS/releases) [![License](https://img.shields.io/github/license/James-HoneyBadger/Gizmo_OS)](https://github.com/James-HoneyBadger/Gizmo_OS/blob/main/LICENSE)
+<!-- /hbu-portfolio-badges -->
+
 [Project Wiki](https://github.com/James-HoneyBadger/Gizmo_OS/wiki)
 
 [Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
